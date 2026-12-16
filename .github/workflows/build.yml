@@ -49,8 +49,18 @@ jobs:
 
       - name: Test
         run: |
-          cargo test --workspace --locked
+          cargo test --workspace --locked --no-fail-fast
           if ($LASTEXITCODE) { throw 'A test failed.' }
+
+      # Pictures of the launcher with made-up test data.
+      - name: Keep the pictures of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-pictures
+          path: target/ui
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Build and pack
         run: .\tools\package.ps1

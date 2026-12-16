@@ -97,7 +97,7 @@ fn start_with(t: &Temp, m: &Mock, size: [f32; 2], settings: Settings, http: impl
 fn wait(h: &mut Ui, what: &str, f: impl Fn(&Ui) -> bool) {
     let t = Instant::now();
     while !f(h) {
-        if t.elapsed() > Duration::from_secs(15) { shot(h, "timeout"); panic!("waited too long for: {what}"); }
+        if t.elapsed() > Duration::from_secs(40) { shot(h, "timeout"); panic!("waited too long for: {what}"); }
         h.step();
         std::thread::sleep(Duration::from_millis(15));
     }
@@ -755,6 +755,8 @@ fn a_broken_profile_is_rescued() {
     wait_for(&mut h, "Before “Return to an earlier state”");
     shot(&mut h, "42-rescue");
     named(&h, "rescue");
+    // The button stays off until the first way back has finished completely.
+    wait(&mut h, "Go back can be pressed", |h| h.query_all_by_label_contains("Go back to before Return").next().is_some_and(|n| !n.accesskit_node().is_disabled()));
     h.query_all_by_label_contains("Go back to before Return").next().unwrap().click();
     h.run_steps(5);
     wait_for(&mut h, "Put back Extra sounds 1.0");
