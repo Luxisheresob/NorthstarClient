@@ -1,0 +1,78 @@
+# Tests Northstar and builds it from this repository alone, on a fresh computer at GitHub.
+# To keep the zip of a run: Actions > Build > Run workflow, and tick "Keep the zip". It is not signed.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['website/**', 'docs/**', '**.md', 'firebase.json']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: Keep the zip (not signed, for people signed in to GitHub, 14 days)
+        type: boolean
+        default: false
+
+# The build can read the code and nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-gnu
+  CARGO_INCREMENTAL: '0'
+
+defaults:
+  run:
+    shell: powershell
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      # Actions are fixed to one exact commit, so that nobody can swap them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust and GCC
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          if ($LASTEXITCODE) { throw 'Rust could not be installed.' }
+          foreach ($t in 'gcc', 'windres') { if (-not (Get-Command $t -ErrorAction SilentlyContinue)) { throw "$t is missing." } }
+          rustc -V; gcc --version | Select-Object -First 1
+
+      - name: Test
+        run: |
+          cargo test --workspace --locked
+          if ($LASTEXITCODE) { throw 'A test failed.' }
+
+      - name: Build and pack
+        run: .\tools\package.ps1
+
+      - name: Check the program
+        run: |
+          $v = ([regex]'(?m)^version = "([^"]+)"').Match([IO.File]::ReadAllText("$PWD\Cargo.toml")).Groups[1].Value
+          $exe = Get-Item "dist\Northstar-$v-windows-x64\Northstar.exe"
+          if ($exe.VersionInfo.ProductName -ne 'Northstar' -or $exe.VersionInfo.ProductVersion -ne $v) { throw 'The name or version inside the program is wrong.' }
+          $dlls = objdump -p $exe.FullName | Select-String 'DLL Name: (\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+          $own = $dlls | Where-Object { $_ -match '^(libgcc|libstdc|libwinpthread)' }
+          if (-not $dlls -or $own) { throw "The program needs files that Windows does not have: $own" }
+          "Northstar $v, commit $env:GITHUB_SHA"
+          Get-Content "dist\Northstar-$v-windows-x64.zip.sha256"
+
+      - name: Keep the zip
+        if: github.event_name == 'workflow_dispatch' && inputs.keep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: northstar-unsigned
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14

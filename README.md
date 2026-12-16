@@ -149,7 +149,7 @@ The long-lived sign-in is stored in Windows Credential Manager under `NorthstarL
 
 ## Build it
 
-You need Rust 1.100 or newer for `x86_64-pc-windows-gnu` and a MinGW-w64 GCC with `windres` on the PATH. In this folder both are already in `.toolchain`:
+You need Rust 1.100 or newer for `x86_64-pc-windows-gnu` and a MinGW-w64 GCC with `windres` on the PATH. If you keep both in a `.toolchain` folder here, `env.ps1` finds them:
 
 ```powershell
 . .\env.ps1              # this PowerShell window only
@@ -165,5 +165,11 @@ cargo build --release    # target\release\Northstar.exe
 - `website/`: the product website. Static files, no tracking. `tools\site.ps1` writes the release facts into it, and `tools\film.ps1` makes the film ([how](tools/film/README.md)).
 - `tools/`: packaging, and scripts that test the app on a hidden desktop.
 - `.toolchain/` and `target/` can be deleted. They are only needed for building.
+
+GitHub runs the same tests and the same packaging script for every change to the code ([build.yml](.github/workflows/build.yml), [results](https://github.com/Luxisheresob/northstar/actions)). The two in-game mod files in `core/assets/` are the exception: they are compiled on a developer's computer, because that needs Minecraft's own files.
+
+## Code signing policy
+
+No version of Northstar is signed yet. We plan to apply to SignPath Foundation, which has not reviewed or accepted the project. The policy is on the [website](https://northstar-launcher.web.app/#signing).
 
 Licence: [MIT](LICENSE).

@@ -25,6 +25,8 @@ Keep the private key with the signing service or on its token. Never put it, its
 
 **With a signing service** that signs a file itself (Azure, SignPath): run `tools\package.ps1`, let the service sign `target\release\Northstar.exe`, then pack the result with `.\tools\package.ps1 -Signed <signed Northstar.exe>`.
 
+**SignPath** signs only what GitHub built, not a file from your computer. `.github/workflows/build.yml` runs the tests and `tools\package.ps1` for every change to the code. To get the zip of a run, open Actions > Build > Run workflow and tick "Keep the zip". It is not signed, and anyone who is signed in to GitHub can download it for 14 days. Still open for the application: two-step sign-in on the GitHub account, a first release, and a decision by SignPath about the two files in `core/assets/`, which can't be built at GitHub because that needs Minecraft's files.
+
 Both ways refuse a signature that Windows does not accept. If an antivirus program still reports the signed file, send it to the maker as a false alarm. For Microsoft Defender that is <https://www.microsoft.com/en-us/wdsi/filesubmission>.
 
 ## Publish launcher updates
