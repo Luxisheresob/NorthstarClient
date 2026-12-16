@@ -19,8 +19,8 @@ public static class Fg {
 $env:NORTHSTAR_DATA_DIR = $Data; $env:NORTHSTAR_TEST_WINDOW = '40,40'
 $keep = $env:PATH; $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $script:p = Start-Process $Exe -PassThru -WorkingDirectory $env:SystemRoot; $env:PATH = $keep
-for ($i = 0; $i -lt 60 -and [Fg]::Find($p.Id, "Northstar") -eq 0; $i++) { Start-Sleep -Milliseconds 250 }
-$script:h = [Fg]::Find($p.Id, "Northstar"); $r = New-Object Fg+R; [void][Fg]::GetWindowRect($h, [ref]$r); "window $($r.l),$($r.t) to $($r.r),$($r.b)"
+for ($i = 0; $i -lt 60 -and [Fg]::Find($p.Id, "NorthstarClient") -eq 0; $i++) { Start-Sleep -Milliseconds 250 }
+$script:h = [Fg]::Find($p.Id, "NorthstarClient"); $r = New-Object Fg+R; [void][Fg]::GetWindowRect($h, [ref]$r); "window $($r.l),$($r.t) to $($r.r),$($r.b)"
 $script:root = [Windows.Automation.AutomationElement]::FromHandle($h)
 function All { $root.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) }
 function Node($like, $type) { All | Where-Object { $_.Current.Name -like $like -and (-not $type -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$type") } | Select-Object -First 1 }

@@ -1,6 +1,6 @@
 [package]
 name = "northstar-access"
-description = "Optional email access approval for Northstar. Runs on a server of the project, not inside the launcher."
+description = "Optional email access approval for NorthstarClient. Runs on a server of the project, not inside the launcher."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

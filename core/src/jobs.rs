@@ -173,7 +173,7 @@ impl Jobs {
         }
         let this = self.clone();
         std::thread::spawn(move || {
-            let res = catch_unwind(AssertUnwindSafe(|| (job.work)(&job.ctx))).unwrap_or_else(|_| Err(Error::Invalid("Northstar hit an internal problem while doing this. Details are in the launcher log.".into())));
+            let res = catch_unwind(AssertUnwindSafe(|| (job.work)(&job.ctx))).unwrap_or_else(|_| Err(Error::Invalid("NorthstarClient hit an internal problem while doing this. Details are in the launcher log.".into())));
             let status = match res {
                 Ok(()) => JobStatus::Done,
                 Err(Error::Cancelled) => JobStatus::Cancelled,

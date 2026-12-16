@@ -1,5 +1,5 @@
 //! Launcher updates. The endpoint and the signing key are fixed at build time; a build without them can't
-//! check for updates and says so. Updates are downloaded and verified, then handed to the player. Northstar
+//! check for updates and says so. Updates are downloaded and verified, then handed to the player. NorthstarClient
 //! never runs a downloaded program by itself.
 use crate::error::{Error, Result};
 use crate::jobs::JobCtx;
@@ -29,7 +29,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool { matches!((parts(candid
 /// Accept release information only with a valid signature from the project's key.
 pub fn open(bytes: &[u8], public_key: &str) -> Result<Release> {
     let e: Envelope = serde_json::from_slice(bytes)?;
-    let bad = || Error::Integrity("the update information is not signed by the Northstar project".into());
+    let bad = || Error::Integrity("the update information is not signed by the NorthstarClient project".into());
     let key: [u8; 32] = STANDARD.decode(public_key).ok().and_then(|k| k.try_into().ok()).ok_or_else(bad)?;
     let sig: [u8; 64] = STANDARD.decode(&e.signature).ok().and_then(|k| k.try_into().ok()).ok_or_else(bad)?;
     VerifyingKey::from_bytes(&key).map_err(|_| bad())?.verify_strict(e.payload.as_bytes(), &Signature::from_bytes(&sig)).map_err(|_| bad())?;
@@ -46,7 +46,7 @@ pub fn check(http: &Http, ctx: &JobCtx) -> Result<Option<Release>> {
 }
 pub fn download(http: &Http, paths: &Paths, r: &Release, ctx: &JobCtx) -> Result<PathBuf> {
     let st = paths.new_staging()?;
-    ctx.stage(format!("Downloading Northstar {}", r.version), r.size, 1);
+    ctx.stage(format!("Downloading NorthstarClient {}", r.version), r.size, 1);
     let dest = paths.root.join("updates").join(&r.file_name);
     http.download(Service::LauncherUpdates, &r.url, &dest, &st.dir, &Expect { size: Some(r.size), sha256: Some(r.sha256.clone()), ..Default::default() }, ctx)?;
     Ok(dest)

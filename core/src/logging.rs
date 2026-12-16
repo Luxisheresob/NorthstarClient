@@ -16,7 +16,7 @@ pub fn init(dir: &Path) {
     if let Ok(f) = OpenOptions::new().create(true).append(true).open(&path) {
         *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some((f, path));
     }
-    info(format!("Northstar {} started", crate::VERSION));
+    info(format!("NorthstarClient {} started", crate::VERSION));
 }
 
 fn write(level: &str, msg: &str) {

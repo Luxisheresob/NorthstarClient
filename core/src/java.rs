@@ -1,4 +1,4 @@
-//! Finding a suitable Java, or installing Mojang's own runtime into Northstar's folder.
+//! Finding a suitable Java, or installing Mojang's own runtime into NorthstarClient's folder.
 //! Nothing here changes JAVA_HOME, PATH or any other system-wide Java setting.
 use crate::error::{Error, Result};
 use crate::jobs::{JobCtx, parallel};
@@ -54,7 +54,7 @@ pub fn inspect_selected(path: &Path) -> Result<JavaInstall> {
         if let Some(j) = inspect(p) { return Ok(j); }
         match p.parent() { Some(x) => p = x, None => break }
     }
-    Err(Error::invalid("That is not a Java folder Northstar recognises. Pick the folder that contains “bin” and “release”."))
+    Err(Error::invalid("That is not a Java folder NorthstarClient recognises. Pick the folder that contains “bin” and “release”."))
 }
 
 pub fn detect(paths: &Paths) -> Vec<JavaInstall> {
@@ -123,7 +123,7 @@ struct RtFile { #[serde(rename = "type")] kind: String, downloads: Option<RtDown
 #[derive(Deserialize)]
 struct RtDownloads { raw: Download }
 
-/// Download Mojang's runtime for `component` into Northstar's own `runtimes` folder.
+/// Download Mojang's runtime for `component` into NorthstarClient's own `runtimes` folder.
 pub fn install_runtime(http: &Http, paths: &Paths, component: &str, threads: usize, ctx: &JobCtx) -> Result<JavaInstall> {
     check_file_name(component)?;
     ctx.stage("Looking up the Java runtime", 0, 0);

@@ -2,7 +2,7 @@
 //!
 //! This is a list of recommendations and nothing more. Only names, categories and project references are read.
 //! Files always come from the mod's own project on Modrinth, and artwork, configs and code of OneClient are
-//! never fetched. Northstar is not affiliated with OneClient or Polyfrost.
+//! never fetched. NorthstarClient is not affiliated with OneClient or Polyfrost.
 use crate::content::ContentKind;
 use crate::error::{Error, Result};
 use crate::jobs::{JobCtx, parallel};
@@ -50,7 +50,7 @@ pub struct Listing {
     pub entries: Vec<Entry>,
     /// Minecraft versions the list covers.
     pub games: Vec<String>,
-    /// When Northstar last looked at the list.
+    /// When NorthstarClient last looked at the list.
     pub refreshed: i64,
     /// When its publisher last changed it (ISO date).
     pub changed: String,

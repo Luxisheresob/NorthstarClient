@@ -1,4 +1,4 @@
-//! Export and import of profiles in Modrinth's documented `.mrpack` format. Northstar adds one file of its own with the
+//! Export and import of profiles in Modrinth's documented `.mrpack` format. NorthstarClient adds one file of its own with the
 //! settings and the full list of mods and packs; other launchers ignore it.
 use crate::archive::{self, Kind, Limits};
 use crate::content::{self, ContentItem, ContentKind, Source};
@@ -110,18 +110,18 @@ fn walk(d: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) -> Result<()> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Preview { /// Settings and list from Northstar, if it made the pack.
+pub struct Preview { /// Settings and list from NorthstarClient, if it made the pack.
     pub own: Option<Portable>, pub source: PathBuf, pub index: Index, pub loader: Loader, pub game: String, pub download_size: u64, pub overrides: usize, pub optional: usize }
 
 /// Read and validate a pack without changing anything.
 pub fn inspect(file: &Path) -> Result<Preview> {
     let r = archive::inspect(file, Kind::Modpack, &Limits::pack())?;
     let index: Index = serde_json::from_str(&archive::read_text(file, "modrinth.index.json", 16 << 20)?)?;
-    if index.format_version != 1 || index.game != "minecraft" { return Err(Error::invalid("This pack uses a format Northstar does not support")); }
+    if index.format_version != 1 || index.game != "minecraft" { return Err(Error::invalid("This pack uses a format NorthstarClient does not support")); }
     let game = index.dependencies.get("minecraft").cloned().ok_or_else(|| Error::invalid("The pack does not name a Minecraft version"))?;
     check_file_name(&game)?;
     let loader = match (index.dependencies.get("fabric-loader"), index.dependencies.get("quilt-loader")) { (Some(v), _) => Loader { kind: LoaderKind::Fabric, version: v.clone() }, (_, Some(v)) => Loader { kind: LoaderKind::Quilt, version: v.clone() }, _ => Loader::default() };
-    if let Some(l) = ["forge", "neoforge"].iter().find(|l| index.dependencies.contains_key(**l)) { return Err(Error::invalid(format!("This pack needs {l}, which Northstar does not support"))); }
+    if let Some(l) = ["forge", "neoforge"].iter().find(|l| index.dependencies.contains_key(**l)) { return Err(Error::invalid(format!("This pack needs {l}, which NorthstarClient does not support"))); }
     if !loader.version.is_empty() { check_file_name(&loader.version)?; }
     for f in &index.files {
         safe_relative(&f.path)?;
@@ -144,7 +144,7 @@ pub enum State { /// Modrinth offers the file, and lists it for this version and
     Ready, /// Part of the pack itself, so nobody has confirmed anything about it.
     Bundled, /// It can be had, but is meant for something else.
     Incompatible(String), /// It can't be fetched. It is left out.
-    Unavailable(String), /// Refused by Northstar. It is left out.
+    Unavailable(String), /// Refused by NorthstarClient. It is left out.
     Refused(String) }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Checked { pub path: String, pub title: String, pub state: State }
@@ -161,7 +161,7 @@ pub fn check(http: &Http, paths: &Paths, v: &Preview, cancel: &Cancel) -> Result
     let known = Modrinth { http, cancel }.known(&files.iter().filter(|f| url_of(f).is_some()).filter_map(|f| hash(f)).collect::<Vec<_>>())?;
     for f in files {
         let ver = hash(f).and_then(|h| known.get(&h));
-        let state = if url_of(f).is_none() { State::Unavailable("It is hosted outside Modrinth, and Northstar downloads only from there".into()) }
+        let state = if url_of(f).is_none() { State::Unavailable("It is hosted outside Modrinth, and NorthstarClient downloads only from there".into()) }
             else if hash(f).is_none() { State::Unavailable("The pack gives no checksum for it, so a download could not be verified".into()) }
             else { match (ver, kind_of(&f.path)) {
                 (None, _) => State::Unavailable("Modrinth does not offer this file any more".into()),

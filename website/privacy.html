@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Privacy, Northstar</title>
-<meta name="description" content="What the Northstar launcher contacts, what it sends, and what this website does with your data.">
+<title>Privacy, NorthstarClient</title>
+<meta name="description" content="What the NorthstarClient launcher contacts, what it sends, and what this website does with your data.">
 <link rel="icon" href="star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">Northstar</a>
+  <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">NorthstarClient</a>
   <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#requirements">Requirements</a><a href="index.html#release">Release notes</a><a href="guide.html">Documentation</a></nav>
 </header>
 <main id="main" class="page">
@@ -39,17 +39,18 @@
     </tbody>
   </table></div>
   <p>Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you start it. They are never sent to a mod provider.</p>
+  <p>All connections are encrypted. The sign-in is kept in Windows Credential Manager, and the list of your account names is encrypted by Windows so that only your Windows user can read it. Worlds, mods, settings and logs are ordinary files, because Minecraft and you need to open them.</p>
 
   <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
 
   <h2 id="access">Asking for access by email</h2>
-  <p>A build can include an optional access service. You would enter an email address in the launcher, confirm it with a one-time code, and an administrator would approve or reject the request. The current build has no such service, and nothing in Northstar needs it.</p>
+  <p>A build can include an optional access service. You would enter an email address in the launcher, confirm it with a one-time code, and an administrator would approve or reject the request. The current build has no such service, and nothing in NorthstarClient needs it.</p>
   <p>If it is used, it stores your address, the status and the dates of the request. Codes and links expire, work once, and are stored only as checksums. A rejected address is deleted after 90 days, and you can delete yours at any time in the launcher. It never replaces the Microsoft sign-in or the check that you own Minecraft.</p>
 </main>
 <footer>
   <nav aria-label="More"><a href="index.html">Home</a><a href="guide.html">Documentation</a><a href="guide.html#support">Support</a><a href="guide.html#source">Source code</a></nav>
   <p>Messages: <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a></p>
-  <p>Northstar is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
+  <p>NorthstarClient is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
 </footer>
 </body>
 </html>

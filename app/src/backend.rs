@@ -231,7 +231,7 @@ impl Backend {
                 Pick::Content(ContentKind::Mod) => d.set_title("Choose a mod").add_filter("Mods", &["jar"]).pick_file(),
                 Pick::Content(ContentKind::Shader) => d.set_title("Choose a shader pack").add_filter("Shader packs", &["zip"]).pick_file(),
                 Pick::Content(_) => d.set_title("Choose a resource pack").add_filter("Resource packs", &["zip"]).pick_file(),
-                Pick::Backup => d.set_title("Choose a Northstar backup").add_filter("Northstar backups", &["zip"]).set_directory(backup::folder(&b.paths)).pick_file(),
+                Pick::Backup => d.set_title("Choose a NorthstarClient backup").add_filter("NorthstarClient backups", &["zip"]).set_directory(backup::folder(&b.paths)).pick_file(),
                 Pick::PresentMon(..) => d.set_title("Choose a PresentMon recording").add_filter("PresentMon recordings", &["csv"]).pick_file(),
                 Pick::SaveReport => d.set_title("Save the crash summary").set_file_name("northstar-crash.txt").add_filter("Text", &["txt"]).save_file(),
                 Pick::Modpack => d.set_title("Choose a Modrinth pack").add_filter("Modrinth packs", &["mrpack"]).pick_file(),
@@ -360,7 +360,7 @@ impl Backend {
     }
     pub fn install_java(self: &Arc<Self>, component: String, major: u32, threads: usize, then: Option<(Profile, Option<String>, String, Play)>) {
         let b = self.clone();
-        self.jobs.spawn(JobKind::Java, None, format!("Java {major} for Northstar"), true, move |ctx| {
+        self.jobs.spawn(JobKind::Java, None, format!("Java {major} for NorthstarClient"), true, move |ctx| {
             java::install_runtime(&b.http, &b.paths, &component, threads, ctx)?;
             b.send(Msg::Javas(java::detect(&b.paths)));
             if let Some((p, acc, id, play)) = then.clone() { b.launch(p, acc, id, play); }
@@ -414,9 +414,9 @@ impl Backend {
     }
     pub fn download_release(self: &Arc<Self>, r: Release) {
         let b = self.clone();
-        self.jobs.spawn(JobKind::Update, None, format!("Northstar {}", r.version), true, move |ctx| {
+        self.jobs.spawn(JobKind::Update, None, format!("NorthstarClient {}", r.version), true, move |ctx| {
             let f = updates::download(&b.http, &b.paths, &r, ctx)?;
-            b.send(Msg::Toast(true, "The update was verified and saved. Close Northstar, then unpack it over the old version.".into()));
+            b.send(Msg::Toast(true, "The update was verified and saved. Close NorthstarClient, then unpack it over the old version.".into()));
             reveal(&f);
             Ok(())
         });
@@ -588,15 +588,15 @@ pub(crate) fn decode(bytes: &[u8], max: u32) -> Option<ColorImage> {
 /// Move a file to the recycle bin.
 fn trash_file(p: &Path) -> std::result::Result<(), String> { northstar_core::sys::recycle(p).map_err(|e| e.to_string()) }
 
-/// Open a folder in Explorer. The path is always one that Northstar built itself.
+/// Open a folder in Explorer. The path is always one that NorthstarClient built itself.
 pub fn open_folder(p: &Path) {
     let _ = std::fs::create_dir_all(p);
-    let _ = std::process::Command::new("explorer.exe").arg(p).spawn();
+    let _ = std::process::Command::new(northstar_core::sys::windows_tool("explorer.exe")).arg(p).spawn();
 }
 /// Show a file in Explorer without opening it.
 pub fn reveal(p: &Path) {
     use std::os::windows::process::CommandExt;
-    let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", p.display())).spawn();
+    let _ = std::process::Command::new(northstar_core::sys::windows_tool("explorer.exe")).raw_arg(format!("/select,\"{}\"", p.display())).spawn();
 }
 /// Text files are opened with Notepad, never with whatever program is registered for their extension.
-pub fn open_text(p: &Path) { let _ = std::process::Command::new("notepad.exe").arg(p).spawn(); }
+pub fn open_text(p: &Path) { let _ = std::process::Command::new(northstar_core::sys::windows_tool("notepad.exe")).arg(p).spawn(); }

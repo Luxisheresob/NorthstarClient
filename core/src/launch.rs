@@ -69,13 +69,13 @@ pub fn build_spec_with(paths: &Paths, p: &Profile, inst: &Installed, java: &Path
             "user_type" => "msa".into(),
             "user_properties" => "{}".into(),
             "version_name" => inst.version.id.clone(),
-            "version_type" => "Northstar".into(),
+            "version_type" => "NorthstarClient".into(),
             "game_directory" => game_dir.to_string_lossy().into_owned(),
             "assets_root" => paths.assets().to_string_lossy().into_owned(),
             "game_assets" => assets_root.to_string_lossy().into_owned(),
             "assets_index_name" => inst.asset_index_id.clone(),
             "natives_directory" => natives.to_string_lossy().into_owned(),
-            "launcher_name" => "Northstar".into(),
+            "launcher_name" => "NorthstarClient".into(),
             "launcher_version" => crate::VERSION.into(),
             "classpath" => cp.join(";"),
             "library_directory" => paths.libraries().to_string_lossy().into_owned(),
@@ -93,7 +93,7 @@ pub fn build_spec_with(paths: &Paths, p: &Profile, inst: &Installed, java: &Path
             let end = rest[i..].find('}').ok_or_else(|| Error::invalid("The version file has a malformed argument"))? + i;
             out.push_str(&rest[..i]);
             let key = &rest[i + 2..end];
-            out.push_str(&value(key).ok_or_else(|| Error::Invalid(format!("This version needs “{key}”, which Northstar does not know yet")))?);
+            out.push_str(&value(key).ok_or_else(|| Error::Invalid(format!("This version needs “{key}”, which NorthstarClient does not know yet")))?);
             rest = &rest[end + 1..];
         }
         out.push_str(rest);
@@ -204,14 +204,14 @@ impl Running {
     pub fn ask_to_close(paths: &Paths, id: Uuid) -> Result<()> {
         use std::os::windows::process::CommandExt;
         let pid = running_pid(paths, id).ok_or_else(|| Error::invalid("The game is not running"))?;
-        let ok = Command::new("taskkill").args(["/PID", &pid.to_string()]).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let ok = Command::new(crate::sys::windows_tool("taskkill.exe")).args(["/PID", &pid.to_string()]).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         if ok { Ok(()) } else { Err(Error::Io("Windows could not ask the game to close".into())) }
     }
     /// Ask Windows to end the game process. Only used when the player presses “Force close”.
     pub fn kill_pid(paths: &Paths, id: Uuid) -> Result<()> {
         let pid = running_pid(paths, id).ok_or_else(|| Error::invalid("The game is not running"))?;
         use std::os::windows::process::CommandExt;
-        let ok = Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+        let ok = Command::new(crate::sys::windows_tool("taskkill.exe")).args(["/PID", &pid.to_string(), "/F"]).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
         if ok { Ok(()) } else { Err(Error::Io("Windows could not close the game".into())) }
     }
 }

@@ -1,4 +1,4 @@
-# Releasing Northstar
+# Releasing NorthstarClient
 
 ## Sign the program
 
@@ -23,7 +23,7 @@ Keep the private key with the signing service or on its token. Never put it, its
 .\tools\package.ps1 -Thumbprint <thumbprint>
 ```
 
-**With a signing service** that signs a file itself (Azure, SignPath): run `tools\package.ps1`, let the service sign `target\release\Northstar.exe`, then pack the result with `.\tools\package.ps1 -Signed <signed Northstar.exe>`.
+**With a signing service** that signs a file itself (Azure, SignPath): run `tools\package.ps1`, let the service sign `target\release\NorthstarClient.exe`, then pack the result with `.\tools\package.ps1 -Signed <signed NorthstarClient.exe>`.
 
 **SignPath** signs only what GitHub built, not a file from your computer. `.github/workflows/build.yml` runs the tests and `tools\package.ps1` for every change to the code. To get the zip of a run, open Actions > Build > Run workflow and tick "Keep the zip". It is not signed, and anyone who is signed in to GitHub can download it for 14 days. Still open for the application: two-step sign-in on the GitHub account, a first release, and a decision by SignPath about the two files in `core/assets/`, which can't be built at GitHub because that needs Minecraft's files.
 
@@ -39,20 +39,20 @@ Update checks are switched off in this build. To switch them on, the project nee
 4. Publish the zip and a release file in this format:
 
 ```json
-{"payload": "{\"version\":\"0.3.0\",\"notes\":\"…\",\"file_name\":\"Northstar-0.3.0-windows-x64.zip\",\"url\":\"https://…\",\"size\":123,\"sha256\":\"…\"}", "signature": "<Base64 Ed25519 signature of the payload text>"}
+{"payload": "{\"version\":\"0.3.0\",\"notes\":\"…\",\"file_name\":\"NorthstarClient-0.3.0-windows-x64.zip\",\"url\":\"https://…\",\"size\":123,\"sha256\":\"…\"}", "signature": "<Base64 Ed25519 signature of the payload text>"}
 ```
 
 The launcher rejects a release file without a valid signature, a download from any other host, and a file with the wrong size or checksum. It shows the release notes and lets the player decline. It downloads the zip and opens its folder, but never runs it.
 
 ## Website
 
-`website\` is a finished folder of static files. It needs no build step, loads nothing from other servers and has no analytics. It is online at https://northstar-launcher.web.app, on Firebase Hosting (project ID `northstar-launcher`, free plan), with the settings in `firebase.json`. Any other static web host works too, but then change the host named in `website\privacy.html`.
+`website\` is a finished folder of static files. It needs no build step, loads nothing from other servers and has no analytics. It is online at https://northstarclient.web.app, on Firebase Hosting (project ID `northstar-launcher`, free plan), with the settings in `firebase.json`. The first address, https://northstar-launcher.web.app, sends visitors there (`website-moved\`). Any other static web host works too, but then change the host named in `website\privacy.html`.
 
 ### Put it online
 
 This needs a Firebase project and Google's upload program. Save [this file](https://firebase.tools/bin/win/instant/latest) (316 MB) as `target\firebase\firebase.exe`, then sign in once with `.\tools\firebase.cmd login`. `.\tools\firebase.cmd logout` signs out again.
 
-1. Try it first: `.\tools\firebase.cmd hosting:channel:deploy preview --project <project ID>` gives a temporary address that ends after 7 days. Anyone who knows the address can open it.
+1. Try it first: `.\tools\firebase.cmd hosting:channel:deploy preview --only northstarclient --project <project ID>` gives a temporary address that ends after 7 days. Anyone who knows the address can open it.
 2. Publish: `.\tools\firebase.cmd deploy --only hosting --project <project ID>`
 
 The free plan limits the traffic, and the film is about 5 MB per new visitor. An earlier version can be put back in the Firebase console under Hosting.
@@ -61,11 +61,11 @@ The free plan limits the traffic, and the film is about 5 MB per new visitor. An
 
 The page says "Windows build coming soon" until there is a signed file to download.
 
-1. Sign and pack the program (see above), then upload `dist\Northstar-<version>-windows-x64.zip` to its final address.
-2. Run `.\tools\site.ps1 -DownloadUrl https://…/Northstar-<version>-windows-x64.zip`
+1. Sign and pack the program (see above), then upload `dist\NorthstarClient-<version>-windows-x64.zip` to its final address.
+2. Run `.\tools\site.ps1 -DownloadUrl https://…/NorthstarClient-<version>-windows-x64.zip`
 3. Upload `website\` again.
 
-The script downloads the hosted file once. The button appears only if `Northstar.exe` has a valid signature and the hosted file is the one in `dist\`. It also writes the version, date, size and checksum.
+The script downloads the hosted file once. The button appears only if `NorthstarClient.exe` has a valid signature and the hosted file is the one in `dist\`. It also writes the version, date, size and checksum.
 
 ### Write about a new version
 

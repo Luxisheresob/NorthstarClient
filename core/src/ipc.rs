@@ -1,10 +1,10 @@
 //! The private line between the launcher and the game it started.
 //!
 //! A Windows named pipe, not a network port: only the signed-in Windows user may open it, connections from other
-//! computers are refused by Windows, the other end has to be the very process that Northstar started, and it has to
+//! computers are refused by Windows, the other end has to be the very process that NorthstarClient started, and it has to
 //! know a random key that was handed to that process. Nothing a multiplayer server sends can reach it.
 use crate::error::{Error, Result};
-use crate::paths::{Paths, read_json, write_json};
+use crate::paths::{Paths, read_private, write_private};
 use crate::sys::wide;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -37,8 +37,8 @@ impl Address {
     pub fn new() -> Self { let r = || Uuid::new_v4().simple().to_string(); Address { pipe: format!("northstar-{}", r()), key: format!("{}{}", r(), r()) } }
     pub fn env(&self) -> Vec<(String, String)> { vec![(ENV_PIPE.into(), self.pipe.clone()), (ENV_KEY.into(), self.key.clone())] }
     fn file(paths: &Paths, id: Uuid) -> PathBuf { paths.profile(id).join("line.json") }
-    pub fn keep(&self, paths: &Paths, id: Uuid) -> Result<()> { write_json(&Self::file(paths, id), self) }
-    pub fn kept(paths: &Paths, id: Uuid) -> Option<Self> { read_json::<Address>(&Self::file(paths, id)).ok().filter(|a| a.valid()) }
+    pub fn keep(&self, paths: &Paths, id: Uuid) -> Result<()> { write_private(&Self::file(paths, id), self) }
+    pub fn kept(paths: &Paths, id: Uuid) -> Option<Self> { read_private::<Address>(&Self::file(paths, id)).ok().filter(|a| a.valid()) }
     pub fn forget(paths: &Paths, id: Uuid) { let _ = std::fs::remove_file(Self::file(paths, id)); }
     fn valid(&self) -> bool { let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit()); self.pipe.strip_prefix("northstar-").is_some_and(|r| hex(r, 32)) && hex(&self.key, 64) }
 }
@@ -138,7 +138,7 @@ fn serve(p: Pipe, allowed: &AtomicU32, key: &str, h: &Handler, open: &Open) {
         let answer = if greeted { h(&req) } else {
             if req["op"] != "hello" || !same(req["key"].as_str().unwrap_or(""), key) { return; }
             greeted = true;
-            json!({ "ok": req["protocol"] == PROTOCOL, "protocol": PROTOCOL, "launcher": crate::VERSION, "error": if req["protocol"] == PROTOCOL { Value::Null } else { "The launcher and the in-game screen have different versions. Restart Minecraft from Northstar.".into() } })
+            json!({ "ok": req["protocol"] == PROTOCOL, "protocol": PROTOCOL, "launcher": crate::VERSION, "error": if req["protocol"] == PROTOCOL { Value::Null } else { "The launcher and the in-game screen have different versions. Restart Minecraft from NorthstarClient.".into() } })
         };
         // Anything that ends up in the answer stays on one line, because JSON escapes line breaks.
         let mut b = answer.to_string().into_bytes();

@@ -1,4 +1,4 @@
-# Test report: Northstar 0.5.0
+# Test report: NorthstarClient 0.5.0
 
 16 December 2026, Windows 11 Home (build 26300). `cargo test --workspace`: **111 passed, 0 failed, 1 ignored**. `cargo clippy --workspace --all-targets`: no warnings.
 
@@ -49,14 +49,14 @@ Looked at in Chromium (the preview browser and Edge) with a local server.
 | Less motion asked for | A still sky, then a fade to the launcher |
 | `site.ps1 -DownloadUrl` with today's unsigned build | Refused, page unchanged |
 
-**Online, 2026-12-16:** published at https://northstar-launcher.web.app. All 22 files match the local ones by SHA-256, the headers from `firebase.json` arrive, a wrong address gives the 404 page, and http moves to https. The film played to its end on the preview address with the same files, with no errors, no cookies and no requests to other hosts.
+**Online, 2026-12-16:** published at https://northstar-launcher.web.app, its first address. All 22 files match the local ones by SHA-256, the headers from `firebase.json` arrive, a wrong address gives the 404 page, and http moves to https. The film played to its end on the preview address with the same files, with no errors, no cookies and no requests to other hosts.
 
 **Not run:** Firefox, Safari, a real phone, a screen reader. Nobody has listened to the sound; only its levels were measured.
 
 The limits named in the earlier reports still apply.
 
 ---
-# Earlier report: Northstar 0.4.1
+# Earlier report: NorthstarClient 0.4.1
 
 16 December 2026, Windows 11 Home (build 26300). `cargo test --workspace`: **99 passed, 0 failed, 1 ignored** (the live interface test). `cargo clippy --workspace --all-targets`: no warnings. The new test checks that the in-game mod for each Minecraft version is the right one and belongs to this release.
 
@@ -69,7 +69,7 @@ The in-game mod screen now also works with Minecraft 1.21.11. Every step in the 
 The list of things that were not run for 0.4.0 still applies.
 
 ---
-# Earlier report: Northstar 0.4.0
+# Earlier report: NorthstarClient 0.4.0
 
 16 December 2026, Windows 11 Home (build 26300). `cargo test --workspace`: **98 passed, 0 failed, 1 ignored** (the live interface test). `cargo clippy --workspace --all-targets`: no warnings.
 
@@ -108,7 +108,7 @@ Faults found this way and fixed: presses in the lists did nothing, because Minec
 | Manual checklist, items 13 to 24 | Not done by hand |
 
 ---
-# Earlier report: Northstar 0.3.0
+# Earlier report: NorthstarClient 0.3.0
 
 15 December 2026, Windows 11 Home (build 26300). `cargo test --workspace`: **81 passed, 0 failed, 1 ignored** (the live interface test). `cargo clippy --workspace --all-targets`: no warnings.
 
@@ -135,7 +135,7 @@ Faults found this way and fixed: presses in the lists did nothing, because Minec
 Two faults were found and fixed: the curated list fetched the same file twice, and a later error could hide the first one.
 
 ---
-# Earlier report: Northstar 0.2.0
+# Earlier report: NorthstarClient 0.2.0
 
 15 December 2026. Testing was ended early at the owner's request. **There was no complete test run of the final code.**
 
@@ -160,7 +160,7 @@ Live checks:
 | Manual checklist, items 13 to 20 | **Not done** by hand |
 
 ---
-# Earlier report: Northstar 0.1.0
+# Earlier report: NorthstarClient 0.1.0
 
 15 December 2026, Windows 11 Home (build 26300), Rust 1.100.1 (`x86_64-pc-windows-gnu`), GCC 16.2.0.
 
@@ -201,7 +201,7 @@ They prove that installation, Java and the start command work. They do not prove
 .\tools\package.ps1
 ```
 
-The zip was unpacked into an empty folder and `Northstar.exe` was driven through Windows UI Automation with an empty data folder, and then with existing profiles. Both ran to the end and closed with exit code 0. For these runs, PATH held only Windows' own folders.
+The zip was unpacked into an empty folder and `NorthstarClient.exe` was driven through Windows UI Automation with an empty data folder, and then with existing profiles. Both ran to the end and closed with exit code 0. For these runs, PATH held only Windows' own folders.
 
 Screenshots from the hidden test desktop were blank. The release program's drawing was therefore checked by eye only once, on a visible screen, with an earlier build of the same day. The other screens were checked in the off-screen images.
 
@@ -223,3 +223,12 @@ Numbers refer to [MANUAL_TESTS.md](MANUAL_TESTS.md).
 | 10 | Privacy | Passed, in the interface tests and in the packaged program |
 | 11 | Accessibility | Passed: keyboard, control names, contrast, large text in the interface tests. **Not tested:** Narrator |
 | 12 | Files | Passed in the core tests: export, import, recycle bin. **Not tested:** by hand |
+
+## Name change and security check, 16 December 2026
+
+- Renamed from Northstar to NorthstarClient. The data folder and the entries in Windows Credential Manager keep the old name, so profiles and sign-ins stay.
+- 114 automated tests passed on the developer's computer after the change; 2 are skipped on purpose.
+- All 488 packages in `Cargo.lock` were compared with the OSV database: no known holes. Three Linux-only packages are marked as unmaintained and are not part of the Windows program.
+- The whole history was searched for keys and tokens: none found.
+- Changed: the account list and the key of the in-game screen are encrypted by Windows, Windows tools are started by their full path, and the access service warns its administrator about guessing.
+- **Not run:** a check by an independent security tester.

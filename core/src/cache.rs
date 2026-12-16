@@ -1,4 +1,4 @@
-//! Data that Northstar can fetch again at any time: version list, curated list and project images.
+//! Data that NorthstarClient can fetch again at any time: version list, curated list and project images.
 //! Profiles, mods, worlds and game files are never part of it.
 use crate::error::{Error, Result};
 use crate::net::Http;

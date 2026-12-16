@@ -1,4 +1,4 @@
-//! Every location Northstar reads or writes, plus path validation and crash-safe file writes.
+//! Every location NorthstarClient reads or writes, plus path validation and crash-safe file writes.
 use crate::error::{Error, Result};
 use serde::{Serialize, de::DeserializeOwned};
 use std::fs;
@@ -173,12 +173,29 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
     serde_json::from_slice(&b).map_err(|e| Error::Invalid(format!("{} is damaged ({e})", path.display())))
 }
 
+/// Marks a file that only the signed-in Windows user can read. Older files are plain JSON.
+const SEALED: &[u8] = b"NorthstarClient encrypted file 1\n";
+/// Like `write_json`, but encrypted by Windows for this user.
+pub fn write_private<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    atomic_write(path, &[SEALED, &crate::sys::seal(&serde_json::to_vec(value)?)?].concat())
+}
+pub fn read_private<T: DeserializeOwned + Serialize>(path: &Path) -> Result<T> {
+    let b = fs::read(path).map_err(|e| Error::io(format!("Could not read {}", path.display()), e))?;
+    let damaged = |e: serde_json::Error| Error::Invalid(format!("{} is damaged ({e})", path.display()));
+    if let Some(s) = b.strip_prefix(SEALED) { return serde_json::from_slice(&crate::sys::unseal(s)?).map_err(damaged); }
+    let v = serde_json::from_slice(&b).map_err(damaged)?;
+    // An older plain file is encrypted right away. If that fails, the plain one still works.
+    let _ = write_private(path, &v);
+    Ok(v)
+}
+
 /// Read a JSON file; if it is damaged, keep a copy next to it and use defaults instead of failing.
-pub fn read_json_or_recover<T: DeserializeOwned + Default>(path: &Path) -> (T, Option<String>) {
-    if !path.exists() {
+pub fn read_json_or_recover<T: DeserializeOwned + Default>(path: &Path) -> (T, Option<String>) { or_recover(path, read_json) }
+pub fn read_private_or_recover<T: DeserializeOwned + Serialize + Default>(path: &Path) -> (T, Option<String>) { or_recover(path, read_private) }
+fn or_recover<T: Default>(path: &Path, read: impl Fn(&Path) -> Result<T>) -> (T, Option<String>) {    if !path.exists() {
         return (T::default(), None);
     }
-    match read_json(path) {
+    match read(path) {
         Ok(v) => (v, None),
         Err(e) => {
             let keep = path.with_extension(format!("damaged-{}.json", now_unix()));

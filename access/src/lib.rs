@@ -189,7 +189,7 @@ impl Service {
             match before { Some(p) if !send && p.email == email => s.proofs.push(Proof { ticket: hash(&ticket), ..p }), _ if send => s.proofs.push(Proof { ticket: hash(&ticket), code: hash(&format!("{ticket}{code}")), email: email.clone(), until: now + CODE_FOR, tries: 0 }), _ => {} }
             self.save(&mut s)?;
         }
-        if send && !self.mail(&email, "Your Northstar verification code", format!("Your code is {code}\n\nEnter it in Northstar within 15 minutes. It works once.\n\nThis only confirms your email address for the launcher's access request. It is not a Minecraft or Microsoft sign-in, and nobody from Northstar will ever ask you for this code.\n\nIf you did not ask for it, you can ignore this message.\n")) {
+        if send && !self.mail(&email, "Your NorthstarClient verification code", format!("Your code is {code}\n\nEnter it in NorthstarClient within 15 minutes. It works once.\n\nThis only confirms your email address for the launcher's access request. It is not a Minecraft or Microsoft sign-in, and nobody from NorthstarClient will ever ask you for this code.\n\nIf you did not ask for it, you can ignore this message.\n")) {
             return Err(Reply::no(502, "The message could not be sent. Check the address, or try again later."));
         }
         Ok(Reply::json(202, json!({ "ticket": ticket, "valid_for": CODE_FOR, "delivery": self.mailer.kind() })))
@@ -229,7 +229,7 @@ impl Service {
         if let Some(t) = approval {
             self.audit(&p.id, "pending", "address verified");
             // The secret is behind a #, so browsers don't send it to servers and it stays out of access logs.
-            let sent = self.mail(&self.cfg.admin, "Northstar: an access request is waiting", format!("{} confirmed their address and asks for access to Northstar.\n\nReview it here. The link works for one decision and expires in 3 days:\n{}/review#{t}\n\nAll requests: {}/admin\n", p.email, self.cfg.public_url, self.cfg.public_url));
+            let sent = self.mail(&self.cfg.admin, "NorthstarClient: an access request is waiting", format!("{} confirmed their address and asks for access to NorthstarClient.\n\nReview it here. The link works for one decision and expires in 3 days:\n{}/review#{t}\n\nAll requests: {}/admin\n", p.email, self.cfg.public_url, self.cfg.public_url));
             if !sent { eprintln!("The administrator was not notified. The request is on the admin page."); }
         }
         Ok(Reply::json(200, json!({ "session": session, "status": p.status, "email": p.email })))
@@ -266,10 +266,17 @@ impl Service {
     fn tell(&self, id: &str) -> Reply {
         let Some(p) = lock(&self.store).people.iter().find(|p| p.id == id && p.status != Status::Pending).cloned() else { return Reply::no(404, "This request has not been decided.") };
         if p.told { return Reply::json(200, json!({ "status": p.status, "told": true })); }
-        let text = if p.status == Status::Approved { "Your access request for Northstar was approved.\n\nOpen Settings > Accounts in Northstar and check the status there. To play, you still sign in with your own Microsoft account that owns Minecraft: Java Edition.\n" } else { "Your access request for Northstar was not approved.\n\nYour address is deleted from this service after 90 days. You can also delete it now in Northstar, under Settings > Accounts.\n" };
-        let sent = self.mail(&p.email, "Your Northstar access request", text.into());
+        let text = if p.status == Status::Approved { "Your access request for NorthstarClient was approved.\n\nOpen Settings > Accounts in NorthstarClient and check the status there. To play, you still sign in with your own Microsoft account that owns Minecraft: Java Edition.\n" } else { "Your access request for NorthstarClient was not approved.\n\nYour address is deleted from this service after 90 days. You can also delete it now in NorthstarClient, under Settings > Accounts.\n" };
+        let sent = self.mail(&p.email, "Your NorthstarClient access request", text.into());
         if sent { let mut s = lock(&self.store); if let Some(x) = s.people.iter_mut().find(|x| x.id == id) { x.told = true; } if let Err(r) = self.save(&mut s) { return r; } }
         Reply::json(200, json!({ "status": p.status, "told": sent }))
+    }
+
+    /// Somebody is guessing. It goes into the log, and the administrator gets at most one message an hour.
+    fn alarm(&self, what: &str) {
+        if !self.allow("alarm", &[(1, 3600)]) { return; }
+        self.audit("-", "warning", what);
+        self.mail(&self.cfg.admin, "NorthstarClient: suspicious sign-in attempts", format!("The access service blocked repeated attempts: {what}.\n\nNobody got in this way, and nothing has to be done if it stays at one message. If it continues, restrict the admin page to your own network.\n"));
     }
 
     // ---- administrator ----
@@ -284,18 +291,23 @@ impl Service {
             a.codes.retain(|c| c.until > now);
             a.codes.push(Proof { ticket: hash(&ticket), code: hash(&format!("{ticket}{code}")), email: String::new(), until: now + CODE_FOR, tries: 0 });
         }
-        if !self.mail(&self.cfg.admin, "Northstar: your admin sign-in code", format!("Your code is {code}\n\nIt opens the list of access requests and works once within 15 minutes. If you did not ask for it, ignore this message.\n")) { return Err(Reply::no(502, "The message could not be sent.")); }
+        if !self.mail(&self.cfg.admin, "NorthstarClient: your admin sign-in code", format!("Your code is {code}\n\nIt opens the list of access requests and works once within 15 minutes. If you did not ask for it, ignore this message.\n")) { return Err(Reply::no(502, "The message could not be sent.")); }
         Ok(Reply::json(202, json!({ "ticket": ticket, "delivery": self.mailer.kind() })))
     }
     fn admin_login(&self, q: &Request, ticket: &str, code: &str) -> Result<Reply, Reply> {
-        if !self.allow(&format!("login:{}", q.ip), &[(20, 15 * MIN)]) { return Err(slow()); }
+        if !self.allow(&format!("login:{}", q.ip), &[(20, 15 * MIN)]) { self.alarm("too many administrator sign-ins from one address"); return Err(slow()); }
         let mut a = lock(&self.admin);
         let now = self.now();
         let bad = || Reply::no(400, "This code is not right, was already used, or has expired.");
         let t = hash(ticket);
         let i = a.codes.iter().position(|c| c.ticket == t && c.until > now && c.tries < TRIES).ok_or_else(bad)?;
         a.codes[i].tries += 1;
-        if a.codes[i].code != hash(&format!("{ticket}{code}")) { return Err(bad()); }
+        if a.codes[i].code != hash(&format!("{ticket}{code}")) {
+            let last = a.codes[i].tries >= TRIES;
+            drop(a);
+            if last { self.alarm("an administrator code was guessed wrong five times"); }
+            return Err(bad());
+        }
         a.codes.remove(i);
         let t = token();
         a.sessions.retain(|s| s.1 > now);
@@ -306,6 +318,8 @@ impl Service {
         let (h, now) = (hash(q.cookie.unwrap_or("")), self.now());
         if lock(&self.admin).sessions.iter().any(|s| s.0 == h && s.1 > now) { Ok(()) } else { Err(Reply::no(401, "Sign in first.")) }
     }
+    /// Whether visitors reach the service over HTTPS only.
+    pub fn https(&self) -> bool { self.cfg.public_url.starts_with("https://") }
     /// `Set-Cookie` for an administrator session; an empty value signs out.
     pub fn set_cookie(&self, v: &str) -> String {
         format!("ns_admin={v}; Path=/; HttpOnly; SameSite=Strict; Max-Age={}{}", if v.is_empty() { 0 } else { ADMIN_FOR }, if self.cfg.public_url.starts_with("https://") { "; Secure" } else { "" })

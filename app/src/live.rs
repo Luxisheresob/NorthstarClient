@@ -151,7 +151,7 @@ impl App {
     pub(crate) fn companion_row(&mut self, ui: &mut Ui, d: &mut Profile) {
         let pal = self.pal;
         let why = companion::unsupported(d);
-        let about = why.clone().unwrap_or_else(|| "Adds a small Fabric mod by Northstar when the game starts, with a Mods button in the pause and title screens. It can search for mods, download them and queue changes for this profile. Mods change after a restart of Minecraft, never while you play. It talks only to this launcher, on this computer, and is not copied into your mods folder.".into());
+        let about = why.clone().unwrap_or_else(|| "Adds a small Fabric mod by NorthstarClient when the game starts, with a Mods button in the pause and title screens. It can search for mods, download them and queue changes for this profile. Mods change after a restart of Minecraft, never while you play. It talks only to this launcher, on this computer, and is not copied into your mods folder.".into());
         ui.add_enabled_ui(why.is_none() || d.companion, |ui| row(ui, &pal, "In-game mod screen", &about, |ui| switch(ui, &pal, &mut d.companion, "In-game mod screen")));
     }
 }

@@ -94,7 +94,7 @@ pub fn max_memory_mb(total: u64) -> u32 {
 }
 pub fn clamp_memory(mb: u32, total: u64) -> u32 { mb.clamp(MIN_MEMORY_MB, max_memory_mb(total)) }
 
-/// Split a JVM argument line, honouring double quotes, and refuse options that Northstar controls or
+/// Split a JVM argument line, honouring double quotes, and refuse options that NorthstarClient controls or
 /// that would load extra code into the game.
 pub fn validate_jvm_args(line: &str) -> Result<Vec<String>> {
     let mut out = Vec::new();
@@ -114,10 +114,10 @@ pub fn validate_jvm_args(line: &str) -> Result<Vec<String>> {
         let why = if !a.starts_with('-') { "every argument has to start with “-”" }
             else if l.starts_with("-xmx") || l.starts_with("-xms") { "use the memory setting for this" }
             else if l.starts_with("-javaagent") || l.starts_with("-agentlib") || l.starts_with("-agentpath") || l.starts_with("-xbootclasspath") { "loading extra code into the game is not supported" }
-            else if ["-xrun", "--patch-module", "--upgrade-module-path", "-djava.system.class.loader", "-dfabric.addmods", "-dfabric.modsfolder", "-dfabric.gamejarpath", "-dloader.addmods", "-dloader.modsdir", "-dloader.gamejarpath", "-xx:-disableattachmechanism", "-xx:+enabledynamicagentloading"].iter().any(|x| l.starts_with(x)) { "it would let code into the game that Northstar has not looked at" }
-            else if l == "-cp" || l == "-classpath" || l.starts_with("--class-path") || l == "-jar" || l == "-m" || l.starts_with("--module") && !l.starts_with("--module-path") { "Northstar sets this itself" }
+            else if ["-xrun", "--patch-module", "--upgrade-module-path", "-djava.system.class.loader", "-dfabric.addmods", "-dfabric.modsfolder", "-dfabric.gamejarpath", "-dloader.addmods", "-dloader.modsdir", "-dloader.gamejarpath", "-xx:-disableattachmechanism", "-xx:+enabledynamicagentloading"].iter().any(|x| l.starts_with(x)) { "it would let code into the game that NorthstarClient has not looked at" }
+            else if l == "-cp" || l == "-classpath" || l.starts_with("--class-path") || l == "-jar" || l == "-m" || l.starts_with("--module") && !l.starts_with("--module-path") { "NorthstarClient sets this itself" }
             else if l.starts_with("-xx:onoutofmemoryerror") || l.starts_with("-xx:onerror") || l.starts_with("-xx:flags=") || l.starts_with("-xx:vmoptionsfile") { "running other programs or option files is not supported" }
-            else if l.starts_with("-djava.library.path") || l.starts_with("-dlog4j") { "Northstar sets this itself" }
+            else if l.starts_with("-djava.library.path") || l.starts_with("-dlog4j") { "NorthstarClient sets this itself" }
             else { continue };
         return Err(Error::invalid(format!("“{a}” can't be used: {why}")));
     }

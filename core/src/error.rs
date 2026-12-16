@@ -10,7 +10,7 @@ pub enum Error {
     Network(String),
     /// The server answered with an error status.
     Http { status: u16, host: String },
-    /// A request or file was refused by one of Northstar's own safety rules.
+    /// A request or file was refused by one of NorthstarClient's own safety rules.
     Blocked(String),
     /// A download or file did not match its published size or checksum.
     Integrity(String),
@@ -51,7 +51,7 @@ impl Error {
             Error::Http { status: 429, .. } => "The service is asking us to slow down. Wait a minute, then retry.",
             Error::Http { status, .. } if *status >= 500 => "The service is having problems. Try again later.",
             Error::Http { .. } => "The service refused the request. Retrying may not help.",
-            Error::Blocked(_) => "Northstar stopped this to keep your files safe. Nothing was installed.",
+            Error::Blocked(_) => "NorthstarClient stopped this to keep your files safe. Nothing was installed.",
             Error::Integrity(_) => "The file was discarded. Retry to download a fresh copy.",
             Error::Invalid(_) => "Nothing was changed. Check the file or value and try again.",
             Error::Io(_) => "Make sure the file is not open in another program and that you can write to the folder.",

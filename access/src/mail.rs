@@ -19,7 +19,7 @@ struct Server { from: String, transport: SmtpTransport }
 impl Mailer for Server {
     fn kind(&self) -> &'static str { "smtp" }
     fn send(&self, m: &Mail) -> Result<(), String> {
-        let msg = Message::builder().from(format!("Northstar <{}>", self.from).parse().map_err(|_| "the sender address is not valid")?).to(m.to.parse().map_err(|_| "the address is not valid")?)
+        let msg = Message::builder().from(format!("NorthstarClient <{}>", self.from).parse().map_err(|_| "the sender address is not valid")?).to(m.to.parse().map_err(|_| "the address is not valid")?)
             .subject(&m.subject).header(ContentType::TEXT_PLAIN).body(m.text.clone()).map_err(|_| "the message could not be written")?;
         self.transport.send(&msg).map(drop).map_err(|e| if e.is_timeout() { "the mail server did not answer in time" } else if e.is_permanent() { "the mail server refused the message" } else { "the mail server could not be used" }.into())
     }

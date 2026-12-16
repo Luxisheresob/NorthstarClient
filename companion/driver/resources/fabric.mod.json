@@ -1,1 +1,1 @@
-{ "schemaVersion": 1, "id": "northstar_driver", "version": "@VERSION@", "name": "Northstar test driver", "environment": "client", "entrypoints": { "client": ["dev.northstar.driver.Driver"] }, "depends": { "minecraft": "@GAME@" } }
+{ "schemaVersion": 1, "id": "northstar_driver", "version": "@VERSION@", "name": "NorthstarClient test driver", "environment": "client", "entrypoints": { "client": ["dev.northstar.driver.Driver"] }, "depends": { "minecraft": "@GAME@" } }

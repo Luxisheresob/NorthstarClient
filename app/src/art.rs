@@ -1,4 +1,4 @@
-// The Northstar mark, drawn in code. Also included by build.rs to make the .ico file.
+// The NorthstarClient mark, drawn in code. Also included by build.rs to make the .ico file.
 
 /// RGBA pixels: an ink-coloured tile with a four-pointed amber star and one small companion star.
 pub fn icon_rgba(size: usize) -> Vec<u8> {

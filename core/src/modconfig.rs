@@ -2,7 +2,7 @@
 //!
 //! Mods have no common interface that a launcher could call without running their code. What does exist is
 //! their files: JSON, TOML and .properties have documented formats, and TOML files from common config
-//! libraries carry descriptions, ranges and allowed values in comments. Northstar shows exactly those
+//! libraries carry descriptions, ranges and allowed values in comments. NorthstarClient shows exactly those
 //! values, with types taken from the file, and never makes up a control. Anything else is linked as a file.
 use crate::content::{ContentItem, ContentKind};
 use crate::error::{Error, Result};

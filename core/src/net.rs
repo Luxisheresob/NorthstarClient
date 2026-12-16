@@ -26,7 +26,7 @@ impl Service {
             Service::ModrinthImages => "Modrinth project images",
             Service::CuratedList => "OneClient curated list",
             Service::Microsoft => "Microsoft sign-in",
-            Service::LauncherUpdates => "Northstar updates",
+            Service::LauncherUpdates => "NorthstarClient updates",
             Service::Access => "Launcher access requests",
         }
     }
@@ -158,7 +158,7 @@ impl Http {
     pub fn new(privacy: Arc<RwLock<Privacy>>) -> Self {
         let tls = ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
         let agent = ureq::Agent::config_builder()
-            .user_agent(format!("NorthstarLauncher/{} (Windows; unofficial)", crate::VERSION))
+            .user_agent(format!("NorthstarClient/{} (Windows; unofficial)", crate::VERSION))
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_recv_response(Some(Duration::from_secs(30)))
             .max_redirects(0)

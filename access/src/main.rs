@@ -40,6 +40,7 @@ fn answer(service: &Service, mut r: tiny_http::Request, trust_proxy: bool) {
     let mut res = Response::from_data(reply.body).with_status_code(reply.status);
     let mut add = |k: &str, v: &str| if let Ok(h) = Header::from_bytes(k, v) { res.add_header(h); };
     for (k, v) in [("Content-Type", reply.kind), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"), ("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")] { add(k, v); }
+    if service.https() { add("Strict-Transport-Security", "max-age=31536000"); }
     if let Some(c) = &reply.cookie { add("Set-Cookie", &service.set_cookie(c)); }
     let _ = r.respond(res);
 }

@@ -2,7 +2,7 @@
 
 Run this before each release, with an unpacked release zip. Set `NORTHSTAR_DATA_DIR` to an empty folder to keep your own data out of it. Results for 0.5.0 are in [TEST_REPORT.md](TEST_REPORT.md).
 
-1. **Clean install.** Unpack the zip on a computer without Rust and start `Northstar.exe`. The empty library appears and no administrator prompt is shown.
+1. **Clean install.** Unpack the zip on a computer without Rust and start `NorthstarClient.exe`. The empty library appears and no administrator prompt is shown.
 2. **Sign-in handoff.** Without a client ID, Settings > Accounts explains the setup and the sign-in button is disabled. With an approved client ID, the browser opens Microsoft's page, the code works, and the account's name appears. Cancel and an expired code both give a clear message. Sign out, remove the account, and check that `NorthstarLauncher` entries are gone from Windows Credential Manager.
 3. **Create a profile.** Try a release, and a snapshot after switching snapshots on. An empty name cannot be created. Cancel an install, then start it again.
 4. **Install a loader.** Create one Fabric and one Quilt profile. The profile shows the loader version.
@@ -25,7 +25,7 @@ Run this before each release, with an unpacked release zip. Set `NORTHSTAR_DATA_
 21. **Email access.** Follow [ACCESS.md](ACCESS.md) with your own provider. A code arrives, a wrong code is refused, the administrator gets a link, and the person gets the outcome. Check the messages in the spam folder of two different mail services.
 22. **Website.** Open it on a phone and with the keyboard only. The showcase plays quietly behind the name. "Watch the showcase" starts it again with sound, and the name steps aside until the launcher has appeared. Play, replay, sound, captions and skip work. With reduced motion on in Windows, a still sky fades to the launcher. Listen to the sound once, and try Firefox and Safari.
 23. **Mods while you play.** On a Fabric profile for 26.3 and on one for 1.21.11, switch on the in-game mod screen and start the game. Open Mods from the pause menu, download a mod with a dependency and queue a removal. The mods folder stays the same until you close the game. Then the launcher says what it changed, and the next start has the new set. Use only the keyboard once. Join a server and check that the screen works the same.
-24. **Launcher closed.** With the game running, close Northstar. The screen says so and lists the running mods. Start Northstar again: the screen works again within a few seconds.
+24. **Launcher closed.** With the game running, close NorthstarClient. The screen says so and lists the running mods. Start NorthstarClient again: the screen works again within a few seconds.
 25. **Restore point.** Update a mod, then make the next start fail (for example, add a mod that needs something you don't have). The crash page lists the changes, and one click brings the old set back. Worlds and key binds are unchanged.
 26. **Safe Mode.** Start a modded profile in Safe Mode. Minecraft's title screen shows no loader. Change an option and quit: the option is back to its old value, and the next normal start has all mods.
 27. **Review mods.** After a failed start, review the mods, switch one off and start. Choose "Put the original list back", then try "Keep this list".

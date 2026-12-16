@@ -83,7 +83,7 @@ impl App {
             if v != now { self.be.set_graphics_api(p.clone(), v); }
         }
         subheading(ui, "VulkanMod (experimental)");
-        ui.add(egui::Label::new("A Fabric mod by an independent author that replaces Minecraft's OpenGL renderer with Vulkan. It can make the game faster or slower, depending on your graphics card, its driver and your other mods. Northstar makes no promise about frame rates.").wrap());
+        ui.add(egui::Label::new("A Fabric mod by an independent author that replaces Minecraft's OpenGL renderer with Vulkan. It can make the game faster or slower, depending on your graphics card, its driver and your other mods. NorthstarClient makes no promise about frame rates.").wrap());
         ui.add(egui::Label::new(muted(&pal, "It needs a graphics card with Vulkan. Mods and shader packs that use OpenGL directly may fail. It is only ever installed into the profile you choose.")).wrap());
         ui.hyperlink_to("VulkanMod on Modrinth", "https://modrinth.com/mod/vulkanmod");
         ui.add_space(4.0);
@@ -92,7 +92,7 @@ impl App {
             if p.renderer_trial.is_none() && ui.button("Open mods").clicked() { self.open_profile(p.id, Tab::Mods); }
             return;
         }
-        if !self.settings.privacy.modrinth { notice(ui, &pal, Icon::Warning, pal.warn, "Modrinth is switched off in Settings › Privacy, so Northstar can't look for a matching release."); return; }
+        if !self.settings.privacy.modrinth { notice(ui, &pal, Icon::Warning, pal.warn, "Modrinth is switched off in Settings › Privacy, so NorthstarClient can't look for a matching release."); return; }
         self.need_vulkan(p);
         let mut again = false;
         match &self.performance.vulkan {
@@ -140,12 +140,12 @@ impl App {
         // Written once, when the slider is released.
         let mut save = (mb != p.memory_mb && !r.dragged() && !r.has_focus() || r.drag_stopped() || r.lost_focus()).then_some(mb).filter(|m| *m != p.memory_mb);
         let usual = default_memory_mb(northstar_core::sys::total_memory_mb());
-        if ui.add_enabled(mb != usual, egui::Button::new(format!("Reset to {:.2} GB", usual as f32 / 1024.0))).on_hover_text("Northstar's default for a computer with this much memory").clicked() { save = Some(usual); }
+        if ui.add_enabled(mb != usual, egui::Button::new(format!("Reset to {:.2} GB", usual as f32 / 1024.0))).on_hover_text("NorthstarClient's default for a computer with this much memory").clicked() { save = Some(usual); }
         if let Some(m) = save { self.performance.memory = None; let mut q = p.clone(); q.memory_mb = m; self.store(q); }
         ui.add_space(8.0);
         subheading(ui, "Start");
-        row(ui, &pal, "After launch", "Minimizing Northstar leaves a little more graphics power to the game.", |ui| { let v = &mut self.settings.after_launch; let old = *v; ComboBox::from_id_salt("after-launch").selected_text(if *v == AfterLaunch::KeepOpen { "Stay open" } else { "Minimize" }).show_ui(ui, |ui| { ui.selectable_value(v, AfterLaunch::KeepOpen, "Stay open"); ui.selectable_value(v, AfterLaunch::Minimize, "Minimize"); }).response.accessible_name("After launch"); if old != *v { self.save_settings(); } });
-        row(ui, &pal, "Java, JVM arguments and window", "Northstar uses the Java version and arguments that Mojang recommends for each Minecraft version. Changing them rarely helps.", |ui| if ui.button("Open profile settings").clicked() { self.open_profile(p.id, Tab::Settings); });
+        row(ui, &pal, "After launch", "Minimizing NorthstarClient leaves a little more graphics power to the game.", |ui| { let v = &mut self.settings.after_launch; let old = *v; ComboBox::from_id_salt("after-launch").selected_text(if *v == AfterLaunch::KeepOpen { "Stay open" } else { "Minimize" }).show_ui(ui, |ui| { ui.selectable_value(v, AfterLaunch::KeepOpen, "Stay open"); ui.selectable_value(v, AfterLaunch::Minimize, "Minimize"); }).response.accessible_name("After launch"); if old != *v { self.save_settings(); } });
+        row(ui, &pal, "Java, JVM arguments and window", "NorthstarClient uses the Java version and arguments that Mojang recommends for each Minecraft version. Changing them rarely helps.", |ui| if ui.button("Open profile settings").clicked() { self.open_profile(p.id, Tab::Settings); });
     }
 
     fn perf_benchmark(&mut self, ui: &mut Ui, p: &Profile) {

@@ -1,7 +1,7 @@
 # Builds the release and packs it into dist\. Run the tests first: cargo test --workspace
 #   .\tools\package.ps1                            without a signature, for tests
-#   .\tools\package.ps1 -Thumbprint <certificate>  signs Northstar.exe with tools\sign.ps1
-#   .\tools\package.ps1 -Signed <Northstar.exe>    packs a program that was built here and signed by a signing service
+#   .\tools\package.ps1 -Thumbprint <certificate>  signs NorthstarClient.exe with tools\sign.ps1
+#   .\tools\package.ps1 -Signed <NorthstarClient.exe>    packs a program that was built here and signed by a signing service
 param([string]$Thumbprint, [string]$Signed)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -11,17 +11,17 @@ if ($LASTEXITCODE) { throw 'The build failed.' }
 $meta = cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-gnu | ConvertFrom-Json
 if ($LASTEXITCODE) { throw 'cargo metadata failed.' }
 $version = ($meta.packages | Where-Object name -eq 'northstar').version
-$name = "Northstar-$version-windows-x64"
+$name = "NorthstarClient-$version-windows-x64"
 $dir = "dist\$name"
 if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 New-Item -ItemType Directory $dir, "$dir\docs" | Out-Null
-Copy-Item target\release\Northstar.exe, README.md, LICENSE $dir
+Copy-Item target\release\NorthstarClient.exe, README.md, LICENSE $dir
 if ($Signed) {
     $sig = Get-AuthenticodeSignature -LiteralPath $Signed
     if ($sig.Status -ne 'Valid') { throw "'$Signed' has no valid signature ($($sig.Status))." }
     if ((Get-Item -LiteralPath $Signed).VersionInfo.ProductVersion -ne $version) { throw "'$Signed' is not version $version." }
-    Copy-Item -LiteralPath $Signed "$dir\Northstar.exe" -Force
-} elseif ($Thumbprint) { & "$PSScriptRoot\sign.ps1" -Thumbprint $Thumbprint -File "$dir\Northstar.exe" }
+    Copy-Item -LiteralPath $Signed "$dir\NorthstarClient.exe" -Force
+} elseif ($Thumbprint) { & "$PSScriptRoot\sign.ps1" -Thumbprint $Thumbprint -File "$dir\NorthstarClient.exe" }
 Copy-Item docs\*.md "$dir\docs"
 
 # Only crates that end up in the program, not build or test tools.
@@ -31,7 +31,7 @@ $todo.Push(($meta.packages | Where-Object name -eq 'northstar').id)
 while ($todo.Count) { $id = $todo.Pop(); if ($seen[$id]) { continue }; $seen[$id] = 1
     foreach ($d in $nodes[$id].deps) { if ($d.dep_kinds | Where-Object { $null -eq $_.kind }) { $todo.Push($d.pkg) } } }
 $out = New-Object Text.StringBuilder
-[void]$out.AppendLine("Northstar includes the following open-source components.`n")
+[void]$out.AppendLine("NorthstarClient includes the following open-source components.`n")
 $missing = @()
 foreach ($p in $meta.packages | Where-Object { $seen[$_.id] -and $_.source } | Sort-Object name, version) {
     [void]$out.AppendLine("=" * 78); [void]$out.AppendLine("$($p.name) $($p.version)`nLicence: $($p.license)`n$($p.repository)`n")
@@ -52,6 +52,6 @@ if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive $dir $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash  $name.zip`n")
-$sig = Get-AuthenticodeSignature "$dir\Northstar.exe"
+$sig = Get-AuthenticodeSignature "$dir\NorthstarClient.exe"
 if ($sig.Status -eq 'Valid') { "Signed by $($sig.SignerCertificate.GetNameInfo('SimpleName', $false))" } else { 'Not signed. Windows warns about an unknown publisher. See docs\RELEASING.md.' }
 "$zip  $([Math]::Round((Get-Item $zip).Length / 1MB, 1)) MB  SHA-256 $hash"

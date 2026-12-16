@@ -1,4 +1,4 @@
-# Tests Northstar and builds it from this repository alone, on a fresh computer at GitHub.
+# Tests NorthstarClient and builds it from this repository alone, on a fresh computer at GitHub.
 # To keep the zip of a run: Actions > Build > Run workflow, and tick "Keep the zip". It is not signed.
 name: Build
 
@@ -68,13 +68,13 @@ jobs:
       - name: Check the program
         run: |
           $v = ([regex]'(?m)^version = "([^"]+)"').Match([IO.File]::ReadAllText("$PWD\Cargo.toml")).Groups[1].Value
-          $exe = Get-Item "dist\Northstar-$v-windows-x64\Northstar.exe"
-          if ($exe.VersionInfo.ProductName -ne 'Northstar' -or $exe.VersionInfo.ProductVersion -ne $v) { throw 'The name or version inside the program is wrong.' }
+          $exe = Get-Item "dist\NorthstarClient-$v-windows-x64\NorthstarClient.exe"
+          if ($exe.VersionInfo.ProductName -ne 'NorthstarClient' -or $exe.VersionInfo.ProductVersion -ne $v) { throw 'The name or version inside the program is wrong.' }
           $dlls = objdump -p $exe.FullName | Select-String 'DLL Name: (\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
           $own = $dlls | Where-Object { $_ -match '^(libgcc|libstdc|libwinpthread)' }
           if (-not $dlls -or $own) { throw "The program needs files that Windows does not have: $own" }
-          "Northstar $v, commit $env:GITHUB_SHA"
-          Get-Content "dist\Northstar-$v-windows-x64.zip.sha256"
+          "NorthstarClient $v, commit $env:GITHUB_SHA"
+          Get-Content "dist\NorthstarClient-$v-windows-x64.zip.sha256"
 
       - name: Keep the zip
         if: github.event_name == 'workflow_dispatch' && inputs.keep

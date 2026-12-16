@@ -204,10 +204,10 @@ pub fn star(p: &Painter, c: Pos2, r: f32, color: Color32) {
     p.circle_filled(c, k, color);
 }
 pub fn wordmark(ui: &mut Ui, p: &Palette) {
-    let (r, resp) = ui.allocate_exact_size(vec2(148.0, 40.0), Sense::hover());
+    let (r, resp) = ui.allocate_exact_size(vec2(166.0, 40.0), Sense::hover());
     star(ui.painter(), pos2(r.left() + 16.0, r.center().y), 14.0, p.star);
-    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, "Northstar", theme::strong(20.0), p.text);
-    resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, "Northstar"));
+    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, "NorthstarClient", theme::strong(18.0), p.text);
+    resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, "NorthstarClient"));
 }
 
 pub fn size(b: u64) -> String { match b { 0..1000 => format!("{b} B"), 1000..1_000_000 => format!("{:.0} KB", b as f64 / 1e3), 1_000_000..1_000_000_000 => format!("{:.1} MB", b as f64 / 1e6), _ => format!("{:.2} GB", b as f64 / 1e9) } }

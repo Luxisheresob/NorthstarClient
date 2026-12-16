@@ -24,7 +24,7 @@ final class Link {
 
     private Link(String name) {
         worker = Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "Northstar companion " + name);
+            Thread t = new Thread(r, "NorthstarClient companion " + name);
             t.setDaemon(true);
             return t;
         });

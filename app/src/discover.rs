@@ -81,7 +81,7 @@ impl App {
         let pal = self.pal;
         let Some(p) = self.selected().cloned() else {
             heading(ui, "Discover");
-            if empty(ui, &pal, "Create a profile first", "Northstar shows what fits the Minecraft version and loader of a profile.", Some("New profile")) { self.new_profile(); }
+            if empty(ui, &pal, "Create a profile first", "NorthstarClient shows what fits the Minecraft version and loader of a profile.", Some("New profile")) { self.new_profile(); }
             return;
         };
         ui.horizontal(|ui| {
@@ -104,11 +104,11 @@ impl App {
         let privacy = self.settings.privacy.clone();
         match place {
             Place::From(Provider::Modrinth) if !privacy.modrinth => {
-                if empty(ui, &pal, "The catalogue is switched off", "Northstar does not contact Modrinth while this is off in your privacy settings. Installed mods keep working.", Some("Switch on Modrinth")) { self.settings.privacy.modrinth = true; self.save_settings(); }
+                if empty(ui, &pal, "The catalogue is switched off", "NorthstarClient does not contact Modrinth while this is off in your privacy settings. Installed mods keep working.", Some("Switch on Modrinth")) { self.settings.privacy.modrinth = true; self.save_settings(); }
                 return;
             }
             Place::Curated if !privacy.curated => {
-                if empty(ui, &pal, "The curated list is switched off", "Northstar does not fetch the OneClient list from GitHub while this is off in your privacy settings.", Some("Switch on the curated list")) { self.settings.privacy.curated = true; self.save_settings(); }
+                if empty(ui, &pal, "The curated list is switched off", "NorthstarClient does not fetch the OneClient list from GitHub while this is off in your privacy settings.", Some("Switch on the curated list")) { self.settings.privacy.curated = true; self.save_settings(); }
                 return;
             }
             _ => {}
@@ -241,7 +241,7 @@ impl App {
             if self.details.id == id && matches!(&self.details.updates, Some(Ok(u)) if u.new.contains_key(&i.id)) { return ("Update available".into(), pal.star, "A newer version for this profile exists"); }
             return if i.enabled { ("Installed".into(), pal.good, "In this profile and switched on") } else { ("Installed, off".into(), pal.muted, "In this profile, but switched off") };
         }
-        if lists(h, t) { (format!("Lists {}", t.game), pal.ice, "The project names this Minecraft version and loader. Northstar looks for a matching file before it installs anything.") }
+        if lists(h, t) { (format!("Lists {}", t.game), pal.ice, "The project names this Minecraft version and loader. NorthstarClient looks for a matching file before it installs anything.") }
         else { (format!("Not for {}", t.label()), pal.warn, "The project does not list this Minecraft version and loader") }
     }
 
@@ -314,7 +314,7 @@ impl App {
     fn curated_list(&mut self, ui: &mut Ui, p: &Profile, t: &Target) {
         let pal = self.pal;
         if self.discover.curated.as_ref().is_none_or(|c| c.0 != t.game) { self.discover.curated = Some((t.game.clone(), Load::Busy)); self.be.load_curated(t.game.clone(), false); }
-        let about = "A community-curated collection associated with OneClient. Northstar is not affiliated with or endorsed by Polyfrost or OneClient.";
+        let about = "A community-curated collection associated with OneClient. NorthstarClient is not affiliated with or endorsed by Polyfrost or OneClient.";
         let (rows, plain, libs, note) = match &self.discover.curated.as_ref().unwrap().1 {
             Load::Failed(e) => {
                 let s = format!("{e}. {}", e.hint());
@@ -353,7 +353,7 @@ impl App {
             });
             Self::official_links(ui);
             for w in &note.1 { notice(ui, &pal, Icon::Warning, pal.warn, w); }
-            if p.loader.kind != LoaderKind::Fabric && t.kind == ContentKind::Mod { notice(ui, &pal, Icon::Warning, pal.warn, "The list is made for Fabric. Northstar offers only files that fit this profile's loader."); }
+            if p.loader.kind != LoaderKind::Fabric && t.kind == ContentKind::Mod { notice(ui, &pal, Icon::Warning, pal.warn, "The list is made for Fabric. NorthstarClient offers only files that fit this profile's loader."); }
             if rows.is_empty() && plain.is_empty() { empty(ui, &pal, "No matches", "Nothing in the list fits your search.", None); }
             if self.discover.take_all { for (h, _) in &rows { self.discover.tick(Ticked::hit(h, t.kind, true), true); } for e in &plain { self.discover.tick(Ticked::entry(e, t.kind), true); } }
             for (h, c) in &rows { self.hit(ui, h, Provider::Modrinth, t, Some(c)); }
@@ -366,12 +366,12 @@ impl App {
                     ui.label(RichText::new(&e.name).font(theme::strong(16.0)));
                     if let Some(a) = &e.authors { ui.label(muted(&pal, format!("by {a}"))); }
                     if let Some(d) = &e.description { ui.add(egui::Label::new(d).wrap()); }
-                    ui.label(muted(&pal, if e.modrinth.is_some() { "Northstar could not read this project on Modrinth." } else { "The list names no Modrinth project for it, so Northstar can't install it. Its author offers it here:" }));
+                    ui.label(muted(&pal, if e.modrinth.is_some() { "NorthstarClient could not read this project on Modrinth." } else { "The list names no Modrinth project for it, so NorthstarClient can't install it. Its author offers it here:" }));
                     if let Some(u) = e.page() { if ui.button("Open official source").accessible_name(format!("Open official source of {}", e.name)).on_hover_text(&u).clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(u)); } }
                 }).response.rect;
                 self.tick_box(ui, r, x);
             }
-            if libs > 0 { ui.label(muted(&pal, format!("{libs} more entries are marked as hidden, mostly libraries. Northstar adds the ones a mod needs when you install it."))); }
+            if libs > 0 { ui.label(muted(&pal, format!("{libs} more entries are marked as hidden, mostly libraries. NorthstarClient adds the ones a mod needs when you install it."))); }
         });
     }
 
@@ -408,7 +408,7 @@ impl App {
             let chosen_id = self.discover.open.as_ref().unwrap().version.clone();
             let chosen = chosen_id.as_ref().and_then(|id| versions.iter().find(|v| &v.id == id)).cloned().or(best.clone());
             match &chosen {
-                None => notice(ui, &pal, Icon::Warning, pal.warn, &format!("There is no version for {}. Northstar won't install one that doesn't fit.", t.label())),
+                None => notice(ui, &pal, Icon::Warning, pal.warn, &format!("There is no version for {}. NorthstarClient won't install one that doesn't fit.", t.label())),
                 Some(v) => {
                     let installed = self.items(p.id).iter().find(|i| i.is_from(from, &proj.id)).map(|i| i.version.clone());
                     let file = main_file(from, v, t.kind);

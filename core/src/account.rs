@@ -1,11 +1,11 @@
 //! Microsoft sign-in with the OAuth 2.0 device authorization flow, then Xbox Live, XSTS and Minecraft
-//! services. The player types a code on Microsoft's own page; Northstar never sees a password.
+//! services. The player types a code on Microsoft's own page; NorthstarClient never sees a password.
 //! Refresh tokens live in Windows Credential Manager, access tokens only in memory.
 use crate::error::{Error, Result};
 use crate::jobs::JobCtx;
 use crate::launch::Session;
 use crate::net::{Http, Reply, Service};
-use crate::paths::{Paths, now_unix, read_json_or_recover, write_json};
+use crate::paths::{Paths, now_unix, read_private_or_recover, write_private};
 use crate::sys::SecretStore;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -20,8 +20,8 @@ pub struct Account { pub uuid: String, pub name: String, pub added: i64, pub las
 #[serde(default)]
 pub struct Accounts { pub list: Vec<Account>, pub selected: Option<String> }
 impl Accounts {
-    pub fn load(paths: &Paths) -> (Self, Option<String>) { read_json_or_recover(&paths.accounts()) }
-    pub fn save(&self, paths: &Paths) -> Result<()> { write_json(&paths.accounts(), self) }
+    pub fn load(paths: &Paths) -> (Self, Option<String>) { read_private_or_recover(&paths.accounts()) }
+    pub fn save(&self, paths: &Paths) -> Result<()> { write_private(&paths.accounts(), self) }
     pub fn current(&self) -> Option<&Account> { self.list.iter().find(|a| Some(&a.uuid) == self.selected.as_ref()) }
     pub fn upsert(&mut self, a: Account) {
         self.selected = Some(a.uuid.clone());
@@ -37,7 +37,7 @@ impl Accounts {
 pub fn check_client_id(id: &str) -> Result<String> {
     let id = id.trim();
     if id.is_empty() {
-        return Err(Error::Setup("Sign-in is not set up yet. Northstar needs the Application (client) ID of a Microsoft Entra app that Mojang has approved for Minecraft services. Add it in Settings › Accounts.".into()));
+        return Err(Error::Setup("Sign-in is not set up yet. NorthstarClient needs the Application (client) ID of a Microsoft Entra app that Mojang has approved for Minecraft services. Add it in Settings › Accounts.".into()));
     }
     uuid::Uuid::parse_str(id).map(|u| u.hyphenated().to_string()).map_err(|_| Error::invalid("A client ID looks like 00000000-0000-0000-0000-000000000000"))
 }

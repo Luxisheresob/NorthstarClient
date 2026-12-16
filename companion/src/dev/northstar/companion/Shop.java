@@ -59,7 +59,7 @@ final class Shop {
         });
     }
     static void ask(JsonObject question, Consumer<JsonObject> then) { ask(question, then, w -> say(false, w)); }
-    static final String CLOSED = "The Northstar launcher is closed, so nothing can be changed from here.";
+    static final String CLOSED = "The NorthstarClient launcher is closed, so nothing can be changed from here.";
 
     static void refresh() { next = 0; tick(); }
     /** Called every tick while one of the screens is open. */
@@ -155,7 +155,7 @@ final class Shop {
             NativeImage image = new NativeImage(w, h, false);
             for (int i = 0; i < w * h; i++) image.setPixelABGR(i % w, i / w, (b[i * 4 + 3] & 255) << 24 | (b[i * 4 + 2] & 255) << 16 | (b[i * 4 + 1] & 255) << 8 | b[i * 4] & 255);
             Identifier id = Identifier.fromNamespaceAndPath("northstar_companion", "picture/" + Integer.toHexString(url.hashCode()) + "_" + n);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Northstar project picture", image));
+            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "NorthstarClient project picture", image));
             pictures.put(url, id);
         });
         return null;

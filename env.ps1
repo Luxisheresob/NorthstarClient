@@ -6,6 +6,6 @@ if (Test-Path "$tc\cargo\bin\cargo.exe") {
     $gcc = "$tc\winlibs\mingw64\bin"
     if ($env:PATH -notlike "*$gcc*") { $env:PATH = "$tc\cargo\bin;$gcc;$env:PATH" }
     # GCC adds this object through a spec that breaks when the toolchain path contains a space.
-    # Northstar embeds its own manifest, so the default one is not needed.
+    # NorthstarClient embeds its own manifest, so the default one is not needed.
     Get-ChildItem "$tc\winlibs" -Recurse -Filter default-manifest.o | Rename-Item -NewName default-manifest.o.unused
 }

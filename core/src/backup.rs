@@ -69,11 +69,11 @@ pub fn create(paths: &Paths, p: &Profile, worlds: bool, ctx: &JobCtx) -> Result<
 }
 
 pub fn inspect(file: &Path) -> Result<Info> {
-    let i: Info = serde_json::from_str(&archive::read_text(file, INFO, 64 << 10).map_err(|_| Error::invalid("This is not a Northstar backup"))?)?;
-    if i.format != 1 { return Err(Error::invalid("This backup was made by a newer version of Northstar")); }
+    let i: Info = serde_json::from_str(&archive::read_text(file, INFO, 64 << 10).map_err(|_| Error::invalid("This is not a NorthstarClient backup"))?)?;
+    if i.format != 1 { return Err(Error::invalid("This backup was made by a newer version of NorthstarClient")); }
     Ok(i)
 }
-/// Backups in Northstar's own folder, newest first.
+/// Backups in NorthstarClient's own folder, newest first.
 pub fn list(paths: &Paths) -> Vec<Found> {
     let mut v: Vec<Found> = fs::read_dir(folder(paths)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "zip")).filter_map(|f| Some(Found { size: fs::metadata(&f).ok()?.len(), info: inspect(&f).ok()?, file: f })).collect();
     v.sort_by_key(|b| std::cmp::Reverse(b.info.created));

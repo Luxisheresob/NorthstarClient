@@ -104,10 +104,10 @@ impl App {
         if self.find(&["Start in full screen"]) { row(ui, &pal, "Start in full screen", "", |ui| switch(ui, &pal, &mut self.settings.fullscreen, "Start in full screen")); }
         if self.find(&["Window size"]) { let w = &mut self.settings.window; row(ui, &pal, "Window size", "Width and height in pixels.", |ui| { ui.add(egui::DragValue::new(&mut w.1).range(480..=4320)).accessible_name("Window height"); ui.label("by"); ui.add(egui::DragValue::new(&mut w.0).range(640..=7680)).accessible_name("Window width"); }); }
         ui.add_space(8.0);
-        self.scope(ui, false, "How Northstar behaves around the game.");
+        self.scope(ui, false, "How NorthstarClient behaves around the game.");
         if self.find(&["Show snapshots"]) { row(ui, &pal, "Show snapshots", "List unfinished test versions next to releases.", |ui| switch(ui, &pal, &mut self.settings.show_snapshots, "Show snapshots")); }
         if self.find(&["Keep other programs out of the game", "injector", "cheat"]) { row(ui, &pal, "Keep other programs out of the game", "Closes the game process to other programs, so that injectors such as the one of Prestige Client can't put code into it. Programs that draw over or record the game from the inside, such as some overlays and OBS game capture, may stop working with it. Programs that run as administrator can get around it.", |ui| switch(ui, &pal, &mut self.settings.keep_out, "Keep other programs out of the game")); }
-        if self.find(&["After launch"]) { row(ui, &pal, "After launch", "What Northstar does when Minecraft has started.", |ui| { let v = &mut self.settings.after_launch; ComboBox::from_id_salt("after").selected_text(if *v == AfterLaunch::KeepOpen { "Stay open" } else { "Minimize" }).show_ui(ui, |ui| { ui.selectable_value(v, AfterLaunch::KeepOpen, "Stay open"); ui.selectable_value(v, AfterLaunch::Minimize, "Minimize"); }).response.accessible_name("After launch"); }); }
+        if self.find(&["After launch"]) { row(ui, &pal, "After launch", "What NorthstarClient does when Minecraft has started.", |ui| { let v = &mut self.settings.after_launch; ComboBox::from_id_salt("after").selected_text(if *v == AfterLaunch::KeepOpen { "Stay open" } else { "Minimize" }).show_ui(ui, |ui| { ui.selectable_value(v, AfterLaunch::KeepOpen, "Stay open"); ui.selectable_value(v, AfterLaunch::Minimize, "Minimize"); }).response.accessible_name("After launch"); }); }
     }
 
     /// Choose whose options are edited. Returns the profile, or explains why there is none.
@@ -195,17 +195,17 @@ impl App {
 
     fn set_interface(&mut self, ui: &mut Ui) {
         let pal = self.pal;
-        self.scope(ui, false, "Appearance of Northstar itself.");
+        self.scope(ui, false, "Appearance of NorthstarClient itself.");
         let s = &mut self.settings;
         let q = self.settings_view.search.trim().to_lowercase();
         let hit = |w: &[&str]| q.is_empty() || w.iter().any(|w| w.to_lowercase().contains(&q));
         if hit(&["Text size"]) { row(ui, &pal, "Text size", "Scales the whole window.", |ui| { let mut v = (s.text_scale * 100.0).round() as u32; let old = v; ComboBox::from_id_salt("scale").selected_text(format!("{v}%")).show_ui(ui, |ui| for n in [85, 100, 115, 130, 145, 160] { ui.selectable_value(&mut v, n, format!("{n}%")); }).response.accessible_name("Text size"); if v != old { s.text_scale = v as f32 / 100.0; } }); }
         if hit(&["Contrast"]) { row(ui, &pal, "Contrast", "Follows the contrast themes of Windows unless you choose otherwise.", |ui| { let n = |c| match c { Contrast::System => "Same as Windows", Contrast::Standard => "Standard", Contrast::High => "High contrast" }; ComboBox::from_id_salt("contrast").selected_text(n(s.contrast)).show_ui(ui, |ui| for c in [Contrast::System, Contrast::Standard, Contrast::High] { ui.selectable_value(&mut s.contrast, c, n(c)); }).response.accessible_name("Contrast"); }); }
-        if hit(&["Animations", "Reduced motion"]) { row(ui, &pal, "Animations", "Northstar uses few animations. Reduced motion turns them off.", |ui| { let n = |c| match c { Motion::System => "Same as Windows", Motion::Full => "On", Motion::Reduced => "Reduced motion" }; ComboBox::from_id_salt("motion").selected_text(n(s.motion)).show_ui(ui, |ui| for c in [Motion::System, Motion::Full, Motion::Reduced] { ui.selectable_value(&mut s.motion, c, n(c)); }).response.accessible_name("Animations"); }); }
+        if hit(&["Animations", "Reduced motion"]) { row(ui, &pal, "Animations", "NorthstarClient uses few animations. Reduced motion turns them off.", |ui| { let n = |c| match c { Motion::System => "Same as Windows", Motion::Full => "On", Motion::Reduced => "Reduced motion" }; ComboBox::from_id_salt("motion").selected_text(n(s.motion)).show_ui(ui, |ui| for c in [Motion::System, Motion::Full, Motion::Reduced] { ui.selectable_value(&mut s.motion, c, n(c)); }).response.accessible_name("Animations"); }); }
         if hit(&["Activity bar"]) { row(ui, &pal, "Activity bar", "Shows the current download at the bottom of every page.", |ui| switch(ui, &pal, &mut s.show_activity, "Activity bar")); }
         if hit(&["Memory and processor monitor", "HUD"]) {
             row(ui, &pal, "Memory and processor monitor", "Shows what Minecraft uses while it runs, on the profile page. Measured by Windows from outside the game.", |ui| switch(ui, &pal, &mut s.show_monitor, "Memory and processor monitor"));
-            ui.label(muted(&pal, "Apart from the optional in-game mod screen, Northstar draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
+            ui.label(muted(&pal, "Apart from the optional in-game mod screen, NorthstarClient draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
         }
     }
 
@@ -218,7 +218,7 @@ impl App {
     }
     fn set_privacy(&mut self, ui: &mut Ui) {
         let pal = self.pal;
-        self.scope(ui, false, "What Northstar contacts, and why.");
+        self.scope(ui, false, "What NorthstarClient contacts, and why.");
         ui.horizontal_wrapped(|ui| {
             if ui.button("Disable all optional services").clicked() { self.settings.privacy = Privacy::all_off(); }
             ui.label(muted(&pal, "Installed profiles stay playable."));
@@ -234,7 +234,7 @@ impl App {
         });
         Self::service_row(ui, &pal, "OneClient curated list", "Reads the public list when you open it in Discover.", &[Service::CuratedList], "nothing about you. It downloads public files from GitHub.", &mut s.curated);
         let on = updates::configured();
-        ui.add_enabled_ui(on, |ui| { let mut v = s.update_checks && on; let old = v; Self::service_row(ui, &pal, "Launcher update checks", if on { "Asks the Northstar project for a newer version at start-up." } else { "Not available: this build has no release channel." }, &[Service::LauncherUpdates], "nothing about you.", &mut v); if v != old { s.update_checks = v; } });
+        ui.add_enabled_ui(on, |ui| { let mut v = s.update_checks && on; let old = v; Self::service_row(ui, &pal, "Launcher update checks", if on { "Asks the NorthstarClient project for a newer version at start-up." } else { "Not available: this build has no release channel." }, &[Service::LauncherUpdates], "nothing about you.", &mut v); if v != old { s.update_checks = v; } });
         ui.add_enabled_ui(access.is_some(), |ui| {
             let mut v = s.access && access.is_some();
             let about = match &access { Some(h) => format!("Asks the project for access with your email address, only when you press a button in Accounts.\nContacts: {h}.\nSends: the address and the code you enter. Never your Microsoft or Minecraft account."), None => "Not available: this build has no access service.\nContacts: nothing in this build.\nSends: nothing.".into() };
@@ -244,9 +244,9 @@ impl App {
         ui.label(muted(&pal, "Contacted only when you install, sign in or play."));
         for (sv, a) in [(Service::Mojang, "Version list, game files and Java."), (Service::Loaders, "Loader versions and files, only for profiles that use one."), (Service::Microsoft, "Microsoft, Xbox Live and Minecraft services. They confirm that you own the game.")] { row(ui, &pal, sv.name(), &format!("{a}\nContacts: {}.", sv.hosts().join(", ")), |_| {}); }
         subheading(ui, "On this computer only");
-        row(ui, &pal, "In-game mod screen", "Optional, switched on per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game Northstar started can use. No network port is opened, and multiplayer servers can't reach it. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
-        subheading(ui, "Not part of Northstar");
-        ui.add(egui::Label::new("There are no analytics, crash uploads, presence messages or telemetry in this version. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which Northstar does not control.").wrap());
+        row(ui, &pal, "In-game mod screen", "Optional, switched on per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game NorthstarClient started can use. No network port is opened, and multiplayer servers can't reach it. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
+        subheading(ui, "Not part of NorthstarClient");
+        ui.add(egui::Label::new("There are no analytics, crash uploads, presence messages or telemetry in this version. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which NorthstarClient does not control.").wrap());
     }
 
     fn set_accounts(&mut self, ui: &mut Ui) {
@@ -282,7 +282,7 @@ impl App {
         } else if busy {
             ui.horizontal(|ui| { ui.spinner(); ui.label("Contacting Microsoft"); if ui.button("Cancel").clicked() { if let Some(j) = self.sign_in_job { self.be.jobs.cancel(j); } } });
         } else {
-            if self.accounts.list.is_empty() { ui.label("You sign in on Microsoft's website with a short code. Northstar never sees your password. The sign-in is stored in Windows Credential Manager."); ui.add_space(4.0); }
+            if self.accounts.list.is_empty() { ui.label("You sign in on Microsoft's website with a short code. NorthstarClient never sees your password. The sign-in is stored in Windows Credential Manager."); ui.add_space(4.0); }
             if primary_if(ui, &pal, ready, if self.accounts.list.is_empty() { "Sign in with Microsoft" } else { "Add another account" }).on_disabled_hover_text("Enter a client ID first").clicked() { self.start_sign_in(); }
         }
         if let Some(e) = &self.sign_in_error { let t = e.to_string(); ui.add_space(4.0); notice(ui, &pal, Icon::Warning, pal.bad, &t); }
@@ -313,7 +313,7 @@ impl App {
             if self.usage.is_none() { self.usage = Some(Default::default()); self.be.load_usage(); }
             let u = self.usage.unwrap_or_default();
             row(ui, &pal, "Cache", "Version list, curated list and project images. They are fetched again when needed. Profiles, mods, worlds and game files are not part of it.", |ui| { if ui.add_enabled(u.cache > 0, egui::Button::new("Clear cache")).clicked() { self.discover.curated = None; self.images.clear(); self.be.clear_cache(); } ui.label(size(u.cache)); });
-            for (n, a, v) in [("Game files", "Shared by all profiles, so each version is stored only once.", u.game_files), ("Java", "Versions that Northstar installed from Mojang.", u.java), ("Profiles", "Mods, worlds, settings and older copies of changed files.", u.profiles), ("Backups", "Files made with “Back up”.", u.backups)] { row(ui, &pal, n, a, |ui| ui.label(size(v))); }
+            for (n, a, v) in [("Game files", "Shared by all profiles, so each version is stored only once.", u.game_files), ("Java", "Versions that NorthstarClient installed from Mojang.", u.java), ("Profiles", "Mods, worlds, settings and older copies of changed files.", u.profiles), ("Backups", "Files made with “Back up”.", u.backups)] { row(ui, &pal, n, a, |ui| ui.label(size(v))); }
         }
         if self.find(&["Backups", "Restore"]) {
             ui.horizontal(|ui| { subheading(ui, "Backups"); ui.with_layout(Layout::right_to_left(Align::Center), |ui| if ui.button("Restore from a file").clicked() { self.be.pick(crate::backend::Pick::Backup, String::new()); }); });
@@ -341,7 +341,7 @@ impl App {
                     let (total, free) = northstar_core::sys::memory_mb();
                     let j = self.javas.iter().flatten().map(|j| j.version.clone()).collect::<Vec<_>>().join(", ");
                     let tail = crash::read_tail(&log, 16 * 1024).unwrap_or_default();
-                    ui.ctx().copy_text(format!("Northstar {}\nWindows {}\nMemory {free} of {total} MB free\nJava: {j}\nProfiles: {}\n\n{tail}", northstar_core::VERSION, northstar_core::sys::os_version(), self.profiles.len()));
+                    ui.ctx().copy_text(format!("NorthstarClient {}\nWindows {}\nMemory {free} of {total} MB free\nJava: {j}\nProfiles: {}\n\n{tail}", northstar_core::VERSION, northstar_core::sys::os_version(), self.profiles.len()));
                     self.toast(true, "Copied without personal details");
                 }
             });
@@ -351,8 +351,8 @@ impl App {
             match self.javas.clone() {
                 None => { ui.spinner(); }
                 Some(v) => {
-                    if v.is_empty() { ui.label("None found. Northstar offers the right one when you launch a profile."); }
-                    for j in v { ui.horizontal_wrapped(|ui| { ui.label(format!("Java {}", j.version)); if j.managed { badge(ui, "Managed by Northstar", pal.ice); } if !j.x64 { badge(ui, "Not 64-bit", pal.warn); } ui.label(muted(&pal, j.home.display().to_string())); }); }
+                    if v.is_empty() { ui.label("None found. NorthstarClient offers the right one when you launch a profile."); }
+                    for j in v { ui.horizontal_wrapped(|ui| { ui.label(format!("Java {}", j.version)); if j.managed { badge(ui, "Managed by NorthstarClient", pal.ice); } if !j.x64 { badge(ui, "Not 64-bit", pal.warn); } ui.label(muted(&pal, j.home.display().to_string())); }); }
                     if ui.button("Search again").clicked() { self.javas = None; self.be.load_javas(); }
                 }
             }
@@ -366,10 +366,10 @@ impl App {
 
     fn set_updates(&mut self, ui: &mut Ui) {
         let pal = self.pal;
-        self.scope(ui, false, "Only releases signed by the Northstar project are accepted.");
+        self.scope(ui, false, "Only releases signed by the NorthstarClient project are accepted.");
         if self.find(&["Launcher updates", "Version"]) {
             subheading(ui, "Launcher updates");
-            ui.label(format!("Northstar {}", northstar_core::VERSION));
+            ui.label(format!("NorthstarClient {}", northstar_core::VERSION));
             ui.label(muted(&pal, "This concerns only the launcher. Minecraft, loader and mod updates are managed in each profile."));
             if !updates::configured() { ui.label("This build has no release channel, so it can't look for updates. New versions have to be installed by hand."); } else {
                 match self.release.clone() {

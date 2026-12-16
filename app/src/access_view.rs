@@ -41,10 +41,10 @@ impl App {
         let pal = self.pal;
         subheading(ui, "Launcher access (optional)");
         let Some(host) = self.be.http.access().and_then(|u| u.host_str().map(str::to_owned)) else {
-            ui.add(egui::Label::new(muted(&pal, "Not available in this build, because it has no access service. Nothing in Northstar needs it.")).wrap());
+            ui.add(egui::Label::new(muted(&pal, "Not available in this build, because it has no access service. Nothing in NorthstarClient needs it.")).wrap());
             return;
         };
-        ui.add(egui::Label::new(muted(&pal, format!("Ask the Northstar project for access with your email address. This is not a Minecraft sign-in: you still need your own Microsoft account that owns the game. Contacts {host} only when you press a button here."))).wrap());
+        ui.add(egui::Label::new(muted(&pal, format!("Ask the NorthstarClient project for access with your email address. This is not a Minecraft sign-in: you still need your own Microsoft account that owns the game. Contacts {host} only when you press a button here."))).wrap());
         if !self.settings.privacy.access {
             notice(ui, &pal, Icon::Warning, pal.muted, "Access requests are switched off in Settings › Privacy.");
             return;

@@ -206,3 +206,22 @@ fn settings_are_checked_and_missing_mail_is_said_openly() {
     assert!(matches!(&c.delivery, Delivery::Smtp(s) if s.port == 587) && c.public_url == "https://access.example.org");
     assert!(!format!("{c:?}").contains("hunter2"), "the password is never printed");
 }
+
+#[test]
+fn guessing_warns_the_administrator_once() {
+    let r = Rig::new();
+    let t = r.admin_ticket("192.0.2.50");
+    let wrong = if r.code(ADMIN) == "000000" { "000001" } else { "000000" };
+    let before = r.count(ADMIN);
+    let guess = |t: &str, ip: &str| r.full("/api/admin/login", json!({ "ticket": t, "code": wrong }), ip, None, None).0.0;
+    for n in 0..4 { assert_eq!(guess(&t, "192.0.2.50"), 400); assert_eq!(r.count(ADMIN), before, "no warning after {} mistakes", n + 1); }
+    assert_eq!(guess(&t, "192.0.2.50"), 400);
+    assert_eq!(r.count(ADMIN), before + 1);
+    assert!(r.last(ADMIN).subject.contains("suspicious"));
+    // Many more attempts are refused and cause no flood of messages.
+    let last = (0..30).map(|_| guess(&t, "192.0.2.50")).last().unwrap();
+    assert_eq!((last, r.count(ADMIN)), (429, before + 1));
+    r.wait(3601);
+    for _ in 0..21 { guess(&t, "192.0.2.51"); }
+    assert_eq!(r.count(ADMIN), before + 2, "a new warning after an hour");
+}

@@ -1,4 +1,4 @@
-//! Northstar's interface: state, navigation and message handling. Screens live in their own modules.
+//! NorthstarClient's interface: state, navigation and message handling. Screens live in their own modules.
 pub mod access_view;
 pub mod art;
 pub mod backend;

@@ -42,7 +42,7 @@ button:hover { border-color: var(--muted); }
 .js .still { display: block; } .js .last { display: none; }
 [data-state=start] .first, [data-state=end] .last { display: block; opacity: 1; }
 [data-state=end] .last { animation: arrive 1.2s; } @keyframes arrive { from { opacity: 0; } }
-.hero h1 { font-size: clamp(3.6rem, 18vw, 7rem); font-weight: 700; font-stretch: 75%; line-height: .86; letter-spacing: -.015em; margin-left: -.04em; }
+.hero h1 { font-size: clamp(2.2rem, 12.6vw, 6.4rem); font-weight: 700; font-stretch: 75%; line-height: .86; letter-spacing: -.015em; margin-left: -.04em; }
 .hero .logo { display: block; width: clamp(44px, 12vw, 64px); height: auto; margin: 0 0 12px; filter: drop-shadow(0 0 18px rgb(244 188 94 / .55)); }
 .hero p.tagline { font: 600 1.45rem/1.25 var(--head); color: var(--star); margin: 1em 0 .55em; }
 .hero p.lead { font-size: 1.15rem; line-height: 1.5; max-width: 27em; margin: 0 0 1.5em; }
@@ -65,7 +65,7 @@ button:hover { border-color: var(--muted); }
   .media { -webkit-mask: linear-gradient(#000 84%, transparent 99%), linear-gradient(90deg, transparent, #000 5% 95%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(#000 84%, transparent 99%), linear-gradient(90deg, transparent, #000 5% 95%, transparent); mask-composite: intersect; }
   /* The free half of the last picture. */
   .hero { position: absolute; left: 5cqw; top: 51%; width: 32cqw; padding: 0; transform: translateY(-50%); transition: opacity .8s, transform .8s cubic-bezier(.2, .7, .2, 1); }
-  .hero h1 { font-size: 7.9cqw; } .hero .logo { width: 4.2cqw; margin-bottom: 1cqw; } .hero p.tagline { font-size: clamp(1.15rem, 1.75cqw, 1.8rem); } .hero p.lead { font-size: clamp(1rem, 1.28cqw, 1.35rem); }
+  .hero h1 { font-size: 5.3cqw; } .hero .logo { width: 4.2cqw; margin-bottom: 1cqw; } .hero p.tagline { font-size: clamp(1.15rem, 1.75cqw, 1.8rem); } .hero p.lead { font-size: clamp(1rem, 1.28cqw, 1.35rem); }
   [data-state=playing] .hero:not(:focus-within) { opacity: 0; pointer-events: none; transform: translateY(calc(-50% + 18px)); }
   /* While the name stands in front of the film, the picture makes room for it. */
   .js .media { transition: transform 1.3s cubic-bezier(.4, 0, .2, 1); }

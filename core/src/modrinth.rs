@@ -301,7 +301,7 @@ pub struct Choice { pub title: String, pub project: Option<String> }
 /// and the rest forms one plan without problems. `extra` are optional mods the player ticked.
 pub fn resolve_many(cat: &(dyn Catalogue + Sync), target: &Target, installed: &[ContentItem], choices: &[Choice], extra: &[Request], cancel: &Cancel) -> Result<Plan> {
     let ask = |c: &Choice| -> std::result::Result<Request, String> {
-        let Some(id) = &c.project else { return Err("It is not on Modrinth, so Northstar can't check or download it. Get it from its official source.".into()) };
+        let Some(id) = &c.project else { return Err("It is not on Modrinth, so NorthstarClient can't check or download it. Get it from its official source.".into()) };
         if let Some(i) = installed.iter().find(|i| i.is_from(cat.provider(), id)) { return Err(if i.enabled { "Already in this profile.".into() } else { "Already in this profile, but switched off.".into() }); }
         let r = Request { project: id.clone(), version: None };
         match resolve(cat, target, installed, std::slice::from_ref(&r), cancel) { Ok(p) if p.problems.is_empty() => Ok(r), Ok(p) => Err(format!("{}.", p.problems.join(". ").trim_end_matches('.'))), Err(e) => Err(format!("It could not be checked: {e}.")) }

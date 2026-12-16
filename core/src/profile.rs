@@ -55,14 +55,14 @@ pub fn check_name(name: &str) -> Result<String> {
 fn norm(p: &Path) -> String { p.canonicalize().unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().trim_start_matches(r"\\?\").trim_end_matches('\\').to_lowercase().replace('/', "\\") }
 fn overlaps(a: &Path, b: &Path) -> bool { let (a, b) = (norm(a) + "\\", norm(b) + "\\"); a.starts_with(&b) || b.starts_with(&a) }
 
-/// A custom folder must be empty and must not overlap another profile, Northstar's data or `.minecraft`.
+/// A custom folder must be empty and must not overlap another profile, NorthstarClient's data or `.minecraft`.
 pub fn check_custom_dir(paths: &Paths, all: &[Profile], dir: &Path, me: Option<Uuid>) -> Result<()> {
     if !dir.is_absolute() || dir.parent().is_none() { return Err(Error::invalid("Choose a full folder path, not a drive")); }
-    if overlaps(dir, &paths.root) { return Err(Error::invalid("Choose a folder outside Northstar's own data folder")); }
+    if overlaps(dir, &paths.root) { return Err(Error::invalid("Choose a folder outside NorthstarClient's own data folder")); }
     for k in ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)"] {
         if std::env::var_os(k).is_some_and(|w| overlaps(dir, Path::new(&w))) { return Err(Error::invalid("Windows protects that folder. Choose one in your own files")); }
     }
-    if std::env::var_os("APPDATA").is_some_and(|a| overlaps(dir, &Path::new(&a).join(".minecraft"))) { return Err(Error::invalid("That overlaps the official launcher's .minecraft folder, which Northstar leaves alone")); }
+    if std::env::var_os("APPDATA").is_some_and(|a| overlaps(dir, &Path::new(&a).join(".minecraft"))) { return Err(Error::invalid("That overlaps the official launcher's .minecraft folder, which NorthstarClient leaves alone")); }
     if let Some(p) = all.iter().filter(|p| Some(p.id) != me).find(|p| overlaps(dir, &p.game_dir(paths))) { return Err(Error::invalid(format!("That folder overlaps the profile “{}”", p.name))); }
     if dir.exists() && fs::read_dir(dir).map_err(|e| Error::io("Could not open that folder", e))?.next().is_some() { return Err(Error::invalid("Choose an empty folder so nothing gets mixed up")); }
     Ok(())
@@ -134,7 +134,7 @@ pub fn duplicate(paths: &Paths, all: &[Profile], src: &Profile, name: &str, worl
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Removed { RecycleBin, Kept(PathBuf) }
-/// Move a profile to the Windows recycle bin, or to Northstar's `removed` folder if that fails.
+/// Move a profile to the Windows recycle bin, or to NorthstarClient's `removed` folder if that fails.
 /// A custom game folder is never touched.
 pub fn delete(paths: &Paths, p: &Profile) -> Result<Removed> {
     let dir = p.dir(paths);

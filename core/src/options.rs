@@ -137,7 +137,7 @@ pub const KEYS: [(&str, &str, &str, &str); 34] = [
     ("key.advancements", "Advancements", "key.keyboard.l", "Other"), ("key.screenshot", "Take screenshot", "key.keyboard.f2", "Other"), ("key.togglePerspective", "Change perspective", "key.keyboard.f5", "Other"), ("key.fullscreen", "Toggle full screen", "key.keyboard.f11", "Other"),
     ("key.smoothCamera", "Cinematic camera", "key.keyboard.unknown", "Other"), ("key.spectatorOutlines", "Highlight players (Spectator)", "key.keyboard.unknown", "Other"),
 ];
-/// Key binds use readable names since 1.13; older versions store numbers that Northstar does not edit.
+/// Key binds use readable names since 1.13; older versions store numbers that NorthstarClient does not edit.
 pub fn keys_supported(p: &Profile) -> bool { !old_names(p) }
 pub fn pretty_key(k: &str) -> String {
     let Some(r) = k.strip_prefix("key.keyboard.") else { return match k { "key.mouse.left" => "Left mouse".into(), "key.mouse.right" => "Right mouse".into(), "key.mouse.middle" => "Middle mouse".into(), o => o.strip_prefix("key.mouse.").map(|n| format!("Mouse {n}")).unwrap_or_else(|| o.into()) } };

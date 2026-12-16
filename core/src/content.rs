@@ -389,7 +389,7 @@ pub fn inspect_local(paths: &Paths, p: &Profile, file: &Path, kind: ContentKind)
     let mut warnings = vec![];
     if kind == ContentKind::Mod {
         crate::guard::refuse(file)?;
-        if let Some(f) = crate::guard::scan(file) { warnings.push(format!("This may be a cheat client. {}. Northstar will not start the game with it unless you allow it.", f.why)); }
+        if let Some(f) = crate::guard::scan(file) { warnings.push(format!("This may be a cheat client. {}. NorthstarClient will not start the game with it unless you allow it.", f.why)); }
     }
     let (mut title, mut version) = (name.clone(), String::new());
     if kind == ContentKind::Mod {
@@ -405,7 +405,7 @@ pub fn inspect_local(paths: &Paths, p: &Profile, file: &Path, kind: ContentKind)
             (None, None) => return Err(Error::invalid("This JAR is not a Fabric or Quilt mod: it has no mod description file.")),
         }
         if report.native_code { warnings.push("It contains native code (DLL files), which some mods need for audio or rendering. Only continue if you trust the source.".into()); }
-        warnings.push("Mods can run any code on your computer. Northstar checks the file's structure, not what the mod does.".into());
+        warnings.push("Mods can run any code on your computer. NorthstarClient checks the file's structure, not what the mod does.".into());
     } else if let (Some(m), Some(f)) = (&report.pack_meta, pack_format(paths, p)) {
         if !(m.min_format..=m.max_format).contains(&f) { warnings.push(format!("Made for a different Minecraft version (pack format {}, this profile uses {f}). Textures may be missing or wrong.", if m.min_format == m.max_format { m.min_format.to_string() } else { format!("{}–{}", m.min_format, m.max_format) })); }
     }

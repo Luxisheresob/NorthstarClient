@@ -517,3 +517,23 @@ fn deleted_profiles_can_be_restored_from_the_recycle_bin() {
     trash::os_limited::restore_all(mine).unwrap();
     assert_eq!(std::fs::read(a.game_dir(&p).join("saves/World/level.dat")).unwrap(), b"world");
 }
+
+#[test]
+fn private_files_are_encrypted_and_older_plain_ones_are_converted() {
+    use northstar_core::paths::{read_private, write_json, write_private};
+    let t = Temp::new();
+    let f = t.paths().accounts();
+    let v = json!({"name": "Wren_Ashby"});
+    let hidden = |f: &std::path::Path| !String::from_utf8_lossy(&std::fs::read(f).unwrap()).contains("Wren_Ashby");
+    write_json(&f, &v).unwrap();
+    assert!(!hidden(&f));
+    assert_eq!(read_private::<serde_json::Value>(&f).unwrap(), v);
+    assert!(hidden(&f), "reading an older file encrypts it");
+    assert_eq!(read_private::<serde_json::Value>(&f).unwrap(), v);
+    write_private(&f, &json!({"name": "Wren_Ashby", "n": 2})).unwrap();
+    assert!(hidden(&f) && read_private::<serde_json::Value>(&f).unwrap()["n"] == 2);
+    let mut b = std::fs::read(&f).unwrap();
+    *b.last_mut().unwrap() ^= 1;
+    std::fs::write(&f, b).unwrap();
+    assert!(read_private::<serde_json::Value>(&f).is_err(), "a changed file is refused");
+}

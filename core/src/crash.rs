@@ -15,7 +15,7 @@ pub struct Diagnosis { pub title: String, pub summary: String, pub steps: Vec<St
 impl Diagnosis {
     /// Everything on the crash page as text, for a file the player reviews and saves. Personal details are removed.
     pub fn report(&self, p: Option<&Profile>) -> String {
-        let mut t = format!("Northstar {} crash summary\n\n{}\n{}\n\n", crate::VERSION, self.title, self.summary);
+        let mut t = format!("NorthstarClient {} crash summary\n\n{}\n{}\n\n", crate::VERSION, self.title, self.summary);
         if let Some(p) = p { t += &format!("Minecraft {} · {}\nMemory limit {} MB\n", p.game_version, p.loader.label(), p.memory_mb); }
         if let Some(r) = &self.renderer { t += &format!("Renderer: {r}\n"); }
         for (i, s) in self.steps.iter().enumerate() { t += &format!("\n{}. {s}", i + 1); }
@@ -72,7 +72,7 @@ pub fn diagnose(paths: &Paths, p: &Profile, code: i32, report: Option<&Path>) ->
     if let Some(t) = p.renderer_trial.as_ref().filter(|t| !t.proven) {
         d.can_undo = true;
         d.summary += &format!(" The renderer was changed to “{}” and has not completed a session yet, so it may be the cause.", t.renderer);
-        d.steps.insert(0, "Go back to the previous renderer. Northstar kept the mod list from before the change.".into());
+        d.steps.insert(0, "Go back to the previous renderer. NorthstarClient kept the mod list from before the change.".into());
     } else if crate::renderer::vulkanmod(&items).is_some_and(|v| v.enabled) { d.steps.push("Switch VulkanMod off on the Performance page to find out whether it is involved.".into()); }
     d.log = report.map(Path::to_path_buf).or(Some(latest).filter(|f| f.is_file())).or(Some(out).filter(|f| f.is_file()));
     d
@@ -98,7 +98,7 @@ pub fn explain(text: &str, code: i32) -> Diagnosis {
     let marker = has(&["---- Minecraft Crash Report ----", "Exception in thread", "/FATAL]", "/ERROR]", "Error:"]);
     Diagnosis {
         title: "Minecraft closed unexpectedly".into(),
-        summary: format!("The game ended with code {code}. Northstar does not recognise the cause, so here is the relevant part of the log."),
+        summary: format!("The game ended with code {code}. NorthstarClient does not recognise the cause, so here is the relevant part of the log."),
         steps: vec!["Start the game once more: some crashes happen only once.".into(), "If you recently added or updated a mod, switch it off and try again.".into(), "Use “Repair game files” in the profile's Settings tab.".into()],
         excerpt: match marker { Some(m) => excerpt(text, m), None => { let l: Vec<_> = text.lines().filter(|l| !l.trim().is_empty()).collect(); redact(&l[l.len().saturating_sub(25)..].join("\n")) } },
         log: None, renderer: None, can_undo: false,

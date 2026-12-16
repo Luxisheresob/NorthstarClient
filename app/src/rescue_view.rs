@@ -167,7 +167,7 @@ impl App {
             row(ui, &pal, "Safe Mode", "Starts this profile once without any mods. The mod files stay where they are, and the next normal start uses them again.", |ui| if ui.add_enabled(free, egui::Button::new("Start in Safe Mode")).clicked() { self.open_safe_mode(p); });
             if p.loader.kind != LoaderKind::Vanilla { row(ui, &pal, "Find the mod that causes it", "Lists your mods with the likeliest ones first. Switch some off, start again, and decide afterwards which list you keep.", |ui| if ui.add_enabled(free, egui::Button::new("Review mods")).clicked() { self.open_review(p.id); }); }
             subheading(ui, "Restore points");
-            ui.add(Label::new(muted(&pal, format!("Northstar makes one before it installs, updates or removes mods and packs. A point holds the mods, packs, mod configs, Minecraft version and loader. Worlds, screenshots and other game options are not part of it. The newest {} are kept.", restore::KEEP))).wrap());
+            ui.add(Label::new(muted(&pal, format!("NorthstarClient makes one before it installs, updates or removes mods and packs. A point holds the mods, packs, mod configs, Minecraft version and loader. Worlds, screenshots and other game options are not part of it. The newest {} are kept.", restore::KEEP))).wrap());
             if ui.add_enabled(free, egui::Button::new("Create a restore point now")).clicked() { self.be.make_point(p.clone()); }
             if v.points.is_empty() { ui.add_space(4.0); ui.label(muted(&pal, "There are no restore points yet.")); }
             for (pt, diff) in &v.points { self.point_row(ui, p, pt, diff, free); }
@@ -183,7 +183,7 @@ impl App {
     fn guard_section(&mut self, ui: &mut Ui, p: &Profile, free: bool) {
         let pal = self.pal;
         subheading(ui, "Cheat client protection");
-        ui.add(Label::new("Before every normal start, Northstar looks through the mods for cheat clients such as Prestige Client, Meteor, Wurst or LiquidBounce, and does not start the game with one. It also does not install them.").wrap());
+        ui.add(Label::new("Before every normal start, NorthstarClient looks through the mods for cheat clients such as Prestige Client, Meteor, Wurst or LiquidBounce, and does not start the game with one. It also does not install them.").wrap());
         ui.add(Label::new(muted(&pal, "This happens on your computer only, and no file is sent anywhere. New or disguised clients can be missed, so a clean result is no guarantee. Servers use their own rules and checks.")).wrap());
         row(ui, &pal, "Keep other programs out of the game", if self.settings.keep_out { "On. Injectors can't put code into Minecraft, unless they run as administrator. You can change this in Settings › Game." } else { "Off. Any program you run can change the running game. You can change this in Settings › Game." }, |ui| badge(ui, if self.settings.keep_out { "On" } else { "Off" }, if self.settings.keep_out { pal.good } else { pal.warn }));
         if ui.add_enabled(free, egui::Button::new("Check the mods now")).clicked() { self.be.check_mods(p.clone()); }
@@ -253,7 +253,7 @@ impl App {
         let Some(p) = self.profile(id).cloned() else { return After::Close };
         if found.is_empty() { return After::Close; }
         heading(ui, if found.iter().any(|f| f.level == Level::Known) { "A cheat client is in this profile" } else { "This may be a cheat client" });
-        ui.label(format!("Northstar does not start {} while {} switched on.", p.name, if found.len() == 1 { "this file is" } else { "these files are" }));
+        ui.label(format!("NorthstarClient does not start {} while {} switched on.", p.name, if found.len() == 1 { "this file is" } else { "these files are" }));
         let mut ok = None;
         for (n, f) in found.iter().enumerate() {
             card(&pal).show(ui, |ui| {
@@ -261,7 +261,7 @@ impl App {
                 ui.add(Label::new(RichText::new(f.file_name()).font(theme::strong(15.0))).wrap());
                 ui.add(Label::new(format!("{}.", f.why)).wrap());
                 if f.level == Level::Suspicious {
-                    ui.add(Label::new(muted(&pal, "Northstar can be wrong about this one. Allow it only if you know the mod and the servers you play on permit it.")).wrap());
+                    ui.add(Label::new(muted(&pal, "NorthstarClient can be wrong about this one. Allow it only if you know the mod and the servers you play on permit it.")).wrap());
                     if ui.button("Allow this file").accessible_name(format!("Allow {}", f.file_name())).clicked() { ok = Some(n); }
                 }
             });

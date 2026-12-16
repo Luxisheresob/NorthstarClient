@@ -1,4 +1,4 @@
-//! Every question Northstar asks before it changes something.
+//! Every question NorthstarClient asks before it changes something.
 use crate::backend::Pick;
 use crate::discover::Ticked;
 use crate::widgets::*;
@@ -180,7 +180,7 @@ impl App {
                 let shots = std::fs::read_dir(p.game_dir(&self.be.paths).join("screenshots")).map(|r| r.flatten().count()).unwrap_or(0);
                 ui.label(muted(&pal, format!("Contains {} mods, {} resource packs, {} shader packs, {worlds} worlds and {shots} screenshots.", n(ContentKind::Mod), n(ContentKind::ResourcePack), n(ContentKind::Shader))));
                 match &p.custom_dir {
-                    Some(d) => { ui.label("The profile is removed from Northstar and its list entry goes to the Windows recycle bin."); ui.label(format!("Your game folder stays where it is: {}", d.display())); }
+                    Some(d) => { ui.label("The profile is removed from NorthstarClient and its list entry goes to the Windows recycle bin."); ui.label(format!("Your game folder stays where it is: {}", d.display())); }
                     None => {
                         ui.label("The whole profile moves to the Windows recycle bin, including its mods, settings, screenshots and worlds. You can restore it from there until the bin is emptied.");
                         if worlds > 0 { ui.add_space(4.0); notice(ui, &pal, Icon::Warning, pal.warn, &format!("This profile contains {worlds} world{}.", if worlds == 1 { "" } else { "s" })); }
@@ -223,7 +223,7 @@ impl App {
             Dialog::Export { id, opts } => {
                 let Some(p) = self.profile(*id).cloned() else { return After::Close };
                 heading(ui, &format!("Export {}", p.name));
-                ui.label("Creates a .mrpack file that Northstar and other launchers with Modrinth support can import. Mods from Modrinth are stored as links, not copies.");
+                ui.label("Creates a .mrpack file that NorthstarClient and other launchers with Modrinth support can import. Mods from Modrinth are stored as links, not copies.");
                 ui.add_space(4.0);
                 ui.checkbox(&mut opts.settings, "Include memory, window and Java settings");
                 ui.checkbox(&mut opts.configs, "Include mod configs");
@@ -268,7 +268,7 @@ impl App {
             }
             Dialog::SignInFirst(id) => {
                 heading(ui, "Sign in to play");
-                ui.label("Minecraft needs a Microsoft account that owns the Java Edition. You sign in on Microsoft's own website, and Northstar never sees your password.");
+                ui.label("Minecraft needs a Microsoft account that owns the Java Edition. You sign in on Microsoft's own website, and NorthstarClient never sees your password.");
                 ui.label(muted(&pal, "You can already download the game files, so that the first start is quicker."));
                 ui.add_space(12.0);
                 let mut out = After::Keep;
@@ -282,7 +282,7 @@ impl App {
             Dialog::NeedJava { id, req, message, play } => {
                 heading(ui, &format!("Java {} is needed", req.major_version));
                 ui.label(message.as_str());
-                ui.label("Northstar can download the Java that Mojang provides for this version. It goes into Northstar's own folder and does not change the Java settings of Windows or other programs.");
+                ui.label("NorthstarClient can download the Java that Mojang provides for this version. It goes into NorthstarClient's own folder and does not change the Java settings of Windows or other programs.");
                 ui.add_space(12.0);
                 let mut out = After::Keep;
                 let p = self.profile(*id).cloned();
@@ -337,7 +337,7 @@ impl App {
             Dialog::RemoveAccount(uuid) => {
                 let Some(a) = self.accounts.list.iter().find(|a| &a.uuid == uuid).cloned() else { return After::Close };
                 heading(ui, &format!("Remove {}?", a.name));
-                ui.label("Northstar deletes the saved sign-in from Windows Credential Manager. Your Microsoft account and your worlds are not affected.");
+                ui.label("NorthstarClient deletes the saved sign-in from Windows Credential Manager. Your Microsoft account and your worlds are not affected.");
                 let r = buttons(ui, &pal, "Sign out and remove", true, true);
                 if r == Some(true) {
                     let x = self.be.forget(uuid);
@@ -389,8 +389,8 @@ impl App {
         ui.add_space(4.0);
         ui.label("Game folder");
         ui.horizontal_wrapped(|ui| {
-            match &n.dir { None => ui.label(muted(&pal, "Managed by Northstar (recommended)")), Some(d) => ui.label(muted(&pal, d.display().to_string())) };
-            if ui.button("Choose folder").on_hover_text("Pick an empty folder outside Northstar's data").clicked() { self.be.pick(Pick::GameFolder, String::new()); }
+            match &n.dir { None => ui.label(muted(&pal, "Managed by NorthstarClient (recommended)")), Some(d) => ui.label(muted(&pal, d.display().to_string())) };
+            if ui.button("Choose folder").on_hover_text("Pick an empty folder outside NorthstarClient's data").clicked() { self.be.pick(Pick::GameFolder, String::new()); }
             if n.dir.is_some() && ui.button("Use managed folder").clicked() { n.dir = None; }
         });
         ui.add_space(4.0);

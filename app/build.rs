@@ -38,7 +38,7 @@ fn ico(sizes: &[usize]) -> Vec<u8> {
 
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Northstar.Launcher" version="@VERSION@.0"/>
+  <assemblyIdentity type="win32" name="NorthstarClient.Launcher" version="@VERSION@.0"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application><supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/></application></compatibility>
   <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings><longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware><dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness></windowsSettings></application>
@@ -57,7 +57,7 @@ fn main() {
     std::fs::write(out.join("northstar.manifest"), MANIFEST.replace("@VERSION@", &v)).unwrap();
     let n = v.split('.').chain(["0"]).collect::<Vec<_>>().join(",");
     let rc = format!(
-        "1 ICON \"northstar.ico\"\n1 24 \"northstar.manifest\"\n1 VERSIONINFO\nFILEVERSION {n}\nPRODUCTVERSION {n}\nFILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\nVALUE \"CompanyName\", \"Northstar project\"\nVALUE \"ProductName\", \"Northstar\"\nVALUE \"InternalName\", \"Northstar\"\nVALUE \"FileDescription\", \"Northstar, an unofficial Minecraft launcher\"\nVALUE \"LegalCopyright\", \"Northstar contributors, MIT License\"\nVALUE \"OriginalFilename\", \"Northstar.exe\"\nVALUE \"FileVersion\", \"{v}\"\nVALUE \"ProductVersion\", \"{v}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"
+        "1 ICON \"northstar.ico\"\n1 24 \"northstar.manifest\"\n1 VERSIONINFO\nFILEVERSION {n}\nPRODUCTVERSION {n}\nFILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\nVALUE \"CompanyName\", \"NorthstarClient project\"\nVALUE \"ProductName\", \"NorthstarClient\"\nVALUE \"InternalName\", \"NorthstarClient\"\nVALUE \"FileDescription\", \"NorthstarClient, an unofficial Minecraft launcher\"\nVALUE \"LegalCopyright\", \"NorthstarClient contributors, MIT License\"\nVALUE \"OriginalFilename\", \"NorthstarClient.exe\"\nVALUE \"FileVersion\", \"{v}\"\nVALUE \"ProductVersion\", \"{v}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"
     );
     std::fs::write(out.join("northstar.rc"), rc).unwrap();
     // Relative names only: windres can't handle spaces in paths.

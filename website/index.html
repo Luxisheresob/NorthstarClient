@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; media-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Northstar, a Minecraft Java launcher for Windows</title>
-<meta name="description" content="Northstar is an independent Minecraft Java launcher for Windows. Separate profiles, game versions, mods and resource packs, optional VulkanMod, and a clear list of every change before it happens.">
+<title>NorthstarClient, a Minecraft Java launcher for Windows</title>
+<meta name="description" content="NorthstarClient is an independent Minecraft Java launcher for Windows. Separate profiles, game versions, mods and resource packs, optional VulkanMod, and a clear list of every change before it happens.">
 <meta name="theme-color" content="#090d1f">
 <link rel="icon" href="star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header class="top">
-  <a class="name" href="index.html" aria-current="page"><img src="star.svg" alt="" width="24" height="24">Northstar</a>
+  <a class="name" href="index.html" aria-current="page"><img src="star.svg" alt="" width="24" height="24">NorthstarClient</a>
   <nav aria-label="Main">
     <a href="#features">Features</a>
     <a class="extra" href="#safety">Privacy and safety</a>
@@ -48,7 +48,7 @@
         <track kind="captions" src="film/captions.vtt" srclang="en" label="English">
       </video>
       <picture class="still first"><source media="(prefers-reduced-motion: reduce)" srcset="film/sky.webp"><img src="film/poster.webp" width="1920" height="1080" alt=""></picture>
-      <picture class="still last"><source media="(max-width: 1040px)" srcset="film/end-phone.webp"><img src="film/end.webp" width="1920" height="1080" loading="lazy" alt="Northstar's library with the profile Quiet valley and its Play button, in front of a night sky."></picture>
+      <picture class="still last"><source media="(max-width: 1040px)" srcset="film/end-phone.webp"><img src="film/end.webp" width="1920" height="1080" loading="lazy" alt="NorthstarClient's library with the profile Quiet valley and its Play button, in front of a night sky."></picture>
     </div>
     <p class="line" id="film-line" aria-hidden="true" hidden></p>
     <div class="bar" id="film-bar" role="group" aria-label="Showcase controls" hidden>
@@ -60,7 +60,7 @@
     </div>
     <div class="hero">
       <img class="logo" src="star.svg" alt="" width="72" height="72">
-      <h1 id="title">Northstar</h1>
+      <h1 id="title">NorthstarClient</h1>
       <p class="tagline">Every world in its own orbit.</p>
       <p class="lead">A Minecraft Java launcher for Windows. It keeps your profiles, game versions, mods and resource packs apart, and shows you each change before it makes it.</p>
       <div class="get">
@@ -79,7 +79,7 @@
   <div class="under">
     <details>
       <summary>What happens in the showcase</summary>
-      <p id="story">It is night on Earth. A blocky figure without a face, its body a midnight blue sky full of small stars with the golden Northstar on it, stands on dark ground and looks up. It drops to one knee with a fist on the ground, then shoots upwards, one arm stretched ahead. The land shrinks below, it passes the clouds, and the curve of Earth appears with a thin blue glow. There it slows down, floats, and opens its arms wide. Ahead of it, stars light up one after another and their lines form a path. The figure jumps along it, left and right, with a trail of light, and every star it lands on ripples and lights the line to the next. At the end the Northstar turns slowly, and lines from all sides meet in it. For a moment you see the whole way back to Earth. Then the figure leaps through its centre and a short tunnel of turning stars, and the last star opens into the launcher with its library of profiles, beside the name Northstar. The showcase is 30 seconds long. Its music has no words.</p>
+      <p id="story">It is night on Earth. A blocky figure without a face, its body a midnight blue sky full of small stars with the golden Northstar on it, stands on dark ground and looks up. It drops to one knee with a fist on the ground, then shoots upwards, one arm stretched ahead. The land shrinks below, it passes the clouds, and the curve of Earth appears with a thin blue glow. There it slows down, floats, and opens its arms wide. Ahead of it, stars light up one after another and their lines form a path. The figure jumps along it, left and right, with a trail of light, and every star it lands on ripples and lights the line to the next. At the end the Northstar turns slowly, and lines from all sides meet in it. For a moment you see the whole way back to Earth. Then the figure leaps through its centre and a short tunnel of turning stars, and the last star opens into the launcher with its library of profiles, beside the name NorthstarClient. The showcase is 30 seconds long. Its music has no words.</p>
     </details>
     <button id="pause" type="button" hidden>Hold the stars still</button>
   </div>
@@ -89,8 +89,8 @@
   <h2 id="f1">Profiles that never get in each other's way</h2>
   <div>
     <p>Each profile is its own installation, with its own Minecraft version, mods, resource packs, settings and worlds. Keep an old version for one world and the newest for another. Trying out a modpack can't break the world you share with friends.</p>
-    <p>You can duplicate a profile, back it up, restore it as a new one, and move it to another computer with a <code>.mrpack</code> file. Northstar finds the right Java for each version, or downloads Mojang's own build into its folder. It never changes the Java of your computer.</p>
-    <figure class="shot"><a href="img/profile.webp"><img src="img/profile.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Mods tab of one profile, with a switch for each mod and tabs for packs, shaders, settings, files and logs."></a><figcaption>The mods of one profile. Switching one off here changes nothing elsewhere. All pictures on this page come from Northstar itself, with example profiles and example mods.</figcaption></figure>
+    <p>You can duplicate a profile, back it up, restore it as a new one, and move it to another computer with a <code>.mrpack</code> file. NorthstarClient finds the right Java for each version, or downloads Mojang's own build into its folder. It never changes the Java of your computer.</p>
+    <figure class="shot"><a href="img/profile.webp"><img src="img/profile.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Mods tab of one profile, with a switch for each mod and tabs for packs, shaders, settings, files and logs."></a><figcaption>The mods of one profile. Switching one off here changes nothing elsewhere. All pictures on this page come from NorthstarClient itself, with example profiles and example mods.</figcaption></figure>
   </div>
 </section>
 
@@ -99,7 +99,7 @@
   <div>
     <p>Browse mods, resource packs and shaders on <strong>Modrinth</strong>, or the <strong>OneClient Curated</strong> collection, a public community list whose mods are installed from Modrinth. Tick as many as you like, across searches and pages, and install them together.</p>
     <p>First you see the whole list: files, sizes, licences, and the mods they depend on. Items that don't fit your Minecraft version stay out, with the reason. Checksums are compared, and if one download fails, none of them is installed.</p>
-    <p>Northstar is not affiliated with or endorsed by OneClient or Modrinth.</p>
+    <p>NorthstarClient is not affiliated with or endorsed by OneClient or Modrinth.</p>
     <figure class="shot"><a href="img/discover.webp"><img src="img/discover.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Discover page with several mods selected, and buttons to show, download or clear the selection."></a><figcaption>A selection from both sources, ready to review.</figcaption></figure>
   </div>
 </section>
@@ -108,7 +108,7 @@
   <h2 id="f3">Vulkan, if your computer can do it</h2>
   <div>
     <p>Every profile has its own performance settings: a memory limit, graphics presets you can read before you apply them, and the choice of renderer. Presets change settings. They don't promise a certain frame rate.</p>
-    <p>VulkanMod is an optional, experimental mod by an independent author that replaces Minecraft's renderer. Northstar first checks your graphics card, your Minecraft version, the loader and known conflicts, and offers it only if a matching release exists.</p>
+    <p>VulkanMod is an optional, experimental mod by an independent author that replaces Minecraft's renderer. NorthstarClient first checks your graphics card, your Minecraft version, the loader and known conflicts, and offers it only if a matching release exists.</p>
     <p><strong>Some mods may not work with Vulkan</strong>, above all shader packs and mods that draw with OpenGL directly. Mods that nobody has tried with it are marked as not verified. The game may run faster or slower. Your earlier mod list is kept, so one click takes you back.</p>
     <figure class="shot"><a href="img/performance.webp"><img src="img/performance.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Performance page with the VulkanMod checks: two passed, and two warnings, one for the graphics card and one for a mod that is not verified."></a><figcaption>The checks for one profile. Two have passed, two need your attention.</figcaption></figure>
   </div>
@@ -118,7 +118,7 @@
   <h2 id="f4">Change your mods without leaving the game</h2>
   <div>
     <p>Switch on the in-game mod screen for a profile, and a Mods button appears in the pause menu and on the title screen. Search both sources, read the details, and pick what you want to add or remove while your world stays open.</p>
-    <p>Minecraft can't safely load or unload mods while it runs, and Northstar doesn't pretend it can. New mods are downloaded and checked right away, then <strong>wait in a queue until you restart</strong>. Removals wait too. If one step fails, the old files are put back. Resource packs can be used at once.</p>
+    <p>Minecraft can't safely load or unload mods while it runs, and NorthstarClient doesn't pretend it can. New mods are downloaded and checked right away, then <strong>wait in a queue until you restart</strong>. Removals wait too. If one step fails, the old files are put back. Resource packs can be used at once.</p>
     <p>The screen works with Fabric on Minecraft 26.3 and 1.21.11 so far. With every other version, the launcher window keeps the same queue while you play. It only ever changes your own profile, never a server.</p>
     <figure class="shot"><a href="img/ingame.webp"><img src="img/ingame.webp" width="1280" height="720" loading="lazy" decoding="async" alt="The mod screen inside Minecraft. On the right, a list of five pending changes: four mods to add and one to remove, each marked Pending restart."></a><figcaption>The mod screen in Minecraft 26.3, with four mods to add and one to remove after the next restart.</figcaption></figure>
   </div>
@@ -127,9 +127,9 @@
 <section class="entry" id="safety" aria-labelledby="f5">
   <h2 id="f5">Your data stays here, and mistakes can be undone</h2>
   <div>
-    <p>Northstar has no analytics, no telemetry and no crash uploads. One page lists every service it can contact, what is sent, and a switch for each optional one. A single button turns them all off.</p>
+    <p>NorthstarClient has no analytics, no telemetry and no crash uploads. One page lists every service it can contact, what is sent, and a switch for each optional one. A single button turns them all off.</p>
     <p>You sign in on Microsoft's website, and the launcher never sees your password. The sign-in is kept in Windows Credential Manager. Logs hide names, addresses and tokens before you copy them.</p>
-    <p>Before mods change, Northstar keeps a restore point. If the next start fails, one click brings the profile back, and Safe Mode starts it once without its mods. Known cheat clients are not installed or started. New or disguised ones can still be missed, so a clean check does not prove that a mod is harmless.</p>
+    <p>Before mods change, NorthstarClient keeps a restore point. If the next start fails, one click brings the profile back, and Safe Mode starts it once without its mods. Known cheat clients are not installed or started. New or disguised ones can still be missed, so a clean check does not prove that a mod is harmless.</p>
     <p><a href="privacy.html">Read the privacy information</a></p>
     <figure class="shot"><a href="img/privacy.webp"><img src="img/privacy.webp" width="1180" height="760" loading="lazy" decoding="async" alt="Privacy settings with a switch, the contacted servers and the data sent for each service."></a><figcaption>Every service, with its servers and what they receive.</figcaption></figure>
   </div>
@@ -143,7 +143,7 @@
     <tr><th scope="row">Minecraft</th><td>The releases in Mojang's official list, and snapshots if you switch them on. Test starts worked with 26.4, 1.21.1 and 1.8.9.</td></tr>
     <tr><th scope="row">Mod loaders</th><td>Fabric and Quilt. Forge and NeoForge are not supported yet.</td></tr>
     <tr><th scope="row">Graphics</th><td>OpenGL 2.0 for the launcher. Minecraft has its own, higher requirements.</td></tr>
-    <tr><th scope="row">VulkanMod (optional)</th><td>A graphics card and driver with Vulkan 1.2 or newer, the Fabric loader, and a VulkanMod release for exactly your Minecraft version. Northstar checks all of this first. Version 0.6.8 was tried with Minecraft 26.1.2.</td></tr>
+    <tr><th scope="row">VulkanMod (optional)</th><td>A graphics card and driver with Vulkan 1.2 or newer, the Fabric loader, and a VulkanMod release for exactly your Minecraft version. NorthstarClient checks all of this first. Version 0.6.8 was tried with Minecraft 26.1.2.</td></tr>
   </tbody></table>
 </section>
 
@@ -151,19 +151,19 @@
   <h2 id="rel">Release notes</h2>
   <div>
     <!-- status:start (written by tools/site.ps1) -->
-    <p><strong>There is no public download yet.</strong> Three things are missing: a signature that proves the program is ours, a place to host it, and Mojang's approval of the sign-in. Until then, don't trust a file that claims to be Northstar.</p>
+    <p><strong>There is no public download yet.</strong> Three things are missing: a signature that proves the program is ours, a place to host it, and Mojang's approval of the sign-in. Until then, don't trust a file that claims to be NorthstarClient.</p>
     <!-- status:end -->
     <table class="facts plain"><tbody>
       <!-- facts:start (written by tools/site.ps1) -->
       <tr><th scope="row">Version</th><td>0.5.0</td></tr>
       <tr><th scope="row">Test build, not published</th><td>16 December 2026</td></tr>
-      <tr><th scope="row">Size</th><td>6.6 MB (6,941,077 bytes)</td></tr>
-      <tr><th scope="row">SHA-256</th><td><code>c5833fa1ab7e2338e830099958153421d72accf5c3eead2babbab6db28312c19</code></td></tr>
+      <tr><th scope="row">Size</th><td>6.6 MB (6,941,375 bytes)</td></tr>
+      <tr><th scope="row">SHA-256</th><td><code>eeecc8c7292f1679c38660a863c23b116f2727cf12ca175d81f7d054730f3122</code></td></tr>
       <!-- facts:end -->
     </tbody></table>
     <h3>New in 0.5</h3>
     <ul>
-      <li>Restore points. Northstar keeps the profile as it was before mods change. If the next start fails, one click brings it back.</li>
+      <li>Restore points. NorthstarClient keeps the profile as it was before mods change. If the next start fails, one click brings it back.</li>
       <li>Safe Mode starts a profile once without its mods, and a review helps you find the one that causes trouble.</li>
       <li>Profiles can be moved to another computer with their settings and lists. An import is checked and explained before anything is created.</li>
       <li>Known cheat clients are not installed or started, and other programs are kept out of the running game. New or disguised ones can still be missed.</li>
@@ -176,9 +176,9 @@
       <li>There is no overlay for frames per second or other values.</li>
     </ul>
     <h3 id="signing">Code signing policy</h3>
-    <p>No version of Northstar is signed yet. We plan to apply to SignPath Foundation, which signs open-source programs for free. It has not reviewed or accepted Northstar. If it does, this will apply: Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+    <p>No version of NorthstarClient is signed yet. We plan to apply to SignPath Foundation, which signs open-source programs for free. It has not reviewed or accepted NorthstarClient. If it does, this will apply: Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
     <ul>
-      <li>We sign only programs that <a href="https://github.com/Luxisheresob/northstar/actions">GitHub builds</a> from the <a href="https://github.com/Luxisheresob/northstar">public source code</a>.</li>
+      <li>We sign only programs that <a href="https://github.com/Luxisheresob/NorthstarClient/actions">GitHub builds</a> from the <a href="https://github.com/Luxisheresob/NorthstarClient">public source code</a>.</li>
       <li>Author, reviewer and approver: <a href="https://github.com/Luxisheresob">Luxisheresob</a>. Changes from other people are reviewed before they are accepted.</li>
       <li>Every release is approved by hand before it is signed.</li>
       <li>What the launcher sends, and how to switch it off, is in the <a href="privacy.html">privacy information</a>.</li>
@@ -196,7 +196,7 @@
     <a href="#signing">Code signing policy</a>
   </nav>
   <p>Messages: <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a></p>
-  <p>Northstar is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
+  <p>NorthstarClient is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
   <p>This website sets no cookies and has no analytics. <a href="privacy.html">What the web host receives</a></p>
 </footer>
 </body>

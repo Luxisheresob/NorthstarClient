@@ -45,7 +45,7 @@ public final class ModScreen extends Screen {
 
     /** The button in the pause menu and on the title screen. */
     public static Button opener(Screen from) {
-        return Button.builder(Component.literal("Mods"), b -> Minecraft.getInstance().gui.setScreen(new ModScreen(from))).bounds(from.width - 66, 6, 60, 20).tooltip(Tooltip.create(Component.literal("Northstar: find mods and manage this profile"))).build();
+        return Button.builder(Component.literal("Mods"), b -> Minecraft.getInstance().gui.setScreen(new ModScreen(from))).bounds(from.width - 66, 6, 60, 20).tooltip(Tooltip.create(Component.literal("NorthstarClient: find mods and manage this profile"))).build();
     }
 
     @Override protected void init() {

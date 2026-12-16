@@ -75,7 +75,7 @@ pub fn check(cat: &dyn Catalogue, paths: &Paths, p: &Profile, gpu: Support) -> R
     if p.loader.kind == LoaderKind::Vanilla { c.blockers.push("VulkanMod is a Fabric mod, and this profile has no mod loader.".into()); return Ok(c); }
     // Only a release for this exact version counts. An older one is never offered instead.
     c.version = modrinth::best(&cat.versions(VULKANMOD, &t)?, &t).cloned();
-    let Some(v) = &c.version else { c.blockers.push(format!("VulkanMod has no release for {}. Northstar does not install one that was made for another version.", t.label())); return Ok(c) };
+    let Some(v) = &c.version else { c.blockers.push(format!("VulkanMod has no release for {}. NorthstarClient does not install one that was made for another version.", t.label())); return Ok(c) };
 
     let items: Vec<ContentItem> = content::list(paths, p)?.into_iter().filter(|i| i.kind == ContentKind::Mod && i.enabled && i.present && i.mod_id.as_deref() != Some(MOD_ID)).collect();
     let metas: Vec<_> = items.iter().map(|i| content::report_of(&content::path_of(paths, p, i), i.kind).and_then(|r| r.mod_meta)).collect();

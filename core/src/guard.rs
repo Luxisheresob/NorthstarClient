@@ -187,5 +187,5 @@ pub fn switch_off(paths: &Paths, p: &mut Profile, files: &[PathBuf]) -> Result<(
 }
 /// Refuse a file that is a known cheat client.
 pub fn refuse(file: &Path) -> Result<()> {
-    match scan(file).filter(|f| f.level == Level::Known) { Some(f) => Err(Error::Blocked(format!("{} is a cheat client ({}), and Northstar does not install those", f.file_name(), f.name))), None => Ok(()) }
+    match scan(file).filter(|f| f.level == Level::Known) { Some(f) => Err(Error::Blocked(format!("{} is a cheat client ({}), and NorthstarClient does not install those", f.file_name(), f.name))), None => Ok(()) }
 }

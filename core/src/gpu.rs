@@ -84,7 +84,7 @@ pub fn probe_here() -> Probe {
             type Raw = unsafe extern "system" fn() -> isize;
             (std::mem::transmute::<Raw, Create>(create), std::mem::transmute::<Raw, Enumerate>(list), std::mem::transmute::<Raw, Properties>(props), std::mem::transmute::<Raw, Destroy>(destroy))
         };
-        let app = AppInfo { s_type: 0, next: std::ptr::null(), name: c"Northstar check".as_ptr(), version: 1, engine: std::ptr::null(), engine_version: 0, api: 1 << 22 };
+        let app = AppInfo { s_type: 0, next: std::ptr::null(), name: c"NorthstarClient check".as_ptr(), version: 1, engine: std::ptr::null(), engine_version: 0, api: 1 << 22 };
         let info = CreateInfo { s_type: 1, next: std::ptr::null(), flags: 0, app: &app, layers: 0, layer_names: std::ptr::null(), extensions: 0, extension_names: std::ptr::null() };
         let mut inst = std::ptr::null_mut();
         if create(&info, std::ptr::null(), &mut inst) != 0 { return out; }

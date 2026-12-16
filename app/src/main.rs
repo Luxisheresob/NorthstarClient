@@ -7,7 +7,7 @@ use northstar_ui::{App, art, backend::Backend};
 use std::sync::{Arc, RwLock};
 
 fn fatal(text: &str) {
-    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Northstar could not start").set_description(text).show();
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("NorthstarClient could not start").set_description(text).show();
 }
 
 fn main() {
@@ -25,7 +25,7 @@ fn main() {
     let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(paths.root.join("northstar.lock"));
     let _lock = match lock {
         Ok(f) if f.try_lock().is_ok() => f,
-        Ok(_) => return fatal("Northstar is already running. Look for its window in the taskbar."),
+        Ok(_) => return fatal("NorthstarClient is already running. Look for its window in the taskbar."),
         Err(e) => return fatal(&format!("The data folder {} can't be written to: {e}", paths.root.display())),
     };
     northstar_core::logging::init(&paths.logs());
@@ -38,7 +38,7 @@ fn main() {
     let b = backend.clone();
     std::thread::spawn(move || northstar_core::cache::trim_images(&b.paths));
     let mut viewport = egui::ViewportBuilder::default()
-            .with_title("Northstar")
+            .with_title("NorthstarClient")
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([760.0, 520.0])
         .with_icon(egui::IconData { rgba: art::icon_rgba(64), width: 64, height: 64 });
@@ -48,8 +48,8 @@ fn main() {
         viewport = viewport.with_position([x, y]).with_active(false);
     }
     let options = eframe::NativeOptions { viewport, centered: at.is_none(), ..Default::default() };
-    if let Err(e) = eframe::run_native("Northstar", options, Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, backend, rx, settings, warning))))) {
+    if let Err(e) = eframe::run_native("NorthstarClient", options, Box::new(move |cc| Ok(Box::new(App::new(&cc.egui_ctx, backend, rx, settings, warning))))) {
         northstar_core::logging::error(format!("window: {e}"));
-        fatal(&format!("The window could not be opened: {e}\n\nNorthstar needs OpenGL 2.0 or newer. Update your graphics driver and try again."));
+        fatal(&format!("The window could not be opened: {e}\n\nNorthstarClient needs OpenGL 2.0 or newer. Update your graphics driver and try again."));
     }
 }

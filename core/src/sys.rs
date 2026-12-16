@@ -7,7 +7,7 @@ use windows_sys::Win32::Security::Credentials::*;
 use windows_sys::Win32::Security::{DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SetKernelObjectSecurity};
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows_sys::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
-use windows_sys::Win32::System::SystemInformation::{GetVersionExW, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW};
+use windows_sys::Win32::System::SystemInformation::{GetSystemWindowsDirectoryW, GetVersionExW, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW};
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SystemParametersInfoW};
@@ -64,6 +64,16 @@ pub fn reduced_motion() -> bool {
     unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) != 0 && on == 0 }
 }
 
+/// A program that belongs to Windows, by its full path. By name alone, Windows would first look next to the launcher,
+/// where a download folder may hold a fake one.
+pub fn windows_tool(name: &str) -> std::path::PathBuf {
+    let mut b = [0u16; 260];
+    // SAFETY: the buffer and its length belong together.
+    let n = unsafe { GetSystemWindowsDirectoryW(b.as_mut_ptr(), b.len() as u32) } as usize;
+    let root = if n == 0 || n >= b.len() { std::path::PathBuf::from(r"C:\Windows") } else { String::from_utf16_lossy(&b[..n]).into() };
+    if name == "explorer.exe" { root.join(name) } else { root.join("System32").join(name) }
+}
+
 /// Move a file to the Windows recycle bin. It stays where it is when that is not possible.
 pub fn recycle(p: &Path) -> Result<()> { trash::delete(p).map_err(|_| Error::Io("Windows could not move the file to the recycle bin".into())) }
 
@@ -86,7 +96,7 @@ fn ft(f: FILETIME) -> u64 { (f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ProcessSample { pub memory_mb: u64, pub cpu_100ns: u64, pub created: u64 }
 
-/// Read-only usage figures for a game process that Northstar started.
+/// Read-only usage figures for a game process that NorthstarClient started.
 pub fn sample_process(pid: u32) -> Option<ProcessSample> {
     let p = Process::open(pid)?;
     // SAFETY: valid handle; output structures are zeroed and sized.
@@ -102,7 +112,7 @@ pub fn sample_process(pid: u32) -> Option<ProcessSample> {
         Some(ProcessSample { memory_mb: (m.WorkingSetSize >> 20) as u64, cpu_100ns: ft(t[2]) + ft(t[3]), created: ft(t[0]) })
     }
 }
-/// Close a process that Northstar has just started to other programs: they can see it, measure it and end it, but not
+/// Close a process that NorthstarClient has just started to other programs: they can see it, measure it and end it, but not
 /// read or write its memory or start code in it. Windows itself keeps full access. Programs with administrator rights can
 /// still get around this.
 pub fn keep_out(child: &std::process::Child) -> Result<()> {
@@ -130,6 +140,28 @@ pub fn process_is_java(pid: u32) -> bool {
     if unsafe { QueryFullProcessImageNameW(p.0, 0, buf.as_mut_ptr(), &mut n) } == 0 { return false; }
     let s = String::from_utf16_lossy(&buf[..n as usize]).to_ascii_lowercase();
     s.ends_with("javaw.exe") || s.ends_with("java.exe")
+}
+
+/// Encrypt with a key that Windows keeps for the signed-in user, so other users and a copied disk can't read it.
+/// Programs that run as the same user still can; no launcher can prevent that.
+pub fn seal(plain: &[u8]) -> Result<Vec<u8>> { protect(plain, true).ok_or_else(|| Error::Io("Windows could not encrypt the file".into())) }
+pub fn unseal(sealed: &[u8]) -> Result<Vec<u8>> { protect(sealed, false).ok_or_else(|| Error::Invalid("Windows could not decrypt the file. It belongs to another user or computer, or it was changed".into())) }
+fn protect(data: &[u8], lock: bool) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData};
+    let purpose = b"NorthstarClient private file";
+    let blob = |b: &[u8]| CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr().cast_mut() };
+    let (input, extra) = (blob(data), blob(purpose));
+    let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+    // SAFETY: the inputs outlive the call and are only read; the output is copied, wiped and freed once.
+    unsafe {
+        let ok = if lock { CryptProtectData(&input, std::ptr::null(), &extra, std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) } else { CryptUnprotectData(&input, std::ptr::null_mut(), &extra, std::ptr::null(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) };
+        if ok == 0 || out.pbData.is_null() { return None; }
+        let s = std::slice::from_raw_parts_mut(out.pbData, out.cbData as usize);
+        let v = s.to_vec();
+        s.fill(0);
+        LocalFree(out.pbData.cast());
+        Some(v)
+    }
 }
 
 /// Where sign-in secrets live. The real one is Windows Credential Manager; tests use memory.
@@ -262,10 +294,21 @@ mod tests {
         assert!(seen && ended);
     }
     #[test]
+    fn sealed_data_is_unreadable_and_notices_changes() {
+        let secret = b"Wren_Ashby 0123456789";
+        let mut s = seal(secret).unwrap();
+        assert!(!s.windows(10).any(|w| w == &secret[..10]));
+        assert_eq!(unseal(&s).unwrap(), secret);
+        let n = s.len() / 2;
+        s[n] ^= 1;
+        assert!(unseal(&s).is_err() && unseal(b"").is_err() && unseal(secret).is_err());
+    }
+    #[test]
     fn system_queries_answer() {
         assert!(memory_mb().0 > 512);
         assert!(free_space(Path::new("C:\\definitely\\missing")).unwrap() > 0);
         assert!(sample_process(std::process::id()).unwrap().memory_mb > 0);
         assert!(os_version().starts_with("10.0."));
+        for t in ["explorer.exe", "notepad.exe", "taskkill.exe"] { assert!(windows_tool(t).is_absolute() && windows_tool(t).is_file(), "{t}"); }
     }
 }

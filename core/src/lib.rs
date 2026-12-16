@@ -1,4 +1,4 @@
-//! Northstar's game-management logic. This crate knows nothing about the user interface.
+//! NorthstarClient's game-management logic. This crate knows nothing about the user interface.
 pub mod access;
 pub mod account;
 pub mod archive;

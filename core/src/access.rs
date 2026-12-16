@@ -47,7 +47,7 @@ fn call(http: &Http, path: &str, body: Value) -> Result<Value> {
     }
 }
 fn tidy(s: &str) -> String { s.chars().filter(|c| !c.is_control()).take(240).collect() }
-fn text(v: &Value, k: &str) -> Result<String> { v[k].as_str().filter(|s| !s.is_empty() && s.len() <= 300).map(str::to_owned).ok_or_else(|| Error::invalid("The access service sent an answer that Northstar doesn't understand")) }
+fn text(v: &Value, k: &str) -> Result<String> { v[k].as_str().filter(|s| !s.is_empty() && s.len() <= 300).map(str::to_owned).ok_or_else(|| Error::invalid("The access service sent an answer that NorthstarClient doesn't understand")) }
 fn read(v: &Value, session: String) -> Result<Confirmed> {
     Ok(Confirmed { session, email: tidy(&text(v, "email")?), status: serde_json::from_value(v["status"].clone()).map_err(|_| Error::invalid("The access service sent an unknown status"))?, checked: now_unix() })
 }

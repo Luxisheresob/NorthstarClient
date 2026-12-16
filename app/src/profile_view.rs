@@ -279,11 +279,11 @@ impl App {
                 let cur = match &d.java { JavaChoice::Auto => "Choose automatically".to_owned(), JavaChoice::Custom(h) => java::inspect(h).map(|j| format!("Java {}", j.version)).unwrap_or_else(|| "Missing".into()) };
                 ComboBox::from_id_salt("java").selected_text(cur).width(210.0).show_ui(ui, |ui| {
                     ui.selectable_value(&mut d.java, JavaChoice::Auto, "Choose automatically");
-                    for j in &found { ui.selectable_value(&mut d.java, JavaChoice::Custom(j.home.clone()), format!("Java {}{}", j.version, if j.managed { " (Northstar)" } else { "" })).on_hover_text(j.home.display().to_string()); }
+                    for j in &found { ui.selectable_value(&mut d.java, JavaChoice::Custom(j.home.clone()), format!("Java {}{}", j.version, if j.managed { " (NorthstarClient)" } else { "" })).on_hover_text(j.home.display().to_string()); }
                 }).response.accessible_name("Java");
             });
             if let Some(r) = &req { if self.javas.is_some() { match java::pick(&d.java, r, &found) {
-                java::Pick::Missing(m) => { notice(ui, &pal, Icon::Warning, pal.warn, &m); if ui.button(format!("Install matching Java {}", r.major_version)).on_hover_text("Downloads Mojang's Java into Northstar's folder. Windows settings are not changed.").clicked() { d.java = JavaChoice::Auto; self.be.install_java(r.component.clone(), r.major_version, self.threads(), None); self.toast(true, "Java is downloading. See Downloads for progress."); } }
+                java::Pick::Missing(m) => { notice(ui, &pal, Icon::Warning, pal.warn, &m); if ui.button(format!("Install matching Java {}", r.major_version)).on_hover_text("Downloads Mojang's Java into NorthstarClient's folder. Windows settings are not changed.").clicked() { d.java = JavaChoice::Auto; self.be.install_java(r.component.clone(), r.major_version, self.threads(), None); self.toast(true, "Java is downloading. See Downloads for progress."); } }
                 java::Pick::Ready(_, Some(n)) => notice(ui, &pal, Icon::Warning, pal.warn, &n),
                 java::Pick::Ready(j, None) => { ui.label(muted(&pal, format!("Using Java {} from {}", j.version, j.home.display()))); }
             } } }
@@ -337,7 +337,7 @@ impl App {
             if ui.button("Refresh").clicked() { self.details.configs = None; self.details.text_edits.clear(); }
             if ui.button("Open config folder").clicked() { open_folder(&p.game_dir(&self.be.paths).join("config")); }
         });
-        ui.label(muted(&pal, "These values come straight from the files your mods wrote. Northstar shows a description, range or list of choices only when the file contains one. Changes take effect at the next start, and the previous file is kept in the profile's backups."));
+        ui.label(muted(&pal, "These values come straight from the files your mods wrote. NorthstarClient shows a description, range or list of choices only when the file contains one. Changes take effect at the next start, and the previous file is kept in the profile's backups."));
         if files.is_empty() { empty(ui, &pal, "No config files yet", "Most mods create their config file the first time the game runs with them. Play once, then come back.", None); return; }
         let q = self.details.search.to_lowercase();
         let locked = self.running.contains_key(&p.id);
@@ -391,7 +391,7 @@ impl App {
         let g = p.game_dir(&self.be.paths);
         if self.details.shots.is_none() { self.details.shots = Some(vec![]); self.be.load_shots(p.clone()); }
         page(ui, "files", |ui| {
-            for (n, a, d) in [("Game folder", "Everything that belongs to this profile.", g.clone()), ("Worlds", "One folder for each world. The button on the Overview tab backs them up too.", g.join("saves")), ("Mods", "", g.join("mods")), ("Configs", "Settings files of your mods.", g.join("config")), ("Resource packs", "", g.join("resourcepacks")), ("Shader packs", "", g.join("shaderpacks")), ("Screenshots", "Pictures taken with F2.", g.join("screenshots")), ("Backups", "Older versions of changed files, kept by Northstar.", p.backups(&self.be.paths))] {
+            for (n, a, d) in [("Game folder", "Everything that belongs to this profile.", g.clone()), ("Worlds", "One folder for each world. The button on the Overview tab backs them up too.", g.join("saves")), ("Mods", "", g.join("mods")), ("Configs", "Settings files of your mods.", g.join("config")), ("Resource packs", "", g.join("resourcepacks")), ("Shader packs", "", g.join("shaderpacks")), ("Screenshots", "Pictures taken with F2.", g.join("screenshots")), ("Backups", "Older versions of changed files, kept by NorthstarClient.", p.backups(&self.be.paths))] {
                 row(ui, &pal, n, a, |ui| if ui.button("Open").on_hover_text(d.display().to_string()).clicked() { open_folder(&d); });
             }
             let shots = self.details.shots.clone().unwrap_or_default();
