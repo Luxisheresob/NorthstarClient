@@ -13,8 +13,9 @@ if ($LASTEXITCODE) { throw 'cargo metadata failed.' }
 $version = ($meta.packages | Where-Object name -eq 'northstar').version
 $name = "NorthstarClient-$version-windows-x64"
 $dir = "dist\$name"
-if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-New-Item -ItemType Directory $dir, "$dir\docs" | Out-Null
+# Emptied, not deleted: Windows keeps the folder while a NorthstarClient that was started from it is open.
+if (Test-Path $dir) { Get-ChildItem $dir -Force | Remove-Item -Recurse -Force }
+New-Item -ItemType Directory -Force $dir, "$dir\docs" | Out-Null
 Copy-Item target\release\NorthstarClient.exe, README.md, LICENSE $dir
 if ($Signed) {
     $sig = Get-AuthenticodeSignature -LiteralPath $Signed

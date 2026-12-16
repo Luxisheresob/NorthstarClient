@@ -79,7 +79,9 @@ impl Backend {
     pub(crate) fn lines(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<Uuid, Line>> { self.lines.lock().unwrap_or_else(|e| e.into_inner()) }
     /// After the game has closed: stop listening, then apply what was chosen while it ran.
     pub(crate) fn hang_up(&self, id: Uuid) {
-        self.lines().remove(&id);
+        // Closing may take a moment, so the list is released first.
+        let line = self.lines().remove(&id);
+        drop(line);
         Address::forget(&self.paths, id);
         if let Err(e) = self.fresh(id).and_then(|p| self.tidy_up(&p)) { self.send(Msg::Toast(false, e.to_string())); }
         self.settle(id);

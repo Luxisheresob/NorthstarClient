@@ -48,13 +48,13 @@ impl Default for Address { fn default() -> Self { Self::new() } }
 pub type Handler = Arc<dyn Fn(&Value) -> Value + Send + Sync>;
 
 /// Listens until it is dropped.
-pub struct Line { path: String, stop: Arc<AtomicBool>, pid: Arc<AtomicU32>, open: Open }
+pub struct Line { path: String, stop: Arc<AtomicBool>, pid: Arc<AtomicU32>, open: Open, threads: Vec<std::thread::JoinHandle<()>> }
 /// Handles of the connections that are being served. A handle leaves the list before it is closed.
 type Open = Arc<Mutex<Vec<isize>>>;
 impl Line {
     pub fn open(a: &Address, handler: Handler) -> Result<Line> {
         if !a.valid() { return Err(Error::invalid("The address of the private channel is malformed")); }
-        let l = Line { path: format!(r"\\.\pipe\{}", a.pipe), stop: Arc::default(), pid: Arc::default(), open: Arc::default() };
+        let mut l = Line { path: format!(r"\\.\pipe\{}", a.pipe), stop: Arc::default(), pid: Arc::default(), open: Arc::default(), threads: vec![] };
         let sec = Arc::new(Security::current_user()?);
         // The first one fails if another program already uses the name.
         let mut first = Some(create(&l.path, &sec, true)?);
@@ -62,7 +62,7 @@ impl Line {
             let (path, sec, stop, pid, key, h, open) = (l.path.clone(), sec.clone(), l.stop.clone(), l.pid.clone(), a.key.clone(), handler.clone(), l.open.clone());
             let mut pipe = first.take().or_else(|| create(&path, &sec, false).ok());
             let name = format!("game-line-{n}");
-            let _ = std::thread::Builder::new().name(name).spawn(move || {
+            let t = std::thread::Builder::new().name(name).spawn(move || {
                 while !stop.load(Ordering::SeqCst) {
                     let Some(p) = pipe.take().or_else(|| create(&path, &sec, false).ok()) else { std::thread::sleep(std::time::Duration::from_millis(500)); continue };
                     // SAFETY: `p` is a pipe handle this thread owns; no overlapped structure is used.
@@ -70,6 +70,7 @@ impl Line {
                     if ok && !stop.load(Ordering::SeqCst) { serve(p, &pid, &key, &h, &open); }
                 }
             });
+            l.threads.extend(t.ok());
         }
         Ok(l)
     }
@@ -80,18 +81,19 @@ impl Drop for Line {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         self.pid.store(0, Ordering::SeqCst);
-        // End the connections that wait for a request. One that is just answering ends by itself afterwards.
-        for _ in 0..20 {
+        // The name is free only after every thread has closed its end, so wait for that. Both steps are repeated,
+        // because a thread may be just between two connections. One that is still answering ends by itself later.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while self.threads.iter().any(|t| !t.is_finished()) && std::time::Instant::now() < end {
             {
                 let o = self.open.lock().unwrap_or_else(|e| e.into_inner());
-                if o.is_empty() { break; }
                 // SAFETY: handles in the list are open, because they leave it under the same lock before they are closed.
                 for h in o.iter() { unsafe { CancelIoEx(*h as HANDLE, std::ptr::null()); } }
             }
-            std::thread::sleep(std::time::Duration::from_millis(10));
+            // Wake the threads that wait for a connection.
+            for _ in 0..LINES { if std::fs::OpenOptions::new().read(true).write(true).open(&self.path).is_err() { break; } }
+            std::thread::sleep(std::time::Duration::from_millis(2));
         }
-        // Wake every thread that still waits for a connection.
-        for _ in 0..LINES { let _ = std::fs::OpenOptions::new().read(true).write(true).open(&self.path); }
     }
 }
 
@@ -227,6 +229,17 @@ mod tests {
         let t = std::time::Instant::now();
         while dial(&a).is_ok() { assert!(t.elapsed().as_secs() < 5); std::thread::sleep(std::time::Duration::from_millis(20)); }
         assert!(!Address { pipe: r"x\..\evil".into(), key: a.key }.valid());
+    }
+    #[test]
+    fn a_closed_line_is_free_at_once() {
+        let (a, mut l) = open();
+        for n in 0..300 {
+            l.allow(std::process::id());
+            let mut f = dial(&a).unwrap();
+            if n % 2 == 0 { ask(&mut f, json!({ "op": "hello", "key": a.key, "protocol": PROTOCOL })).unwrap(); }
+            drop(l);
+            l = Line::open(&a, Arc::new(|_| Value::Null)).unwrap_or_else(|e| panic!("round {n}: {e}"));
+        }
     }
     #[test]
     fn an_endless_request_is_cut_off() {
