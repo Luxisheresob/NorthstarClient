@@ -511,7 +511,8 @@ fn deleted_profiles_can_be_restored_from_the_recycle_bin() {
     std::fs::write(a.game_dir(&p).join("saves/World/level.dat"), b"world").unwrap();
     assert!(matches!(profile::delete(&p, &a).unwrap(), profile::Removed::RecycleBin));
     assert!(!dir.exists());
-    let mine: Vec<_> = trash::os_limited::list().unwrap().into_iter().filter(|i| i.original_path() == dir).collect();
+    // By the folder's unique name: Windows may know the path before it in a long and a short form (RUNNER~1).
+    let mine: Vec<_> = trash::os_limited::list().unwrap().into_iter().filter(|i| i.original_path().file_name() == dir.file_name()).collect();
     assert_eq!(mine.len(), 1);
     trash::os_limited::restore_all(mine).unwrap();
     assert_eq!(std::fs::read(a.game_dir(&p).join("saves/World/level.dat")).unwrap(), b"world");

@@ -227,9 +227,25 @@ mod tests {
         WindowsCredentials.delete(&key).unwrap();
         assert_eq!(WindowsCredentials.get(&key).unwrap(), None);
     }
+    /// With this right an administrator gets past every access list, as `keep_out` says. Ordinary programs don't have it,
+    /// so the test gives it up for its own process.
+    fn give_up_debugging() {
+        use windows_sys::Win32::Security::{AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY};
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+        // SAFETY: live buffers, one entry as announced, and a token that is closed once.
+        unsafe {
+            let mut token: HANDLE = std::ptr::null_mut();
+            assert!(OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) != 0);
+            let mut t = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: std::mem::zeroed(), Attributes: 0 }] };
+            assert!(LookupPrivilegeValueW(std::ptr::null(), wide("SeDebugPrivilege").as_ptr(), &mut t.Privileges[0].Luid) != 0);
+            assert!(AdjustTokenPrivileges(token, 0, &t, 0, std::ptr::null_mut(), std::ptr::null_mut()) != 0);
+            CloseHandle(token);
+        }
+    }
     #[test]
     fn a_closed_process_can_be_watched_but_not_changed() {
         use std::os::windows::process::CommandExt;
+        give_up_debugging();
         let ping = || std::process::Command::new(Path::new(&std::env::var("SystemRoot").unwrap()).join("System32/ping.exe")).args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).creation_flags(0x0800_0000).spawn().unwrap();
         let open = |c: &std::process::Child, rights: u32| { let h = unsafe { OpenProcess(rights, 0, c.id()) }; let ok = !h.is_null(); if ok { unsafe { CloseHandle(h); } } ok };
         // What injectors ask for: new thread, memory operation, read and write memory, copy handles, change this list, everything.

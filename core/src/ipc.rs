@@ -247,6 +247,7 @@ mod tests {
             assert!(windows_sys::Win32::Security::Authorization::ConvertSecurityDescriptorToStringSecurityDescriptorW(s.0, SDDL_REVISION_1, windows_sys::Win32::Security::DACL_SECURITY_INFORMATION, &mut w, &mut n) != 0);
             String::from_utf16_lossy(std::slice::from_raw_parts(w, n as usize))
         };
-        assert!(t.starts_with("D:P(A;;") && t.matches("(A;").count() == 1 && t.contains("S-1-"), "{t}");
+        // Windows writes the built-in Administrator account as "LA" instead of its number. That is one user too.
+        assert!(t.starts_with("D:P(A;;") && t.matches("(A;").count() == 1 && (t.contains(";S-1-5-21-") || t.contains(";S-1-12-1-") || t.contains(";LA)")), "{t}");
     }
 }
