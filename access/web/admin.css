@@ -1,0 +1,25 @@
+:root { --bg: #0c1318; --panel: #17232a; --line: #33454f; --text: #eef3f5; --muted: #a9b8c0; --star: #f5bb57; --ice: #8fd3dd; --bad: #ff9a8f; --good: #8fdca0; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+header { padding: 18px 24px; border-bottom: 1px solid var(--line); color: var(--muted); }
+header strong { color: var(--text); font-size: 1.15em; margin: 0 6px 0 8px; }
+.star { display: inline-block; width: 20px; height: 20px; vertical-align: -4px; background: var(--star); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.5rem; margin: 0 0 12px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+button, input:not([type=radio]) { font: inherit; min-height: 40px; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line); background: #22323b; color: var(--text); }
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--star); border-color: var(--star); color: #1b1405; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+#code { display: block; margin: 6px 0 14px; width: 9em; font-size: 1.4em; letter-spacing: .2em; }
+.bar { display: flex; gap: 10px; align-items: center; } .bar h1 { flex: 1; margin: 0; }
+fieldset { border: 0; padding: 0; margin: 16px 0; display: flex; gap: 18px; flex-wrap: wrap; } legend { float: left; margin-right: 18px; color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 14px 10px 0; border-top: 1px solid var(--line); vertical-align: middle; } th { color: var(--muted); font-weight: 500; }
+td:first-child { overflow-wrap: anywhere; min-width: 12em; } td button { margin: 2px 6px 2px 0; }
+.approved { color: var(--good); } .rejected, .error { color: var(--bad); } .pending { color: var(--star); }
+.note { border: 1px solid var(--star); border-radius: 8px; padding: 10px 14px; }
+#say:empty { display: none; }

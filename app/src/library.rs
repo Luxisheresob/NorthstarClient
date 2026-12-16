@@ -1,0 +1,216 @@
+//! Library: the chosen profile up front, every other profile one click below. Also the crash page.
+use crate::backend::{Pick, open_text};
+use crate::dialogs::Dialog;
+use crate::widgets::*;
+use crate::{App, Load, Screen, Tab, page, theme};
+use egui::{Align, Layout, RichText, Sense, Ui, vec2};
+use northstar_core::content::ContentKind;
+use northstar_core::crash;
+use northstar_core::profile::Profile;
+use uuid::Uuid;
+
+impl App {
+    pub(crate) fn library(&mut self, ui: &mut Ui) {
+        page(ui, "library", |ui| {
+            if let Load::Failed(e) = &self.manifest { let t = format!("Mojang's version list could not be loaded. {e}. You can still play installed profiles."); notice(ui, &self.pal, Icon::Warning, self.pal.warn, &t); ui.add_space(8.0); }
+            let Some(p) = self.selected().cloned() else {
+                let pal = self.pal;
+                heading(ui, "Library");
+                if empty(ui, &pal, "Create your first profile", "A profile is a separate Minecraft installation with its own version, mods, worlds and settings. You can have as many as you like.", Some("New profile")) { self.new_profile(); }
+                ui.vertical_centered(|ui| if ui.button("Import a .mrpack file").clicked() { self.be.pick(Pick::Modpack, String::new()); });
+                return;
+            };
+            self.hero(ui, &p);
+            ui.add_space(18.0);
+            self.rescue_banner(ui, &p);
+            ui.horizontal(|ui| {
+                subheading(ui, "Profiles");
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("New profile").on_hover_text("Ctrl+N").clicked() { self.new_profile(); }
+                    if ui.button("Import").on_hover_text("Import a .mrpack file").clicked() { self.be.pick(Pick::Modpack, String::new()); }
+                });
+            });
+            for q in self.profiles.clone() { self.profile_row(ui, &q, q.id == p.id); }
+        });
+    }
+
+    fn hero(&mut self, ui: &mut Ui, p: &Profile) {
+        let pal = self.pal;
+        let f = card(&pal).inner_margin(24);
+        let resp = f.show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.set_min_height(176.0);
+            let full = ui.max_rect();
+            let art = egui::Rect::from_min_max(egui::pos2(full.right() - (full.width() * 0.42).min(380.0), full.top() - 12.0), egui::pos2(full.right() + 12.0, full.top() + 190.0));
+            emblem(ui.painter(), art, p.id, &pal, 0.9);
+            ui.set_max_width((full.width() * 0.62).max(360.0));
+            ui.add(egui::Label::new(RichText::new(&p.name).text_style(theme::display())).truncate());
+            ui.horizontal_wrapped(|ui| {
+                badge(ui, &format!("Minecraft {}", p.game_version), pal.text);
+                if p.snapshot { badge(ui, "Snapshot", pal.warn); }
+                badge(ui, &p.loader.label(), pal.ice);
+                let n = self.mod_count(p.id);
+                if p.loader.kind != northstar_core::loaders::LoaderKind::Vanilla { badge(ui, &format!("{n} mod{} on", if n == 1 { "" } else { "s" }), pal.muted); }
+                for (k, w) in [(ContentKind::ResourcePack, "resource pack"), (ContentKind::Shader, "shader pack")] { let n = self.on_count(p.id, k); if n > 0 { badge(ui, &format!("{n} {w}{} on", if n == 1 { "" } else { "s" }), pal.muted); } }
+                if p.renderer_trial.is_some() { badge(ui, &self.renderer_of(p.id), pal.warn); }
+            });
+            ui.add_space(2.0);
+            let status = self.status_line(p);
+            ui.label(muted(&pal, status));
+            if let Some(a) = self.accounts.current() { ui.label(muted(&pal, format!("Plays with the account {}", a.name))); }
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                self.play_controls(ui, p, true);
+                if ui.button("Open profile").clicked() { self.open_profile(p.id, Tab::Overview); }
+            });
+        });
+        resp.response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Group, true, format!("Selected profile {}", p.name)));
+    }
+
+    pub(crate) fn status_line(&self, p: &Profile) -> String {
+        if let Some(m) = self.running.get(&p.id) {
+            let mut s = format!("Playing for {}", span((northstar_core::paths::now_unix() - m.since).max(0) as u64));
+            if self.settings.show_monitor && m.memory > 0 { s += &format!(" · {:.1} GB memory · {:.0}% processor", m.memory as f32 / 1024.0, m.cpu); }
+            return s;
+        }
+        if let Some(j) = self.job_for(p.id) { return if j.stage.is_empty() { "Working".into() } else { j.stage.clone() }; }
+        match p.last_played { Some(t) => format!("Last played {} · {} in total", ago(t), span(p.play_seconds)), None => "Not played yet".into() }
+    }
+
+    /// Play, cancel or close, depending on what the profile is doing.
+    pub(crate) fn play_controls(&mut self, ui: &mut Ui, p: &Profile, big: bool) {
+        let pal = self.pal;
+        if self.running.contains_key(&p.id) {
+            badge(ui, "Running", pal.good);
+            if ui.button("Force close").on_hover_text("Ends Minecraft without saving. Use it only when the game is frozen.").clicked() { self.dialog = Some(Dialog::ForceClose(p.id)); }
+        } else if let Some(j) = self.job_for(p.id).cloned() {
+            if big { crate::downloads::progress(ui, &pal, &j, 200.0); }
+            if ui.add_enabled(!j.cancelling, egui::Button::new(if j.cancelling { "Cancelling" } else { "Cancel" })).clicked() { self.be.jobs.cancel(j.id); }
+        } else if big {
+            if primary(ui, &pal, "      Play      ").accessible_name("Play").clicked() { self.launch(p.id); }
+        } else if icon_button(ui, &pal, Icon::Play, &format!("Play {}", p.name)).clicked() { self.launch(p.id); }
+    }
+
+    fn profile_row(&mut self, ui: &mut Ui, p: &Profile, on: bool) {
+        let pal = self.pal;
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 66.0), Sense::click());
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::accesskit::Role::ListItem, true, on, format!("{}, Minecraft {}, {}", p.name, p.game_version, p.loader.label())));
+        let stroke = if resp.has_focus() { egui::Stroke::new(2.0, pal.star) } else if on { egui::Stroke::new(1.0, pal.star.gamma_multiply(0.7)) } else { egui::Stroke::new(1.0, pal.line.gamma_multiply(if pal.high_contrast { 1.0 } else { 0.5 })) };
+        ui.painter().rect(r, 8, if resp.hovered() { pal.raised.gamma_multiply(0.7) } else if on { pal.panel } else { egui::Color32::TRANSPARENT }, stroke, egui::StrokeKind::Inside);
+        emblem(ui.painter(), egui::Rect::from_min_size(r.min + vec2(12.0, 9.0), vec2(56.0, 48.0)), p.id, &pal, if on { 1.0 } else { 0.7 });
+        let inner = egui::Rect::from_min_max(r.min + vec2(84.0, 10.0), r.max - vec2(10.0, 8.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(Layout::right_to_left(Align::Center)), |ui| {
+            self.profile_menu(ui, p);
+            self.play_controls(ui, p, false);
+            let w = ui.available_width();
+            if w > 560.0 { let s = match self.running.get(&p.id) { Some(_) => String::new(), None => p.last_played.map(ago).unwrap_or_else(|| "Not played yet".into()) }; ui.add_space(12.0); ui.label(muted(&pal, s)); }
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.add(egui::Label::new(RichText::new(&p.name).font(theme::strong(16.0))).truncate().selectable(false).sense(Sense::hover()));
+                let mut d = format!("{}{} · {}", p.game_version, if p.snapshot { " snapshot" } else { "" }, p.loader.label());
+                if p.loader.kind != northstar_core::loaders::LoaderKind::Vanilla { let n = self.mod_count(p.id); d += &format!(" · {n} mod{} on", if n == 1 { "" } else { "s" }); }
+                ui.add(egui::Label::new(muted(&pal, d)).truncate().selectable(false).sense(Sense::hover()));
+            });
+        });
+        ui.advance_cursor_after_rect(r);
+        if resp.double_clicked() { self.open_profile(p.id, Tab::Overview); } else if resp.clicked() { self.select(p.id); }
+    }
+
+    pub(crate) fn profile_menu(&mut self, ui: &mut Ui, p: &Profile) {
+        let b = icon_button(ui, &self.pal, Icon::More, &format!("More actions for {}", p.name));
+        egui::Popup::menu(&b).accessible_name("Profile actions").show(|ui| {
+            ui.set_min_width(170.0);
+            if ui.button("Open").clicked() { self.open_profile(p.id, Tab::Overview); }
+            if ui.button("Edit").clicked() { self.open_profile(p.id, Tab::Settings); }
+            if ui.add_enabled(!self.running.contains_key(&p.id) && self.job_for(p.id).is_none(), egui::Button::new("Start in Safe Mode")).clicked() { self.open_safe_mode(p); }
+            if ui.button("Rename").clicked() { self.dialog = Some(Dialog::Rename { id: p.id, name: p.name.clone() }); }
+            if ui.button("Duplicate").clicked() { self.dialog = Some(Dialog::Duplicate { id: p.id, name: p.name.clone(), worlds: false }); }
+            if ui.button("Export").clicked() { self.dialog = Some(Dialog::Export { id: p.id, opts: Default::default() }); }
+            if ui.button("Back up").clicked() { self.dialog = Some(Dialog::Backup { id: p.id, worlds: true }); }
+            ui.separator();
+            if ui.add(egui::Button::new(RichText::new("Delete").color(self.pal.bad))).clicked() { self.dialog = Some(Dialog::Delete { id: p.id, backup: false }); }
+        });
+    }
+
+    pub(crate) fn crash_view(&mut self, ui: &mut Ui) {
+        let pal = self.pal;
+        let Some((id, d)) = self.crash.clone() else { self.screen = Screen::Library; return };
+        let p = self.profile(id).cloned();
+        page(ui, "crash", |ui| {
+            if ui.button("Back to library").clicked() { self.screen = Screen::Library; }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| { let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover()); icon(ui.painter(), r, Icon::Warning, pal.warn); heading(ui, &d.title); });
+            if let Some(p) = &p { ui.label(muted(&pal, format!("{} · Minecraft {} · {}", p.name, p.game_version, p.loader.label()))); }
+            ui.add_space(4.0);
+            ui.label(&d.summary);
+            if let Some(r) = &d.renderer { ui.label(format!("Renderer: {r}")); }
+            subheading(ui, "What you can try");
+            for (i, s) in d.steps.iter().enumerate() { ui.horizontal_top(|ui| { ui.label(muted(&pal, format!("{}.", i + 1))); ui.add(egui::Label::new(s).wrap()); }); }
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                if let Some(p) = &p {
+                    if d.can_undo && p.renderer_trial.is_some() && primary(ui, &pal, "Go back to the previous renderer").clicked() { self.be.undo_renderer(p.clone()); self.screen = Screen::Library; }
+                    let undo = self.rescue.get(&p.id).filter(|v| v.state.failed && !d.can_undo).and_then(|v| v.undo().cloned());
+                    if let Some((pt, _)) = &undo { if primary(ui, &pal, &format!("Go back to before “{}”", pt.reason)).clicked() { self.be.roll_back(p.clone(), pt.id.clone(), true); self.screen = Screen::Library; } }
+                    if (if d.can_undo || undo.is_some() { ui.button("Play again") } else { primary(ui, &pal, "Play again") }).clicked() { self.screen = Screen::Library; self.launch(p.id); }
+                    if ui.button("Start in Safe Mode").clicked() { self.open_safe_mode(p); }
+                    if p.loader.kind != northstar_core::loaders::LoaderKind::Vanilla && ui.button("Review mods").clicked() { self.open_review(p.id); }
+                    if ui.button("Open profile settings").clicked() { self.open_profile(p.id, Tab::Settings); }
+                    if ui.button("Open mods").clicked() { self.open_profile(p.id, Tab::Mods); }
+                }
+            });
+            if let Some((_, diff)) = p.as_ref().and_then(|p| self.rescue.get(&p.id)).filter(|v| v.state.failed && !d.can_undo).and_then(|v| v.undo()) {
+                subheading(ui, "What going back does");
+                for l in diff.iter().take(8) { ui.add(egui::Label::new(format!("• {l}")).wrap()); }
+                if diff.len() > 8 { ui.label(muted(&pal, format!("and {} more", diff.len() - 8))); }
+                ui.add(egui::Label::new(muted(&pal, "Mod configs go back too. Worlds stay as they are. The current state becomes a restore point, so you can return to it on the Rescue tab.")).wrap());
+            }
+            subheading(ui, "From the log");
+            ui.label(muted(&pal, "Tokens, email and IP addresses and your Windows user name are removed from this excerpt. Nothing was sent anywhere."));
+            log_box(ui, "crash-excerpt", &d.excerpt, 300.0);
+            ui.horizontal(|ui| {
+                if ui.button("Copy excerpt").clicked() { ui.ctx().copy_text(d.excerpt.clone()); self.toast(true, "Copied without personal details"); }
+                if let Some(f) = &d.log {
+                    if ui.button("Copy full log").on_hover_text("Also with personal details removed").clicked() { match crash::read_tail(f, 1 << 20) { Ok(t) => { ui.ctx().copy_text(t); self.toast(true, "Copied without personal details") } Err(e) => self.toast(false, e.to_string()) } }
+                    if ui.button("Open original in Notepad").on_hover_text("The original may contain personal details. Check it before sharing.").clicked() { open_text(f); }
+                }
+            });
+            subheading(ui, "Report");
+            ui.add(egui::Label::new(muted(&pal, "A text file for someone who helps you. Read it before you share it: names of mods and folders stay in, recognised personal details are removed.")).wrap());
+            if self.crash_report.is_none() { self.crash_report = Some(d.report(p.as_ref())); }
+            let text = self.crash_report.clone().unwrap_or_default();
+            egui::CollapsingHeader::new("Read the whole report").show(ui, |ui| log_box(ui, "crash-report", &text, 320.0));
+            if ui.button("Save report").clicked() { self.be.pick(Pick::SaveReport, String::new()); }
+        });
+    }
+    pub(crate) fn show_monitor(&self, ui: &mut Ui, id: Uuid) {
+        let (pal, Some(m)) = (self.pal, self.running.get(&id)) else { return };
+        if !self.settings.show_monitor || m.memory == 0 { return; }
+        card(&pal).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("While you play").font(theme::strong(15.0)));
+            ui.label(muted(&pal, "Measured by Windows from outside the game. Minecraft shows frames per second on its F3 screen."));
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 70.0), Sense::hover());
+            let top = (*m.history.iter().max().unwrap_or(&1)).max(1) as f32 * 1.15;
+            let pts: Vec<_> = m.history.iter().enumerate().map(|(i, v)| egui::pos2(r.right() - (m.history.len() - 1 - i) as f32 * r.width() / 119.0, r.bottom() - *v as f32 / top * r.height())).collect();
+            ui.painter().hline(r.x_range(), r.bottom(), egui::Stroke::new(1.0, pal.line));
+            ui.painter().line(pts, egui::Stroke::new(2.0, pal.ice));
+            let t = format!("Memory {:.2} GB, processor {:.0}%", m.memory as f32 / 1024.0, m.cpu);
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, format!("Memory over the last three minutes. {t}")));
+            ui.label(t);
+        });
+        ui.add_space(8.0);
+    }
+}
+
+pub fn log_box(ui: &mut Ui, id: &str, text: &str, height: f32) {
+    egui::Frame::new().fill(ui.visuals().extreme_bg_color).corner_radius(8).inner_margin(12).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let lines: Vec<&str> = text.lines().collect();
+        let h = ui.text_style_height(&egui::TextStyle::Monospace);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        egui::ScrollArea::both().id_salt(id).max_height(height).auto_shrink([false, true]).show_rows(ui, h, lines.len().max(1), |ui, rows| {
+            for i in rows { ui.add(egui::Label::new(RichText::new(*lines.get(i).unwrap_or(&"(empty)")).monospace()).extend()); }
+        });
+    });
+}

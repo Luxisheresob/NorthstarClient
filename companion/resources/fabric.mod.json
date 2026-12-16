@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "northstar_companion",
+  "version": "@VERSION@",
+  "name": "Northstar in-game mod screen",
+  "description": "Search, download and queue mods for this profile without leaving Minecraft. Talks only to the Northstar launcher on this computer. Changes nothing about the game itself.",
+  "authors": ["Northstar"],
+  "license": "MIT",
+  "icon": "assets/northstar_companion/icon.png",
+  "environment": "client",
+  "mixins": ["northstar_companion.mixins.json"],
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "@GAME@" }
+}

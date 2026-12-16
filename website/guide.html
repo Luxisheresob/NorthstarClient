@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Documentation, Northstar</title>
+<meta name="description" content="How to set up Northstar, create profiles, install mods, use VulkanMod and solve problems.">
+<link rel="icon" href="star.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">Northstar</a>
+  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#requirements">Requirements</a><a href="index.html#release">Release notes</a><a href="guide.html" aria-current="page">Documentation</a></nav>
+</header>
+<main id="main" class="page">
+  <h1>Documentation</h1>
+
+  <h2 id="start">Start</h2>
+  <p>Northstar comes as a zip file. Unpack it anywhere and run <code>Northstar.exe</code>. There is no installer. Your profiles are stored in <code>%LOCALAPPDATA%\Northstar</code>.</p>
+
+  <h2 id="sign-in">Sign in</h2>
+  <p>Open Settings, then Accounts. Northstar shows a short code, and you enter it on Microsoft's website. Microsoft requires an approved app ID for this. Until the project has one, the launcher says that sign-in is not set up.</p>
+
+  <h2 id="profiles">Create a profile</h2>
+  <p>Choose New profile in the library, then a name, a Minecraft version and, for mods, Fabric or Quilt. To try something risky, duplicate the profile first or use Back up. A backup is always restored as a new profile.</p>
+
+  <h2 id="mods">Add and remove mods</h2>
+  <ul>
+    <li>Open Discover and choose Modrinth or OneClient Curated. Click a mod for its details.</li>
+    <li>To install several, tick the box in the corner of each one. The selection stays while you search. Download selected shows every change before it starts.</li>
+    <li>To delete several, open the profile's Mods tab, tick them and choose Delete selected. The files go to the recycle bin. Configs and worlds stay.</li>
+    <li>Your own <code>.jar</code> and <code>.zip</code> files can be added with Add file. Northstar finds dangerous archives, but it can't tell whether a mod's code is harmful. Add only mods you trust.</li>
+  </ul>
+
+  <h2 id="ingame">Change mods while you play</h2>
+  <p>For Fabric on Minecraft 26.3 or 1.21.11, switch on In-game mod screen in the profile's settings. The pause menu and the title screen then have a Mods button. Tick the mods you want and choose Review download, or open Installed and choose Review removal.</p>
+  <p>Minecraft can't load or unload mods while it runs. They are marked as pending and change after you close the game. Resource packs are different: choose Use now, and Minecraft reloads them.</p>
+
+  <h2 id="vulkan">Try VulkanMod</h2>
+  <p>Open Performance and select a Fabric profile. If your graphics card and a matching release allow it, you can review the change and switch. If the game doesn't start, choose Go back to the previous renderer.</p>
+
+  <h2 id="crash">When the game crashes</h2>
+  <p>Northstar opens a page that explains the crash where it can. If mods changed shortly before, choose Go back there to return to the earlier set. Start in Safe Mode runs the game once without mods. Don't open worlds with modded blocks in it, because Minecraft removes those blocks. Review mods lists the likeliest causes, and your original list stays until you decide.</p>
+  <p>The same choices and all restore points are on the profile's Rescue tab. Read the report before you share it. Names, addresses and tokens are already hidden.</p>
+
+  <h2 id="keys">Keyboard</h2>
+  <p><kbd>Ctrl+1</kbd> to <kbd>Ctrl+5</kbd> switch pages, <kbd>Ctrl+N</kbd> creates a profile, <kbd>Ctrl+F</kbd> searches, <kbd>F5</kbd> refreshes, <kbd>Alt+Left</kbd> goes back, and <kbd>Esc</kbd> closes a dialog.</p>
+
+  <h2 id="support">Support</h2>
+  <p>Write to <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a>. Say which version of Northstar and Minecraft you use, and what happened. If you attach a log, read it first.</p>
+  <p>Never send a password or a sign-in code. Nobody from Northstar will ask for one.</p>
+
+  <h2 id="source">Source code</h2>
+  <p>Northstar is written in Rust and licensed under the MIT licence. The source code is not published yet. The link will appear here together with the first public build.</p>
+</main>
+<footer>
+  <nav aria-label="More"><a href="index.html">Home</a><a href="privacy.html">Privacy</a><a href="#support">Support</a><a href="#source">Source code</a></nav>
+  <p>Messages: <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a></p>
+  <p>Northstar is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
+</footer>
+</body>
+</html>

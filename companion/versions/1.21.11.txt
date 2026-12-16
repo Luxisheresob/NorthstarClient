@@ -1,0 +1,17 @@
+# The sources are written for Minecraft 26.3. These words have another name in 1.21.11.
+# tools/companion.ps1 replaces them, in this order, in a copy of the sources.
+GuiGraphicsExtractor => GuiGraphics
+extractRenderState( => render(
+extractWidgetRenderState( => renderWidget(
+g.outline( => g.renderOutline(
+g.centeredText( => g.drawCenteredString(
+g.text( => g.drawString(
+minecraft.gui.setScreen( => minecraft.setScreen(
+getInstance().gui.setScreen( => getInstance().setScreen(
+getInstance().gui.screen() => getInstance().screen
+# Only in the test driver.
+mc().gui.setScreen( => mc().setScreen(
+mc().gui.screen() => mc().screen
+mc().gui.overlay() => mc().getOverlay()
+mc().gui.setPauseScreen(false, false) => mc().pauseGame(false)
+mc().gameRenderer.mainRenderTarget() => mc().getMainRenderTarget()

@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "dev.northstar.companion.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["PauseScreenMixin", "TitleScreenMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

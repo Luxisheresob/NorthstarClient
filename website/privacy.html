@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Privacy, Northstar</title>
+<meta name="description" content="What the Northstar launcher contacts, what it sends, and what this website does with your data.">
+<link rel="icon" href="star.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">Northstar</a>
+  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#requirements">Requirements</a><a href="index.html#release">Release notes</a><a href="guide.html">Documentation</a></nav>
+</header>
+<main id="main" class="page">
+  <h1>Privacy</h1>
+
+  <h2>This website</h2>
+  <p>It sets no cookies, contains no analytics and loads nothing from other servers. It is hosted on Google's Firebase Hosting. To deliver the pages and prevent abuse, Google receives your IP address, as the host of any website does. <a href="https://firebase.google.com/support/privacy">How Firebase handles data</a></p>
+
+  <p>If you write to <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a>, we receive your address and your message, and the mail is stored by Microsoft's Outlook service. We use it only to answer you.</p>
+
+  <h2>The launcher</h2>
+  <p>There are no analytics, crash uploads or telemetry. Profiles, mod lists, settings and logs stay on your computer unless you share them yourself. The launcher contacts only these services:</p>
+  <div class="wide"><table class="facts">
+    <thead><tr><th scope="col">Service</th><th scope="col">What for, and what it receives</th><th scope="col">Optional</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Mojang</th><td data-label="Use">Version list, game files and Java.</td><td data-label="Optional">Needed to install</td></tr>
+      <tr><th scope="row">Fabric and Quilt</th><td data-label="Use">Loader versions and files.</td><td data-label="Optional">Only for profiles that use them</td></tr>
+      <tr><th scope="row">Microsoft, Xbox Live, Minecraft services</th><td data-label="Use">Sign-in, and the check that you own the game.</td><td data-label="Optional">Needed to play</td></tr>
+      <tr><th scope="row">Modrinth</th><td data-label="Use">Search, downloads and updates. It receives your search words, the game version and loader, and checksums of mods that came from there. Project icons have their own switch.</td><td data-label="Optional">Yes, on</td></tr>
+      <tr><th scope="row">OneClient curated list</th><td data-label="Use">Public files from GitHub when you open that tab. Nothing about you is sent.</td><td data-label="Optional">Yes, on</td></tr>
+      <tr><th scope="row">Automatic mod update check</th><td data-label="Use">Asks Modrinth when you open a mod list.</td><td data-label="Optional">Yes, off</td></tr>
+      <tr><th scope="row">Launcher access requests</th><td data-label="Use">See below.</td><td data-label="Optional">Yes, not active in this build</td></tr>
+    </tbody>
+  </table></div>
+  <p>Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you start it. They are never sent to a mod provider.</p>
+
+  <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
+
+  <h2 id="access">Asking for access by email</h2>
+  <p>A build can include an optional access service. You would enter an email address in the launcher, confirm it with a one-time code, and an administrator would approve or reject the request. The current build has no such service, and nothing in Northstar needs it.</p>
+  <p>If it is used, it stores your address, the status and the dates of the request. Codes and links expire, work once, and are stored only as checksums. A rejected address is deleted after 90 days, and you can delete yours at any time in the launcher. It never replaces the Microsoft sign-in or the check that you own Minecraft.</p>
+</main>
+<footer>
+  <nav aria-label="More"><a href="index.html">Home</a><a href="guide.html">Documentation</a><a href="guide.html#support">Support</a><a href="guide.html#source">Source code</a></nav>
+  <p>Messages: <a href="mailto:northstarclient@outlook.com">northstarclient@outlook.com</a></p>
+  <p>Northstar is an independent project. It is not an official Minecraft product, and it is not approved by or associated with Mojang, Microsoft, Modrinth or OneClient.</p>
+</footer>
+</body>
+</html>

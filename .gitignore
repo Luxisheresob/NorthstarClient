@@ -1,0 +1,19 @@
+/target
+/.toolchain
+/dist
+/.smoke
+access-data/
+
+# Upload cache and local leftovers
+/.firebase
+*.log
+__pycache__/
+
+# Never publish secrets or signing keys
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key

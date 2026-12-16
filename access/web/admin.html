@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Northstar access requests</title>
+<link rel="stylesheet" href="/admin.css">
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<header><span class="star" aria-hidden="true"></span><strong>Northstar</strong> access requests</header>
+<main>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+  <p id="preview" class="note" hidden>Development preview: messages are not sent. They are written to the service's outbox folder.</p>
+  <p id="say" role="status" aria-live="polite"></p>
+
+  <section id="review" hidden aria-labelledby="review-title">
+    <h1 id="review-title">Review this request</h1>
+    <p>Address: <strong id="review-email"></strong><br>Confirmed: <span id="review-when"></span></p>
+    <p>This decides only about access to the launcher. Minecraft accounts are always checked by Microsoft.</p>
+    <p class="actions"><button id="review-yes" class="main">Approve</button> <button id="review-no">Reject</button></p>
+  </section>
+
+  <section id="login" hidden aria-labelledby="login-title">
+    <h1 id="login-title">Administrator sign-in</h1>
+    <p>A code goes to the administrator address in the service's settings.</p>
+    <p class="actions"><button id="send-code" class="main">Send code</button></p>
+    <form id="code-form" hidden>
+      <label for="code">Code from the email</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <button class="main">Sign in</button>
+    </form>
+  </section>
+
+  <section id="list" hidden aria-labelledby="list-title">
+    <div class="bar"><h1 id="list-title">Requests</h1><button id="refresh">Refresh</button><button id="logout">Sign out</button></div>
+    <fieldset><legend>Show</legend>
+      <label><input type="radio" name="show" value="pending" checked> Pending</label>
+      <label><input type="radio" name="show" value="approved"> Approved</label>
+      <label><input type="radio" name="show" value="rejected"> Rejected</label>
+      <label><input type="radio" name="show" value=""> All</label>
+    </fieldset>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Address</th><th scope="col">Status</th><th scope="col">Asked</th><th scope="col">Decided</th><th scope="col">Action</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p id="none" hidden>No requests here.</p>
+  </section>
+</main>
+</body>
+</html>
