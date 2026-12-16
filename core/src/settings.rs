@@ -56,7 +56,7 @@ pub struct Settings {
     pub keep_out: bool,
     // Advanced
     pub parallel_downloads: u32,
-    /// Application (client) ID of a Microsoft Entra app approved for Minecraft services. Not a secret.
+    /// A different Microsoft app registration to sign in with. Empty uses the one that belongs to NorthstarClient.
     pub msa_client_id: String,
     pub deferred_update: Option<String>,
     pub selected_profile: Option<uuid::Uuid>,
@@ -75,6 +75,8 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The app registration that signs people in. It is not a secret.
+    pub fn client_id(&self) -> String { if self.msa_client_id.trim().is_empty() { crate::account::APP_ID.into() } else { self.msa_client_id.clone() } }
     /// Bring hand-edited or outdated values back into their safe ranges.
     pub fn sanitize(&mut self) {
         self.memory_mb = clamp_memory(self.memory_mb, sys::total_memory_mb());

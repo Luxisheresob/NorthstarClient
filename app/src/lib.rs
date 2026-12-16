@@ -197,13 +197,13 @@ impl App {
         if self.job_for(id).is_some() || self.running.contains_key(&id) { return; }
         match self.accounts.current() {
             None => self.dialog = Some(Dialog::SignInFirst(id)),
-            Some(a) => { let u = a.uuid.clone(); self.be.launch(p, Some(u), self.settings.msa_client_id.clone(), self.play_with(safe, backup)); }
+            Some(a) => { let u = a.uuid.clone(); self.be.launch(p, Some(u), self.settings.client_id(), self.play_with(safe, backup)); }
         }
     }
     pub fn start_sign_in(&mut self) {
         self.code = None;
         self.sign_in_error = None;
-        match northstar_core::account::check_client_id(&self.settings.msa_client_id) { Ok(id) => self.sign_in_job = Some(self.be.sign_in(id)), Err(e) => self.sign_in_error = Some(e) }
+        match northstar_core::account::check_client_id(&self.settings.client_id()) { Ok(id) => self.sign_in_job = Some(self.be.sign_in(id)), Err(e) => self.sign_in_error = Some(e) }
     }
     pub fn image(&mut self, key: &str) -> Option<TextureHandle> {
         if let Some(i) = self.images.get(key) { return i.clone(); }

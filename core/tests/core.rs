@@ -478,7 +478,7 @@ fn sign_in_problems_are_explained() {
     let go = || { let d = account::begin(&m.http(), ID).unwrap(); account::complete(&m.http(), &s, ID, &d, &ctx).map(|_| ()).unwrap_err().to_string() };
     assert!(go().contains("does not own"));
     m.on("api.minecraftservices.com/authentication/login_with_xbox", Canned::status(403, "{}"));
-    assert!(go().contains("approved by Mojang"));
+    assert!(go().contains("Mojang has to approve"));
     m.on("xsts.auth.xboxlive.com/xsts/authorize", Canned::status(401, r#"{"XErr":2148916233}"#));
     assert!(go().contains("no Xbox profile"));
     m.on("login.microsoftonline.com/consumers/oauth2/v2.0/devicecode", Canned::ok(json!({"device_code": "dc", "user_code": "A", "verification_uri": "https://evil.example/link", "expires_in": 60}).to_string()));

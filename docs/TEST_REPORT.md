@@ -232,3 +232,4 @@ Numbers refer to [MANUAL_TESTS.md](MANUAL_TESTS.md).
 - The whole history was searched for keys and tokens: none found.
 - Changed: the account list and the key of the in-game screen are encrypted by Windows, Windows tools are started by their full path, and the access service warns its administrator about guessing.
 - **Not run:** a check by an independent security tester.
+- NorthstarClient's own app registration is built in. Microsoft's service answered it with a sign-in code. **Not run:** a complete sign-in with a real account, because Mojang's approval was requested on 16 December 2026 and is still open.

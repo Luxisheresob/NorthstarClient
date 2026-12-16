@@ -33,6 +33,9 @@ impl Accounts {
     }
 }
 
+/// NorthstarClient's own registration at Microsoft. It only names the app, so it can be public.
+pub const APP_ID: &str = "dabbc00a-66e6-4c22-829b-e2f474443f20";
+
 /// Client IDs are GUIDs. They identify the app and are not secret.
 pub fn check_client_id(id: &str) -> Result<String> {
     let id = id.trim();
@@ -122,7 +125,7 @@ fn minecraft_session(http: &Http, ms_token: &str, ctx: &JobCtx) -> Result<(Sessi
     ctx.stage("Signing in to Minecraft", 0, 0);
     let r = post_json(http, "https://api.minecraftservices.com/authentication/login_with_xbox", &json!({"identityToken": format!("XBL3.0 x={uhs};{token}")}))?;
     if r.status == 403 {
-        return Err(Error::Setup("Minecraft services refused this app registration. New client IDs must be approved by Mojang first: submit the form at https://aka.ms/mce-reviewappid and wait for confirmation.".into()));
+        return Err(Error::Setup("Minecraft's service does not accept this launcher yet. Mojang has to approve its app registration before anyone can sign in with it. This is not a problem with your account. News: https://northstarclient.web.app".into()));
     }
     if r.status != 200 { return Err(Error::Auth(format!("Minecraft services did not accept the sign-in (error {})", r.status))); }
     #[derive(Deserialize)]

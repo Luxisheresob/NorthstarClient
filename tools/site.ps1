@@ -34,7 +34,7 @@ if ($DownloadUrl) {
 } else {
     $get = "    <strong class=`"soon`">Windows build coming soon</strong>"
     $about = "    Version $version is being tested. <a href=`"#release`">Release notes, and why there is no download yet</a>"
-    $state = "    <p><strong>There is no public download yet.</strong> Three things are missing: a signature that proves the program is ours, a place to host it, and Mojang's approval of the sign-in. Until then, don't trust a file that claims to be NorthstarClient.</p>"
+    $state = "    <p><strong>There is no public download yet.</strong> Two things are missing: Mojang's approval of the Microsoft sign-in, and a signature that proves the program is ours. Both are requested. Until then, don't trust a file that claims to be NorthstarClient.</p>"
     $label = 'Test build, not published'
 }
 $facts = "      <tr><th scope=`"row`">Version</th><td>$version</td></tr>`n      <tr><th scope=`"row`">$label</th><td>$date</td></tr>`n      <tr><th scope=`"row`">Size</th><td>$size</td></tr>`n      <tr><th scope=`"row`">SHA-256</th><td><code>$hash</code></td></tr>"

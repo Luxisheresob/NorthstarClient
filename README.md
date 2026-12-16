@@ -13,11 +13,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ### Set up Microsoft sign-in
 
-Microsoft requires each launcher to use its own registered app, and Mojang has to approve that app. No client ID is included, so until you add one, NorthstarClient says that sign-in is not set up.
-
-1. In [Microsoft Entra](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), register an app for **personal Microsoft accounts** and turn on **Allow public client flows** under Authentication.
-2. Ask Mojang to approve its client ID: <https://aka.ms/mce-reviewappid>. Without approval, Minecraft's service refuses the last step of the sign-in.
-3. Enter the client ID in Settings > Accounts. It is an identifier, not a secret.
+NorthstarClient has its own app registration at Microsoft, so there is nothing to set up: open Settings > Accounts and choose **Sign in with Microsoft**. Mojang has to approve the registration before Minecraft's service accepts it. [The website](https://northstarclient.web.app) says whether that has happened. If you build your own version, register your own app for personal Microsoft accounts, turn on **Allow public client flows**, ask for approval at <https://aka.ms/mce-reviewappid> and enter the client ID in Settings > Accounts. It is an identifier, not a secret.
 
 You then sign in on Microsoft's website with a short code. NorthstarClient never asks for your password. It launches only accounts for which Minecraft's service confirms ownership of the Java Edition.
 
@@ -103,7 +99,7 @@ Experimental: it has not completed a run with a real game yet. It plays a tempor
 
 **Good to know**
 
-- A real Microsoft sign-in and online play have not been tested, because that needs an approved client ID. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+- A real Microsoft sign-in and online play have not been tested, because Mojang has not approved the app registration yet. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 - The benchmark has not been proven with a real game. It may fail to close the game by itself and then give no result. See the test report.
 - The access service was tested with a local preview mailbox. Sending through a real mail provider was not.
 - Every launch needs a valid sign-in. There is no offline mode.

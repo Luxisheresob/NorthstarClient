@@ -290,7 +290,7 @@ impl App {
                     if primary(ui, &pal, "Download and play").clicked() {
                         if let Some(mut p) = p.clone() {
                             if !play.safe { p.java = northstar_core::java::JavaChoice::Auto; self.store(p.clone()); }
-                            self.be.install_java(req.component.clone(), req.major_version, self.threads(), Some((p, self.accounts.selected.clone(), self.settings.msa_client_id.clone(), *play)));
+                            self.be.install_java(req.component.clone(), req.major_version, self.threads(), Some((p, self.accounts.selected.clone(), self.settings.client_id(), *play)));
                         }
                         out = After::Close;
                     }

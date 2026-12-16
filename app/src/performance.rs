@@ -168,7 +168,7 @@ impl App {
             let (setup, ready) = (s.clone(), self.accounts.current().is_some());
             let idle = !self.running.contains_key(&p.id) && self.job_for(p.id).is_none();
             if !ready { ui.label(muted(&pal, "Sign in first: the test starts Minecraft with your account.")); }
-            if primary_if(ui, &pal, ready && idle, "Start test").clicked() { self.be.benchmark(p.clone(), setup, self.accounts.selected.clone(), self.settings.msa_client_id.clone(), self.play_with(false, false)); }
+            if primary_if(ui, &pal, ready && idle, "Start test").clicked() { self.be.benchmark(p.clone(), setup, self.accounts.selected.clone(), self.settings.client_id(), self.play_with(false, false)); }
             if let Some(j) = self.job_for(p.id).cloned() { ui.horizontal(|ui| { ui.label(&j.stage); crate::downloads::progress(ui, &pal, &j, 200.0); if ui.button("Cancel").clicked() { self.be.jobs.cancel(j.id); } }); }
         }
         subheading(ui, "Results");

@@ -61,7 +61,7 @@ The free plan limits the traffic, and the film is about 5 MB per new visitor. An
 
 The page says "Windows build coming soon" until there is a signed file to download.
 
-1. Sign and pack the program (see above), then upload `dist\NorthstarClient-<version>-windows-x64.zip` to its final address.
+1. Sign and pack the program (see above), then publish `dist\NorthstarClient-<version>-windows-x64.zip` as a release at GitHub. Its address is `https://github.com/Luxisheresob/NorthstarClient/releases/download/v<version>/NorthstarClient-<version>-windows-x64.zip`. **Do this only after Mojang has approved the app registration and a real sign-in and game start worked.**
 2. Run `.\tools\site.ps1 -DownloadUrl https://…/NorthstarClient-<version>-windows-x64.zip`
 3. Upload `website\` again.
 

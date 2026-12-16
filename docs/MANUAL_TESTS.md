@@ -3,7 +3,7 @@
 Run this before each release, with an unpacked release zip. Set `NORTHSTAR_DATA_DIR` to an empty folder to keep your own data out of it. Results for 0.5.0 are in [TEST_REPORT.md](TEST_REPORT.md).
 
 1. **Clean install.** Unpack the zip on a computer without Rust and start `NorthstarClient.exe`. The empty library appears and no administrator prompt is shown.
-2. **Sign-in handoff.** Without a client ID, Settings > Accounts explains the setup and the sign-in button is disabled. With an approved client ID, the browser opens Microsoft's page, the code works, and the account's name appears. Cancel and an expired code both give a clear message. Sign out, remove the account, and check that `NorthstarLauncher` entries are gone from Windows Credential Manager.
+2. **Sign-in handoff.** The sign-in button works without any setup. Before Mojang approves the registration, the last step ends with a clear message. After that, the browser opens Microsoft's page, the code works, and the account's name appears. Cancel and an expired code both give a clear message. Sign out, remove the account, and check that `NorthstarLauncher` entries are gone from Windows Credential Manager.
 3. **Create a profile.** Try a release, and a snapshot after switching snapshots on. An empty name cannot be created. Cancel an install, then start it again.
 4. **Install a loader.** Create one Fabric and one Quilt profile. The profile shows the loader version.
 5. **Install a mod.** Choose a mod with dependencies. Check the list of changes, install, switch it off and on, check for updates, remove it, and find it in the recycle bin.

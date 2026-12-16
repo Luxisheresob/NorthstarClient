@@ -240,7 +240,7 @@ impl App {
         let r = buttons(ui, &pal, "Switch off and start", !picked.is_empty(), false);
         if r == Some(true) {
             let who = self.accounts.current().map(|a| a.uuid.clone());
-            let start = who.map(|u| (Some(u), self.settings.msa_client_id.clone(), self.play_with(false, false)));
+            let start = who.map(|u| (Some(u), self.settings.client_id(), self.play_with(false, false)));
             if start.is_none() { self.toast(true, "The mods are switched off. Sign in to start the profile."); }
             self.be.try_without(p, picked.iter().copied().collect(), start);
             if self.screen == Screen::Crash { self.screen = Screen::Library; }

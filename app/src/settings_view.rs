@@ -262,7 +262,7 @@ impl App {
                 });
             }); });
         }
-        let ready = northstar_core::account::check_client_id(&self.settings.msa_client_id).is_ok();
+        let ready = northstar_core::account::check_client_id(&self.settings.client_id()).is_ok();
         let busy = self.sign_in_job.is_some();
         ui.add_space(6.0);
         if let Some((c, until)) = self.code.clone() {
@@ -283,13 +283,12 @@ impl App {
             ui.horizontal(|ui| { ui.spinner(); ui.label("Contacting Microsoft"); if ui.button("Cancel").clicked() { if let Some(j) = self.sign_in_job { self.be.jobs.cancel(j); } } });
         } else {
             if self.accounts.list.is_empty() { ui.label("You sign in on Microsoft's website with a short code. NorthstarClient never sees your password. The sign-in is stored in Windows Credential Manager."); ui.add_space(4.0); }
-            if primary_if(ui, &pal, ready, if self.accounts.list.is_empty() { "Sign in with Microsoft" } else { "Add another account" }).on_disabled_hover_text("Enter a client ID first").clicked() { self.start_sign_in(); }
+            if primary_if(ui, &pal, ready, if self.accounts.list.is_empty() { "Sign in with Microsoft" } else { "Add another account" }).on_disabled_hover_text("The client ID below is not complete").clicked() { self.start_sign_in(); }
         }
         if let Some(e) = &self.sign_in_error { let t = e.to_string(); ui.add_space(4.0); notice(ui, &pal, Icon::Warning, pal.bad, &t); }
 
-        subheading(ui, "Sign-in setup");
-        if !ready { notice(ui, &pal, Icon::Warning, pal.warn, "Sign-in is not set up in this build. Microsoft requires every launcher to use its own registered app, and Mojang has to approve it."); }
-        ui.add(egui::Label::new(muted(&pal, "1. Register an app in Microsoft Entra for personal Microsoft accounts and turn on “Allow public client flows”.\n2. Ask Mojang to approve its client ID with their review form.\n3. Enter the client ID here. It identifies the app and is not a password.")).wrap());
+        subheading(ui, "Your own app registration");
+        ui.add(egui::Label::new(muted(&pal, "Leave this empty unless you build your own version of the launcher. NorthstarClient has its own registration at Microsoft. A different one must allow personal Microsoft accounts and public client flows, and Mojang has to approve it.")).wrap());
         ui.horizontal_wrapped(|ui| { ui.hyperlink_to("Register an app", "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"); ui.hyperlink_to("Mojang review form", "https://aka.ms/mce-reviewappid"); });
         let mut t = self.settings_view.client_id.clone().unwrap_or_else(|| self.settings.msa_client_id.clone());
         row(ui, &pal, "Application (client) ID", "Looks like 00000000-0000-0000-0000-000000000000.", |ui| {
