@@ -1,0 +1,6 @@
+{
+  "providers": [
+    { "type": "bitmap", "file": "northstar_companion:font/badge.png", "height": 9, "ascent": 8, "chars": ["\ue000"] },
+    { "type": "space", "advances": { " ": 2 } }
+  ]
+}

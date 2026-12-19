@@ -107,12 +107,16 @@ pub struct Backend {
     gpu: Mutex<Option<Support>>,
     /// Open channels to in-game screens, by profile.
     pub(crate) lines: Mutex<HashMap<Uuid, ipc::Line>>,
+    /// Where the players of running games are, as their in-game mods say.
+    pub(crate) places: Mutex<HashMap<Uuid, launch::Place>>,
+    /// Games that start again as soon as they have closed.
+    pub(crate) again: Mutex<HashMap<Uuid, crate::live::Again>>,
 }
 
 impl Backend {
     pub fn new(paths: Paths, http: Http, privacy: Arc<RwLock<Privacy>>, secrets: Arc<dyn SecretStore>) -> (Arc<Self>, Receiver<Msg>) {
         let (tx, rx) = channel();
-        (Arc::new(Backend { paths, http, privacy, jobs: Jobs::default(), secrets, tx: Mutex::new(tx), sessions: Mutex::default(), killed: Mutex::default(), prober: Mutex::default(), gpu: Mutex::default(), lines: Mutex::default() }), rx)
+        (Arc::new(Backend { paths, http, privacy, jobs: Jobs::default(), secrets, tx: Mutex::new(tx), sessions: Mutex::default(), killed: Mutex::default(), prober: Mutex::default(), gpu: Mutex::default(), lines: Mutex::default(), places: Mutex::default(), again: Mutex::default() }), rx)
     }
     pub fn set_prober(&self, exe: PathBuf) { *self.prober.lock().unwrap_or_else(|e| e.into_inner()) = Some(exe); }
     pub fn send(&self, m: Msg) {
@@ -504,7 +508,9 @@ impl Backend {
             Ok(())
         });
     }
-    pub fn launch(self: &Arc<Self>, p: Profile, account: Option<String>, client_id: String, play: Play) {
+    pub fn launch(self: &Arc<Self>, p: Profile, account: Option<String>, client_id: String, play: Play) { self.launch_at(p, (account, client_id, play), None) }
+    /// Start a game, and go straight to a world or server.
+    pub(crate) fn launch_at(self: &Arc<Self>, p: Profile, (account, client_id, play): crate::live::Start, place: Option<launch::Place>) {
         let b = self.clone();
         self.jobs.spawn(JobKind::Launch, Some(p.id), format!("Launch {}{}", p.name, if play.safe { " in Safe Mode" } else { "" }), true, move |ctx| {
             let (mut p, inst, home, session) = b.ready(p.id, account.clone(), &client_id, play, ctx)?;
@@ -519,15 +525,17 @@ impl Backend {
                 options::seed(&b.paths, &mut p, install::jar_info(&inst.client_jar).map(|i| i.0))?;
             }
             ctx.stage("Starting Minecraft", 0, 0);
-            let (mut extra, mut line) = (launch::Extra { keep_out: play.keep_out, ..Default::default() }, None);
-            if p.companion && companion::unsupported(&p).is_none() {
+            let (mut extra, mut line) = (launch::Extra { keep_out: play.keep_out, enter: place.clone(), ..Default::default() }, None);
+            let badge = northstar_core::badges::on(&b.http);
+            if companion::wanted(&p, badge) {
                 extra.jvm = companion::install(&b.paths, &p.game_version)?;
                 // Without the line the screen still opens and says that nothing can be changed.
                 let a = ipc::Address::new();
-                match b.open_line(p.id, &a, play.threads) { Ok(l) => line = Some((a, l)), Err(e) => b.send(Msg::Toast(false, e.to_string())) }
+                match b.open_line(&p, &a, play.threads) { Ok(l) => line = Some((a, l)), Err(e) => b.send(Msg::Toast(false, e.to_string())) }
             }
             let mut spec = launch::build_spec_with(&b.paths, &p, &inst, &home.exe(), &session, &client_id, &extra)?;
-            if let Some((a, _)) = &line { spec.env = a.env(); }
+            if companion::wanted(&p, badge) { spec.env = companion::env(&p, badge); }
+            if let Some((a, _)) = &line { spec.env.extend(a.env()); }
             launch::prepare(&b.paths, &inst, &spec)?;
             ctx.check()?;
             let run = launch::start(&b.paths, &p, &spec)?;
@@ -542,6 +550,7 @@ impl Backend {
             b.send(Msg::Profile(Box::new(q), false));
             b.send(Msg::Started(p.id));
             let b2 = b.clone();
+            let start = (account.clone(), client_id.clone(), Play { safe: false, backup: false, ..play });
             std::thread::spawn(move || {
                 let exit = run.wait(&b2.paths, &p.game_dir(&b2.paths));
                 let forced = b2.killed.lock().unwrap_or_else(|e| e.into_inner()).remove(&p.id);
@@ -554,8 +563,10 @@ impl Backend {
                     if !play.safe { renderer::after_exit(&mut q, &exit); }
                     if profile::save(&b2.paths, &q).is_ok() { b2.send(Msg::Profile(Box::new(q), false)); }
                 }
+                let fine = d.is_none() && !forced;
                 b2.send(Msg::Exited(p.id, exit, d));
                 b2.hang_up(p.id);
+                if let Some(place) = b2.take_restart(p.id, fine) { b2.launch_at(p, start, place); }
             });
             Ok(())
         });

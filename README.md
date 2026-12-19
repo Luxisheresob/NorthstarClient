@@ -2,7 +2,7 @@
 
 A Minecraft Java launcher and client manager for Windows 10 and 11 (64-bit). Every profile is a separate installation with its own version, mods, packs, settings and worlds.
 
-NorthstarClient is an independent project with its own code and artwork. **It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.** "NorthstarClient" is a working title.
+NorthstarClient is an independent project with its own code and artwork. **It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.**
 
 ## Start it
 
@@ -13,7 +13,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ### Set up Microsoft sign-in
 
-NorthstarClient has its own app registration at Microsoft, so there is nothing to set up: open Settings > Accounts and choose **Sign in with Microsoft**. Mojang has to approve the registration before Minecraft's service accepts it. [The website](https://northstarclient.web.app) says whether that has happened. If you build your own version, register your own app for personal Microsoft accounts, turn on **Allow public client flows**, ask for approval at <https://aka.ms/mce-reviewappid> and enter the client ID in Settings > Accounts. It is an identifier, not a secret.
+NorthstarClient has its own app registration at Microsoft, so there is nothing to set up: open Settings > Accounts and choose **Sign in with Microsoft**. Mojang approved the registration on 18 December 2026. If you build your own version, register your own app for personal Microsoft accounts, turn on **Allow public client flows**, ask for approval at <https://aka.ms/mce-reviewappid> and enter the client ID in Settings > Accounts. It is an identifier, not a secret.
 
 You then sign in on Microsoft's website with a short code. NorthstarClient never asks for your password. It launches only accounts for which Minecraft's service confirms ownership of the Java Edition.
 
@@ -25,7 +25,8 @@ You then sign in on Microsoft's website with a short code. NorthstarClient never
 | Launching | Official Mojang files with checksums, the right Java for each version (found, chosen, or downloaded from Mojang into NorthstarClient's own folder), memory limit, checked JVM arguments, repair. |
 | Discover | Two separate sources: **Modrinth** and **OneClient Curated** (a public community list; mods are installed from Modrinth). Mods, resource packs, shaders and Modrinth modpacks, with licence, size, dependencies, change notes and a link to the official page. Several can be selected and installed together. Every change is listed before it happens. |
 | Mods, packs, shaders | Switches, compatibility and conflict notes, updates, removal to the recycle bin, pack order, local `.jar` and `.zip` files after a safety check. |
-| While you play | An optional in-game mod screen (Fabric on Minecraft 26.3 and 1.21.11). Changes made while the game runs wait for a restart. |
+| In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. (Both with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
+| While you play | An optional in-game mod screen (Fabric on the same three versions). Changes made while the game runs wait for a restart, and one button restarts the game and goes back to the same world or server. |
 | Performance | Renderer choice per profile, including VulkanMod with checks and one-click undo, Minecraft's own OpenGL or Vulkan choice (26.2 and newer), graphics presets, memory, optional benchmark. |
 | Settings | Launcher defaults, plus Minecraft's own audio, mouse and key settings, accounts, privacy, cache and backups. Mod config editor for JSON, TOML and properties files. |
 | Problems | Safe Mode, restore points with one-click return, and a review of suspected mods. Logs with personal details hidden. After a crash: an explanation, the renderer in use, next steps, and a report you can read before saving it. |
@@ -61,17 +62,38 @@ Each profile has a **Rescue** tab. The same choices appear on the crash page.
 
 This has limits. New or disguised clients can be missed, a program that runs as administrator can get around it, and it is not an anti-cheat for servers. Everything happens on your computer, and nothing is reported to anyone.
 
+### Menu background
+
+Profiles with **Fabric on Minecraft 26.4, 26.3 or 1.21.11** start with NorthstarClient's own night sky behind the menus instead of Minecraft's moving panorama. It is a 4K picture that sways slowly from side to side while its stars flare. Buttons and sliders in the menus get a nebula look with small stars, and light up in gold under the mouse. Minecraft's logo, texts and the places of the buttons stay as they are.
+
+- **Menu: NorthstarClient** at the top right of the title screen swaps to Minecraft's own background and buttons and back. The choice is saved for that profile. If the launcher is closed, it lasts until you close the game.
+- To start the game without it, switch off **NorthstarClient menu background** in the profile's settings. If the in-game mod screen and "See the stars" are off too, the game starts without any NorthstarClient mod.
+- If you set the panorama speed to 0 in Minecraft's accessibility options, the picture and its stars stand still.
+- Worlds, servers and everything you see while playing stay unchanged. Safe Mode and other versions show Minecraft's normal menus.
+
+### See the stars
+
+Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to **64**, in your own worlds, with **Fabric on Minecraft 26.4, 26.3 or 1.21.11**. It is off at first. Switch it on in the profile's settings, or with the button at the top right of Minecraft's Options, also while you play.
+
+- **Memory.** Every chunk in sight stays in memory. 64 chunks need a memory limit of 8 GB, and the launcher raises the limit when you switch this on. With 6 GB it is 48 chunks, below that 32.
+- **Speed.** The game has about four times as much to draw as at 32 chunks, so it gets slower. Sodium helps a lot and works with this.
+- **New land** has to be made before it can be shown. The first time, that takes a few minutes.
+- **Servers** decide themselves how far they send, often around 10 chunks and never more than 32. No client can show what a server never sent, and NorthstarClient asks for no more than Minecraft itself can.
+- **Keep visited land in view** is a second switch, also off at first. It works on servers, together with See the stars: land you have been to stays in view until you leave the server or go to another dimension, as far as your memory limit allows. It looks as you last saw it, without players or animals, and is updated when you come back. It is not saved to disk, and the server is asked for nothing. Some servers may not allow this, so read their rules first. With the mod Bobby installed, which does the same, it stays out of the way.
+- Minecraft's own render distance setting is not changed. It applies again as soon as you switch this off, and in Safe Mode.
+
 ### Mods while you play
 
-Switch on **In-game mod screen** in a profile's settings. It works with **Fabric on Minecraft 26.3 and 1.21.11 only** so far, and is off at first. NorthstarClient then starts the game with a small mod of its own, which adds a "Mods" button to the pause menu and the title screen. The mod is not copied into your mods folder.
+Switch on **In-game mod screen** in a profile's settings. It works with **Fabric on Minecraft 26.4, 26.3 and 1.21.11 only** so far, and is off at first. NorthstarClient then starts the game with a small mod of its own, which adds a "Mods" button to the pause menu and the title screen. The mod is not copied into your mods folder.
 
 - Find mods, resource packs and shaders on Modrinth or in the OneClient Curated list, read their details, and tick several across searches and pages. Before anything is queued, a page lists every file with its version, size and reason.
 - **Mods are never loaded or unloaded while Minecraft runs.** New files are downloaded and checked now and wait in the profile's `pending` folder. Removed files stay until the game has closed. NorthstarClient then makes all changes together, keeps the old files in the profile's `backups` folder, and puts everything back if one step fails.
+- **Restart now** does that for you: Minecraft closes and saves, the changes are put in place, and the game starts again and goes straight back to the world or server you were on. It takes as long as a normal start. The launcher has to stay open for this. Its own window has the same button, for every version, but only the in-game mod can tell it where you are. Without that mod, the game opens on the title screen. After a Realm it does too.
 - Resource packs can be used at once. Minecraft reloads them itself. The list of pending changes offers "Use now" for them.
 - If the launcher is closed, the screen says so and still lists the mods that are running.
 - The same queue works from the launcher window for every version: what you add or remove while the game runs waits until it closes.
 
-The screen talks to the launcher through a Windows named pipe, not a network port. Only your Windows user can open it, Windows refuses connections from other computers, and the launcher answers only the game process it started, which also has to know a random key. The mod sends nothing to game servers and takes nothing from them. Like any program you run, another mod in the same game could misuse this channel, so add only mods you trust.
+The screen talks to the launcher through a Windows named pipe, not a network port. Only your Windows user can open it, Windows refuses connections from other computers, and the launcher answers only the game process it started, which also has to know a random key. The mod sends nothing to game servers and takes nothing from them. It tells the launcher which world or server you are on, so that a restart can lead back there. The launcher keeps that in memory until the game closes, and passes it on to nobody. Like any program you run, another mod in the same game could misuse this channel, so add only mods you trust.
 
 ### Launcher access
 
@@ -93,13 +115,13 @@ Experimental: it has not completed a run with a real game yet. It plays a tempor
 **Not implemented yet**
 
 - Forge and NeoForge. Their installers run their own programs during setup, which needs separate, careful work.
-- The in-game mod screen for other versions than 26.3 and 1.21.11, and for Quilt.
+- The menu background, "See the stars" and the in-game mod screen for other versions than 26.4, 26.3 and 1.21.11, and for Quilt.
 - An in-game HUD or FPS overlay. Apart from the optional mod screen, NorthstarClient draws nothing inside the game. It shows the memory and processor use of the running game in its own window; F3 shows frames per second.
-- Launcher updates. The signed update check is built, but no release server exists, so it is switched off. See [docs/RELEASING.md](docs/RELEASING.md).
 
 **Good to know**
 
-- A real Microsoft sign-in and online play have not been tested, because Mojang has not approved the app registration yet. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+- NorthstarClient never updates itself. If you say yes to the question on the Library page, it tells you about a new version and can download it. You then unpack it yourself.
+- The Microsoft sign-in, a game start and playing on a server worked with one real account on one computer. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 - The benchmark has not been proven with a real game. It may fail to close the game by itself and then give no result. See the test report.
 - The access service was tested with a local preview mailbox. Sending through a real mail provider was not.
 - Every launch needs a valid sign-in. There is no offline mode.
@@ -122,6 +144,7 @@ There are no analytics, crash uploads, presence messages or telemetry. Settings 
 | Modrinth images | Project icons | Yes, on |
 | OneClient curated list | Public files from GitHub, when you open that tab. Sends nothing about you | Yes, on |
 | Automatic mod update check | Checks when you open a mod list | Yes, off |
+| Launcher update check | Reads a signed file from the project's website at start-up, and downloads a new version from GitHub if you press the button. Sends nothing about you | Yes, off until you say yes |
 | Launcher access requests | Your email address and code, only when you press a button there | Yes, not active in this build |
 
 Each service may contact only a fixed list of HTTPS hosts, which is checked again after every redirect. Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you launch it.
@@ -156,13 +179,13 @@ cargo build --release    # target\release\NorthstarClient.exe
 
 - `core/`: all launcher logic, without any interface code.
 - `app/`: the interface, built with [egui](https://github.com/emilk/egui). No embedded browser.
-- `companion/`: the in-game mod screen, in Java. `tools\companion.ps1` compiles it into `core/assets/`, once for each supported Minecraft version. The sources are written for 26.3, and `companion/versions/` lists the names that differ in others. The script needs a JDK, an installed Minecraft 26.3, and for 1.21.11 the files that Fabric Loom keeps after building a mod. `companion/driver/` only exists for tests.
+- `companion/`: the in-game mod with the menu background, the far view and the mod screen, in Java. `tools\companion.ps1` compiles it into `core/assets/`, once for each supported Minecraft version. The sources are written for 26.3, and `companion/versions/` lists the names that differ in others. `tools\menu.ps1` makes the menu picture from our own film (`tools/film/`). The script needs a JDK, installed copies of Minecraft 26.3 and 26.4, and for 1.21.11 the files that Fabric Loom keeps after building a mod. `companion/driver/` only exists for tests.
 - `access/`: the optional email approval service. Not part of the launcher.
 - `website/`: the product website. Static files, no tracking. `tools\site.ps1` writes the release facts into it, and `tools\film.ps1` makes the film ([how](tools/film/README.md)).
 - `tools/`: packaging, and scripts that test the app on a hidden desktop.
 - `.toolchain/` and `target/` can be deleted. They are only needed for building.
 
-GitHub runs the same tests and the same packaging script for every change to the code ([build.yml](.github/workflows/build.yml), [results](https://github.com/Luxisheresob/NorthstarClient/actions)). The two in-game mod files in `core/assets/` are the exception: they are compiled on a developer's computer, because that needs Minecraft's own files.
+GitHub runs the same tests and the same packaging script for every change to the code ([build.yml](.github/workflows/build.yml), [results](https://github.com/Luxisheresob/NorthstarClient/actions)). The three in-game mod files in `core/assets/` are the exception: they are compiled on a developer's computer, because that needs Minecraft's own files.
 
 ## Code signing policy
 

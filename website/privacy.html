@@ -35,13 +35,14 @@
       <tr><th scope="row">Modrinth</th><td data-label="Use">Search, downloads and updates. It receives your search words, the game version and loader, and checksums of mods that came from there. Project icons have their own switch.</td><td data-label="Optional">Yes, on</td></tr>
       <tr><th scope="row">OneClient curated list</th><td data-label="Use">Public files from GitHub when you open that tab. Nothing about you is sent.</td><td data-label="Optional">Yes, on</td></tr>
       <tr><th scope="row">Automatic mod update check</th><td data-label="Use">Asks Modrinth when you open a mod list.</td><td data-label="Optional">Yes, off</td></tr>
+      <tr><th scope="row">Launcher update check</th><td data-label="Use">Reads a signed file from this website when the launcher starts, and downloads a new version from GitHub if you press the button. Nothing about you is sent, but as with any website, Google and GitHub see your IP address.</td><td data-label="Optional">Yes, off until you say yes</td></tr>
       <tr><th scope="row">Launcher access requests</th><td data-label="Use">See below.</td><td data-label="Optional">Yes, not active in this build</td></tr>
     </tbody>
   </table></div>
   <p>Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you start it. They are never sent to a mod provider.</p>
   <p>All connections are encrypted. The sign-in is kept in Windows Credential Manager, and the list of your account names is encrypted by Windows so that only your Windows user can read it. Worlds, mods, settings and logs are ordinary files, because Minecraft and you need to open them.</p>
 
-  <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
+  <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. So that a restart can bring you back, NorthstarClient's mod tells the launcher which world or server you are on. The launcher keeps this in memory until the game closes and sends it nowhere. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
 
   <h2 id="access">Asking for access by email</h2>
   <p>A build can include an optional access service. You would enter an email address in the launcher, confirm it with a one-time code, and an administrator would approve or reject the request. The current build has no such service, and nothing in NorthstarClient needs it.</p>

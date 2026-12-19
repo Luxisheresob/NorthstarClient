@@ -33,10 +33,22 @@ impl LaunchSpec {
 /// Heap options are set by the memory slider, so version defaults for them are dropped.
 fn useful_default(a: &str) -> bool { !["MaxRAMPercentage", "ErgoHeapSizeLimit", "AlwaysPreTouch", "InitialRAMPercentage"].iter().any(|k| a.contains(k)) && !a.starts_with("-Xm") }
 
-/// Additions for a single start, used by the benchmark and the in-game screen.
+/// Where a game goes right after its start, instead of the title screen: a world by its folder name, or a server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Place { World(String), Server(String) }
+impl Place {
+    /// As the game reports it. It ends up in a command line, so anything but a plain name or address is left out.
+    pub fn read(v: &serde_json::Value) -> Option<Self> {
+        let plain = |s: &&str| !s.is_empty() && s.len() <= 255 && !s.starts_with('-');
+        let world = v["world"].as_str().filter(plain).filter(|s| *s != "." && *s != ".." && !s.chars().any(|c| c.is_control() || "/\\:*?\"<>|".contains(c)));
+        let server = v["server"].as_str().filter(plain).filter(|s| s.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_:[]".contains(&b)));
+        world.map(|w| Place::World(w.into())).or(server.map(|s| Place::Server(s.into())))
+    }
+}
+
+/// Additions for a single start, used by the benchmark, the in-game screen and a restart.
 #[derive(Clone, Debug, Default)]
-pub struct Extra { pub jvm: Vec<String>, /// Folder name of a world to open directly.
-    pub world: Option<String>, pub window: Option<(u32, u32)>, /// Refuse code from other programs.
+pub struct Extra { pub jvm: Vec<String>, pub enter: Option<Place>, pub window: Option<(u32, u32)>, /// Refuse code from other programs.
     pub keep_out: bool }
 
 pub fn build_spec(paths: &Paths, p: &Profile, inst: &Installed, java: &Path, s: &Session, client_id: &str) -> Result<LaunchSpec> { build_spec_with(paths, p, inst, java, s, client_id, &Extra::default()) }
@@ -45,9 +57,10 @@ pub fn build_spec_with(paths: &Paths, p: &Profile, inst: &Installed, java: &Path
     if let Some(w) = extra.window { (p.window, p.fullscreen) = (w, false); }
     let p = &p;
     let mut env = Env::current();
-    if extra.world.is_some() {
-        env.features.push("is_quick_play_singleplayer");
-        if !inst.version.arguments.as_ref().is_some_and(|a| expand(&a.game, &env).iter().any(|x| x.contains("quickPlaySingleplayer"))) { return Err(Error::invalid("This Minecraft version can't open a world directly")); }
+    if let Some(e) = &extra.enter {
+        let (feature, key, what) = match e { Place::World(_) => ("is_quick_play_singleplayer", "quickPlaySingleplayer", "open a world"), Place::Server(_) => ("is_quick_play_multiplayer", "quickPlayMultiplayer", "join a server") };
+        env.features.push(feature);
+        if !inst.version.arguments.as_ref().is_some_and(|a| expand(&a.game, &env).iter().any(|x| x.contains(key))) { return Err(Error::Invalid(format!("This Minecraft version can't {what} directly"))); }
     }
     if !p.fullscreen { env.features.push("has_custom_resolution"); }
     if s.demo { env.features.push("is_demo_user"); }
@@ -82,7 +95,8 @@ pub fn build_spec_with(paths: &Paths, p: &Profile, inst: &Installed, java: &Path
             "classpath_separator" => ";".into(),
             "resolution_width" => p.window.0.to_string(),
             "resolution_height" => p.window.1.to_string(),
-            "quickPlaySingleplayer" => extra.world.clone()?,
+            "quickPlaySingleplayer" => match &extra.enter { Some(Place::World(w)) => w.clone(), _ => return None },
+            "quickPlayMultiplayer" => match &extra.enter { Some(Place::Server(s)) => s.clone(), _ => return None },
             _ => return None,
         })
     };
@@ -202,10 +216,8 @@ impl Running {
     }
     /// Like clicking the window's close button: the game saves and ends by itself.
     pub fn ask_to_close(paths: &Paths, id: Uuid) -> Result<()> {
-        use std::os::windows::process::CommandExt;
         let pid = running_pid(paths, id).ok_or_else(|| Error::invalid("The game is not running"))?;
-        let ok = Command::new(crate::sys::windows_tool("taskkill.exe")).args(["/PID", &pid.to_string()]).creation_flags(0x0800_0000).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-        if ok { Ok(()) } else { Err(Error::Io("Windows could not ask the game to close".into())) }
+        if crate::sys::close_windows(pid) > 0 { Ok(()) } else { Err(Error::Io("Windows could not ask the game to close".into())) }
     }
     /// Ask Windows to end the game process. Only used when the player presses “Force close”.
     pub fn kill_pid(paths: &Paths, id: Uuid) -> Result<()> {

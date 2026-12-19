@@ -3,6 +3,10 @@
 GuiGraphicsExtractor => GuiGraphics
 extractRenderState( => render(
 extractWidgetRenderState( => renderWidget(
+com.mojang.renderpearl.api.pipeline.RenderPipeline => com.mojang.blaze3d.pipeline.RenderPipeline
+com/mojang/renderpearl/api/pipeline/RenderPipeline => com/mojang/blaze3d/pipeline/RenderPipeline
+extractPanorama( => renderPanorama(
+com.mojang.renderpearl.api.textures.FilterMode => com.mojang.blaze3d.textures.FilterMode
 g.outline( => g.renderOutline(
 g.centeredText( => g.drawCenteredString(
 g.text( => g.drawString(

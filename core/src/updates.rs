@@ -10,12 +10,13 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Set these three when the project has a release server. See docs/RELEASING.md.
-pub const RELEASE_HOSTS: &[&str] = &[];
-const ENDPOINT: Option<&str> = None;
-const PUBLIC_KEY: Option<&str> = None;
+/// The release file is on the project's website, the zip on its GitHub page. GitHub hands downloads over to its file servers.
+pub const RELEASE_HOSTS: &[&str] = &["northstarclient.web.app", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"];
+const ENDPOINT: &str = "https://northstarclient.web.app/release.json";
+/// The public half of the project's key. The other half never leaves the project: see tools/update-key.ps1 and docs/RELEASING.md.
+pub const PUBLIC_KEY: Option<&str> = Some("JEU9mZlXoJSB/jtxCd+vN+cx6pTrXH5Zvnk9GmzsNOQ=");
 
-pub fn configured() -> bool { ENDPOINT.is_some() && PUBLIC_KEY.is_some() }
+pub fn configured(http: &Http) -> bool { http.release_key().is_some() }
 
 /// `{"payload": "<JSON text of Release>", "signature": "<base64 Ed25519 over the payload bytes>"}`
 #[derive(Deserialize, Serialize)]
@@ -39,8 +40,8 @@ pub fn open(bytes: &[u8], public_key: &str) -> Result<Release> {
     Ok(r)
 }
 pub fn check(http: &Http, ctx: &JobCtx) -> Result<Option<Release>> {
-    let (Some(url), Some(key)) = (ENDPOINT, PUBLIC_KEY) else { return Err(Error::Setup("This build has no release channel, so it can't look for launcher updates.".into())) };
-    let r = open(&http.get_bytes(Service::LauncherUpdates, url, 1 << 20, &ctx.cancel)?, key)?;
+    let Some(key) = http.release_key() else { return Err(Error::Setup("This build has no release channel, so it can't look for launcher updates.".into())) };
+    let r = open(&http.get_bytes(Service::LauncherUpdates, ENDPOINT, 1 << 20, &ctx.cancel)?, key)?;
     check_url(Service::LauncherUpdates, &r.url)?;
     Ok(is_newer(&r.version, crate::VERSION).then_some(r))
 }

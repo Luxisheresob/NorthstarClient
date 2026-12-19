@@ -1,10 +1,12 @@
 //! Answers the in-game mod screen. The screen only draws and asks; every lookup, check and file operation happens
 //! here, for the one profile that the game was started from. Requests arrive through `ipc`.
 use crate::archive::clean;
+use crate::badges;
 use crate::content::{self, ContentItem, ContentKind, Fit, Provider};
 use crate::curated;
 use crate::error::{Error, Result};
 use crate::jobs::{Cancel, JobCtx, JobKind, JobStatus, Jobs, Part};
+use crate::launch::Place;
 use crate::modrinth::{self, Catalogue, Choice, DepKind, Modrinth, Plan, Project, Query, Request, Sort, Target, side_label};
 use crate::net::{Http, Service};
 use crate::paths::{Paths, atomic_write};
@@ -16,20 +18,35 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
-/// The Fabric mod with the in-game screen, built from `companion/`: one file for each Minecraft version it was tried
+/// The Fabric mod with the menu background and the in-game screen, built from `companion/`: one file for each Minecraft version it was tried
 /// with. It is not offered for others.
-const JARS: [(&str, &[u8]); 2] = [("26.3", include_bytes!("../assets/northstar-companion-26.3.jar")), ("1.21.11", include_bytes!("../assets/northstar-companion-1.21.11.jar"))];
+const JARS: [(&str, &[u8]); 3] = [("26.4", include_bytes!("../assets/northstar-companion-26.4.jar")), ("26.3", include_bytes!("../assets/northstar-companion-26.3.jar")), ("1.21.11", include_bytes!("../assets/northstar-companion-1.21.11.jar"))];
 fn jar(game: &str) -> Option<&'static [u8]> { JARS.iter().find(|j| j.0 == game).map(|j| j.1) }
 
-/// Why the in-game screen can't be used with a profile, or `None` when it can.
+/// Why the in-game mod can't be used with a profile, or `None` when it can.
 pub fn unsupported(p: &Profile) -> Option<String> {
-    if p.loader.kind != crate::loaders::LoaderKind::Fabric { return Some("The in-game screen is a Fabric mod, so the profile has to use Fabric.".into()); }
-    jar(&p.game_version).is_none().then(|| format!("The in-game screen works with Minecraft {} so far. This profile uses {}.", JARS.map(|j| j.0).join(" and "), p.game_version))
+    if p.loader.kind != crate::loaders::LoaderKind::Fabric { return Some("This needs a small Fabric mod by NorthstarClient, so the profile has to use Fabric.".into()); }
+    jar(&p.game_version).is_none().then(|| format!("This works with Minecraft 26.4, 26.3 and 1.21.11 so far. This profile uses {}.", p.game_version))
+}
+/// Whether the game starts with the mod: for the menu background, the screen, the far view, or the badge (`badges::on`).
+pub fn wanted(p: &Profile, badge: bool) -> bool { (p.menu || p.companion || p.stars || badge) && unsupported(p).is_none() }
+/// Memory limit in MB for a view of 64 and of 48 chunks ("See the stars"). Every chunk in sight stays in memory. Measured with
+/// `NORTHSTAR_FAR` in `core/examples/live_companion.rs`, with room for mods.
+pub const FAR_MB: u32 = 8192;
+const HALF_MB: u32 = 6144;
+/// How many chunks are shown with this memory limit. Minecraft's own most is 32.
+pub fn reach(memory_mb: u32) -> u32 { if memory_mb >= FAR_MB { 64 } else if memory_mb >= HALF_MB { 48 } else { 32 } }
+/// What the mod shows, told to the game through its environment.
+pub fn env(p: &Profile, badge: bool) -> Vec<(String, String)> {
+    let mut v = vec![("NORTHSTAR_MODS".into(), if p.companion { "on" } else { "off" }.into()), ("NORTHSTAR_STARS".into(), format!("{} {} {}", if p.stars { "on" } else { "off" }, reach(p.memory_mb), if p.keep_land { "on" } else { "off" }))];
+    if p.menu { v.push(("NORTHSTAR_MENU".into(), if p.menu_plain { "minecraft" } else { "northstar" }.into())); }
+    if badge { v.push(("NORTHSTAR_BADGE".into(), "on".into())); }
+    v
 }
 /// Put the mod next to the other shared files and return the argument that makes Fabric load it. It is never copied
 /// into a profile's mods folder.
 pub fn install(paths: &Paths, game: &str) -> Result<Vec<String>> {
-    let b = jar(game).ok_or_else(|| Error::invalid(format!("There is no in-game screen for Minecraft {game}")))?;
+    let b = jar(game).ok_or_else(|| Error::invalid(format!("There is no in-game mod for Minecraft {game}")))?;
     let f: PathBuf = paths.shared().join("companion").join(format!("northstar-companion-{}-{game}.jar", crate::VERSION));
     if std::fs::read(&f).ok().as_deref() != Some(b) { atomic_write(&f, b)?; }
     Ok(vec![format!("-Dfabric.addMods={}", f.display())])
@@ -42,12 +59,18 @@ pub trait Host: Send + Sync {
     fn icon(&self, url: &str) -> Option<(u32, u32, Vec<u8>)>;
     /// The queue or the files of the profile changed.
     fn changed(&self, profile: Uuid);
+    /// The player chose another menu background in the game.
+    fn look(&self, _: &Profile) {}
+    /// Where the player is now. It is kept in memory while the game runs, for a restart, and goes nowhere else.
+    fn place(&self, _: Uuid, _: Option<Place>) {}
+    /// The game closes itself now. Start it again with the changes, at the place it reported last.
+    fn restart(&self, _: Uuid) -> Result<()> { Err(Error::invalid("The launcher can't restart the game")) }
 }
 
 enum Draft { Install(Box<Plan>), Remove(Removal) }
 #[derive(Default)]
-struct Memory { drafts: Vec<(u64, Draft)>, next: u64, job: Option<u64>, icons: HashSet<String>, curated: Option<(curated::Listing, HashMap<String, Project>, Option<String>)> }
-pub struct Desk { paths: Paths, http: Http, id: Uuid, threads: usize, host: Arc<dyn Host>, mem: Mutex<Memory> }
+struct Memory { drafts: Vec<(u64, Draft)>, next: u64, job: Option<u64>, icons: HashSet<String>, curated: Option<(curated::Listing, HashMap<String, Project>, Option<String>)>, badge: Option<String> }
+pub struct Desk { paths: Paths, http: Http, id: Uuid, threads: usize, host: Arc<dyn Host>, mem: Mutex<Memory>, menu_only: bool }
 
 fn kind(v: &Value) -> Result<ContentKind> { match v.as_str() { Some("mod") => Ok(ContentKind::Mod), Some("resource_pack") => Ok(ContentKind::ResourcePack), Some("shader") => Ok(ContentKind::Shader), _ => Err(Error::invalid("Unknown kind of content")) } }
 fn kind_name(k: ContentKind) -> &'static str { match k { ContentKind::Mod => "mod", ContentKind::ResourcePack => "resource_pack", ContentKind::Shader => "shader", ContentKind::Modpack => "modpack" } }
@@ -55,7 +78,9 @@ fn ids(v: &Value) -> Vec<Uuid> { v.as_array().into_iter().flatten().filter_map(|
 const PAGE: usize = 20;
 
 impl Desk {
-    pub fn new(paths: Paths, http: Http, id: Uuid, threads: usize, host: Arc<dyn Host>) -> Arc<Self> { Arc::new(Desk { paths, http, id, threads, host, mem: Mutex::default() }) }
+    pub fn new(paths: Paths, http: Http, id: Uuid, threads: usize, host: Arc<dyn Host>) -> Arc<Self> { Arc::new(Desk { paths, http, id, threads, host, mem: Mutex::default(), menu_only: false }) }
+    /// For a game without the mod screen: it can save its menu background, use the badge, and ask for nothing else.
+    pub fn menu_only(paths: Paths, http: Http, id: Uuid, host: Arc<dyn Host>) -> Arc<Self> { Arc::new(Desk { paths, http, id, threads: 1, host, mem: Mutex::default(), menu_only: true }) }
     fn mem(&self) -> std::sync::MutexGuard<'_, Memory> { self.mem.lock().unwrap_or_else(|e| e.into_inner()) }
     fn profile(&self) -> Result<Profile> { profile::load_all(&self.paths).0.into_iter().find(|p| p.id == self.id).ok_or_else(|| Error::invalid("The profile no longer exists")) }
     fn target(p: &Profile, kind: ContentKind) -> Target { Target { kind, game: p.game_version.clone(), loader: p.loader.kind } }
@@ -64,6 +89,12 @@ impl Desk {
     /// Never panics on odd input: whatever can't be understood is answered with an error.
     pub fn answer(self: &Arc<Self>, r: &Value) -> Value {
         let a = match r["op"].as_str().unwrap_or("") {
+            "menu" => self.menu(r),
+            "stars" => self.stars(r, |p| &mut p.stars),
+            "land" => self.stars(r, |p| &mut p.keep_land),
+            "place" => { self.host.place(self.id, Place::read(r)); Ok(json!({})) }
+            "badge_share" | "badge_look" | "badge_leave" => self.badge(r),
+            _ if self.menu_only => Err(Error::invalid("The in-game mod screen is switched off for this profile")),
             "state" => self.state(),
             "search" => self.search(r),
             "details" => self.details(r),
@@ -75,12 +106,38 @@ impl Desk {
             "stop_download" => { if let Some(j) = self.mem().job { self.host.jobs().cancel(j); } Ok(json!({})) }
             "retry" => self.profile().and_then(|p| { pending::retry(&self.paths, &p)?; self.host.changed(self.id); Ok(json!({})) }),
             "apply_now" => self.apply_now(r),
+            "restart" => self.restart(r),
             "icon" => self.icon(r),
             _ => Err(Error::invalid("The launcher does not know this request")),
         };
         match a { Ok(mut v) => { v["ok"] = true.into(); v } Err(e) => json!({ "ok": false, "error": e.to_string() }) }
     }
 
+    fn menu(&self, r: &Value) -> Result<Value> {
+        let plain = r["plain"].as_bool().ok_or_else(|| Error::invalid("Unknown menu background"))?;
+        let mut p = self.profile()?;
+        if p.menu_plain != plain { p.menu_plain = plain; profile::save(&self.paths, &p)?; self.host.look(&p); }
+        Ok(json!({}))
+    }
+    /// The switches for the far view and for visited land.
+    fn stars(&self, r: &Value, which: fn(&mut Profile) -> &mut bool) -> Result<Value> {
+        let on = r["on"].as_bool().ok_or_else(|| Error::invalid("Unknown view distance"))?;
+        let mut p = self.profile()?;
+        if std::mem::replace(which(&mut p), on) != on { profile::save(&self.paths, &p)?; self.host.look(&p); }
+        Ok(json!({}))
+    }
+    /// The badge next to names on a server. The game asks often, so a switch that was turned off is noticed here.
+    fn badge(&self, r: &Value) -> Result<Value> {
+        if !badges::on(&self.http) || r["op"] == "badge_leave" {
+            let Some(id) = self.mem().badge.take() else { return if r["op"] == "badge_leave" { Ok(json!({})) } else { Err(Error::invalid("The player badge is switched off")) } };
+            return badges::withdraw(&self.http, &id).map(|_| json!({}));
+        }
+        if r["op"] == "badge_look" { return Ok(json!({ "found": badges::look(&self.http, r["ids"].as_array().into_iter().flatten().filter_map(Value::as_str))? })); }
+        let id = r["id"].as_str().unwrap_or("");
+        badges::share(&self.http, id, r)?;
+        self.mem().badge = Some(id.into());
+        Ok(json!({}))
+    }
     fn state(&self) -> Result<Value> {
         let p = self.profile()?;
         let (now, q) = (content::list(&self.paths, &p)?, pending::load(&self.paths, &p)?);
@@ -229,6 +286,15 @@ impl Desk {
         self.host.changed(self.id);
         Ok(json!({ "file": f, "kind": k.map(kind_name) }))
     }
+    /// The player wants the changes now. After a good answer, the game closes itself.
+    fn restart(&self, r: &Value) -> Result<Value> {
+        let p = self.profile()?;
+        if self.mem().job.is_some_and(|id| self.host.jobs().snapshot().iter().any(|j| j.id == id && j.running())) { return Err(Error::invalid("A download is still running. Wait for it, or stop it first.")); }
+        if !pending::any(&self.paths, &p) { return Err(Error::invalid("Nothing is waiting for a restart.")); }
+        self.host.place(self.id, Place::read(r));
+        self.host.restart(self.id)?;
+        Ok(json!({}))
+    }
     /// Only pictures that belong to something the launcher has listed before.
     fn icon(&self, r: &Value) -> Result<Value> {
         use base64::Engine;
@@ -236,6 +302,16 @@ impl Desk {
         if !self.mem().icons.contains(u) { return Err(Error::invalid("Unknown picture")); }
         let (w, h, b) = self.host.icon(u).ok_or_else(|| Error::invalid("The picture could not be loaded"))?;
         Ok(json!({ "width": w, "height": h, "rgba": base64::engine::general_purpose::STANDARD.encode(b) }))
+    }
+}
+
+/// The game has closed.
+impl Drop for Desk {
+    fn drop(&mut self) {
+        let Some(id) = self.mem().badge.take() else { return };
+        let http = self.http.clone();
+        // Nobody should wait for this. If it fails, the entry stops counting by itself.
+        std::thread::spawn(move || badges::withdraw(&http, &id));
     }
 }
 
@@ -249,6 +325,34 @@ mod tests {
             let m: Value = serde_json::from_reader(z.by_name("fabric.mod.json").unwrap()).unwrap();
             assert_eq!((m["depends"]["minecraft"].as_str(), m["version"].as_str()), (Some(game), Some(crate::VERSION)), "run tools/companion.ps1");
             assert!(z.by_name("dev/northstar/companion/ModScreen.class").is_ok() && z.by_name("dev/northstar/driver/Driver.class").is_err());
+            assert!(z.by_name("dev/northstar/companion/Backdrop.class").is_ok() && ["menu.jpg", "glare.png", "nebula.png", "spark.png", "stars.txt", "font/badge.json", "textures/font/badge.png"].iter().all(|f| z.by_name(&format!("assets/northstar_companion/{f}")).is_ok()));
         }
+    }
+    #[test]
+    fn the_game_is_told_only_what_is_switched_on() {
+        // As saved by an earlier release, without the new settings.
+        let mut p: Profile = serde_json::from_value(json!({"schema": 1, "id": Uuid::new_v4(), "name": "Old", "game_version": "26.4", "loader": {"kind": "fabric", "version": "0.20.1"}, "memory_mb": 2048})).unwrap();
+        let told = |p: &Profile| env(p, false).into_iter().map(|e| format!("{}={}", e.0, e.1)).collect::<Vec<_>>().join(" ");
+        assert!(wanted(&p, false));
+        assert_eq!(told(&p), "NORTHSTAR_MODS=off NORTHSTAR_STARS=off 32 off NORTHSTAR_MENU=northstar");
+        (p.companion, p.menu_plain) = (true, true);
+        assert_eq!(told(&p), "NORTHSTAR_MODS=on NORTHSTAR_STARS=off 32 off NORTHSTAR_MENU=minecraft");
+        p.menu = false;
+        assert!(wanted(&p, false) && told(&p) == "NORTHSTAR_MODS=on NORTHSTAR_STARS=off 32 off");
+        p.companion = false;
+        (p.stars, p.memory_mb) = (true, FAR_MB);
+        assert!(wanted(&p, false) && told(&p) == "NORTHSTAR_MODS=off NORTHSTAR_STARS=on 64 off");
+        p.keep_land = true;
+        assert_eq!(told(&p), "NORTHSTAR_MODS=off NORTHSTAR_STARS=on 64 on");
+        assert_eq!([HALF_MB - 1, HALF_MB, FAR_MB - 1, FAR_MB].map(reach), [32, 48, 48, 64]);
+        assert!(!wanted(&crate::rescue::safe(&p), false));
+        p.stars = false;
+        assert!(!wanted(&p, false), "visited land alone starts nothing");
+        assert!(!wanted(&p, false), "without both, the game starts without the mod");
+        assert!(wanted(&p, true) && env(&p, true).contains(&("NORTHSTAR_BADGE".into(), "on".into())), "the badge alone needs it too");
+        p.menu = true;
+        assert!(!wanted(&crate::rescue::safe(&p), true), "Safe Mode has no mods, ours included");
+        p.game_version = "1.20.1".into();
+        assert!(!wanted(&p, true) && unsupported(&p).unwrap().contains("1.20.1"));
     }
 }

@@ -258,7 +258,7 @@ pub fn import(http: &Http, paths: &Paths, all: &[Profile], v: &Preview, o: &Impo
     }
     let d = crate::settings::Settings::default();
     let set = v.own.as_ref().and_then(|x| x.settings.clone()).filter(|_| o.settings).unwrap_or(PackSettings { memory_mb: o.memory_mb, window: d.window, fullscreen: false, jvm_args: String::new() });
-    let mut p = Profile { schema: 1, id: Uuid::new_v4(), name: profile::unique_name(all, &profile::check_name(&archive::clean(&v.index.name).chars().take(60).collect::<String>())?), game_version: v.game.clone(), snapshot: false, loader: v.loader.clone(), custom_dir: None, java: Default::default(), memory_mb: set.memory_mb, jvm_args: set.jvm_args, window: set.window, fullscreen: set.fullscreen, created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false };
+    let mut p = Profile { schema: 1, id: Uuid::new_v4(), name: profile::unique_name(all, &profile::check_name(&archive::clean(&v.index.name).chars().take(60).collect::<String>())?), game_version: v.game.clone(), snapshot: false, loader: v.loader.clone(), custom_dir: None, java: Default::default(), memory_mb: set.memory_mb, jvm_args: set.jvm_args, window: set.window, fullscreen: set.fullscreen, created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false };
     write_json(&new.join("content.json"), &content::Manifest { schema: 1, items })?;
     write_json(&new.join("profile.json"), &p)?;
     ctx.check()?;

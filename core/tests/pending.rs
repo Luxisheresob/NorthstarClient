@@ -5,6 +5,7 @@ use common::*;
 use northstar_core::content::{self, ContentKind};
 use northstar_core::companion::{Desk, Host};
 use northstar_core::jobs::{Cancel, JobCtx, Jobs};
+use northstar_core::launch::Place;
 use northstar_core::loaders::{Loader, LoaderKind};
 use northstar_core::modrinth::{self, Choice, Modrinth, Plan, Target};
 use northstar_core::net::Http;
@@ -221,15 +222,130 @@ fn only_packs_can_be_applied_at_once() {
 }
 // ---------- The desk that answers the in-game screen ----------
 
-struct Lobby { jobs: Jobs, changes: AtomicUsize }
+struct Lobby { jobs: Jobs, changes: AtomicUsize, looks: AtomicUsize, at: std::sync::Mutex<Option<Place>>, restarts: AtomicUsize }
 impl Host for Lobby {
     fn jobs(&self) -> &Jobs { &self.jobs }
     fn icon(&self, _: &str) -> Option<(u32, u32, Vec<u8>)> { Some((1, 1, vec![1, 2, 3, 255])) }
     fn changed(&self, _: uuid::Uuid) { self.changes.fetch_add(1, Ordering::SeqCst); }
+    fn look(&self, _: &profile::Profile) { self.looks.fetch_add(1, Ordering::SeqCst); }
+    fn place(&self, _: uuid::Uuid, at: Option<Place>) { *self.at.lock().unwrap() = at; }
+    fn restart(&self, _: uuid::Uuid) -> northstar_core::Result<()> { self.restarts.fetch_add(1, Ordering::SeqCst); Ok(()) }
 }
-fn desk(b: &Bench) -> (Arc<Desk>, Arc<Lobby>) { let l = Arc::new(Lobby { jobs: Jobs::default(), changes: 0.into() }); (Desk::new(b.paths.clone(), b.http.clone(), b.p.id, 2, l.clone()), l) }
+fn desk(b: &Bench) -> (Arc<Desk>, Arc<Lobby>) { let l = Arc::new(Lobby { jobs: Jobs::default(), changes: 0.into(), looks: 0.into(), at: Default::default(), restarts: 0.into() }); (Desk::new(b.paths.clone(), b.http.clone(), b.p.id, 2, l.clone()), l) }
 fn settle(d: &Arc<Desk>) -> Value { for _ in 0..500 { let s = d.answer(&json!({"op": "state"})); if s["job"]["status"] != "running" { return s; } std::thread::sleep(std::time::Duration::from_millis(10)); } panic!("the download never ended") }
 
+#[test]
+fn the_menu_background_is_kept_and_opens_nothing_else() {
+    let b = Bench::new();
+    let (_, l) = desk(&b);
+    let d = Desk::menu_only(b.paths.clone(), b.http.clone(), b.p.id, l.clone());
+    let now = || profile::load_all(&b.paths).0.into_iter().find(|p| p.id == b.p.id).unwrap();
+    assert!(now().menu && !now().menu_plain, "a new profile shows it");
+    for (plain, looks) in [(true, 1), (true, 1), (false, 2)] {
+        assert_eq!(d.answer(&json!({"op": "menu", "plain": plain}))["ok"], true);
+        assert_eq!((now().menu_plain, l.looks.load(Ordering::SeqCst)), (plain, looks));
+    }
+    assert_eq!(d.answer(&json!({"op": "menu", "plain": "yes"}))["ok"], false);
+    // The far view can be switched in the game in the same way.
+    assert!(!now().stars, "it costs speed and memory, so the player decides");
+    for (on, looks) in [(true, 3), (true, 3), (false, 4)] {
+        assert_eq!(d.answer(&json!({"op": "stars", "on": on}))["ok"], true);
+        assert_eq!((now().stars, l.looks.load(Ordering::SeqCst)), (on, looks));
+    }
+    assert_eq!(d.answer(&json!({"op": "stars", "on": 64}))["ok"], false);
+    assert!(!now().keep_land, "some servers may not allow it, so the player decides");
+    for (on, looks) in [(true, 5), (true, 5), (false, 6)] {
+        assert_eq!(d.answer(&json!({"op": "land", "on": on}))["ok"], true);
+        assert_eq!((now().keep_land, now().stars, l.looks.load(Ordering::SeqCst)), (on, false, looks));
+    }
+    assert_eq!(d.answer(&json!({"op": "land"}))["ok"], false);
+    // The mod screen is switched off for this profile, so nobody in the game may use what belongs to it.
+    for op in ["state", "search", "check_install", "check_remove", "queue", "cancel_all", "retry", "icon", "open"] { assert_eq!(d.answer(&json!({"op": op}))["ok"], false, "{op}"); }
+}
+#[test]
+fn a_restart_leads_back_to_the_same_place() {
+    let b = Bench::new();
+    let (d, l) = desk(&b);
+    let at = || l.at.lock().unwrap().clone();
+    // Nothing is waiting, so there is no reason to close the game.
+    let restart = json!({"op": "restart", "server": "play.example.org:25570"});
+    assert!(d.answer(&restart)["ok"] == false && l.restarts.load(Ordering::SeqCst) == 0);
+    b.put("old.jar", &meta("old", "1", json!({})));
+    let id = d.answer(&json!({"op": "state"}))["installed"][0]["id"].clone();
+    let plan = d.answer(&json!({"op": "check_remove", "ids": [id]}))["plan"].clone();
+    assert_eq!(d.answer(&json!({"op": "queue", "plan": plan}))["ok"], true);
+    assert_eq!(d.answer(&restart)["ok"], true);
+    assert_eq!((at(), l.restarts.load(Ordering::SeqCst)), (Some(Place::Server("play.example.org:25570".into())), 1));
+
+    // The game without the screen says where it is too, but can't ask for a restart.
+    let quiet = Desk::menu_only(b.paths.clone(), b.http.clone(), b.p.id, l.clone());
+    quiet.answer(&json!({"op": "place", "world": "New World (2)"}));
+    assert_eq!(at(), Some(Place::World("New World (2)".into())));
+    assert!(quiet.answer(&restart)["ok"] == false && l.restarts.load(Ordering::SeqCst) == 1);
+    quiet.answer(&json!({"op": "place"}));
+    assert_eq!(at(), None);
+    // This becomes part of a command line, so nothing that could be read as another option or folder gets through.
+    for (k, bad) in [("server", "--demo"), ("server", "a b"), ("server", "a;b"), ("server", "\u{fc}.example"), ("server", ""), ("world", ".."), ("world", "a/b"), ("world", "a\\b"), ("world", "C:x"), ("world", "-x"), ("world", "a\nb")] { assert_eq!(Place::read(&json!({k: bad})), None, "{bad}"); }
+    for good in ["192.168.1.20", "[2001:db8::1]:25565", "mc.example.org"] { assert_eq!(Place::read(&json!({"server": good})), Some(Place::Server(good.into()))); }
+}
+#[test]
+fn the_badge_is_shared_looked_up_and_taken_back() {
+    let b = Bench::new();
+    let (_, l) = desk(&b);
+    let (me, other) = ("0123456789abcdef0123456789abcdef", "ffffffffffff4fffafffffffffffffff");
+    let share = json!({"op": "badge_share", "id": me, "e": 1_900_000_000_000i64, "k": "QUJD", "m": "REVG", "s": "R0g=", "token": "secret"});
+    let http = b.m.badges();
+    // Nothing leaves this computer before the player has switched it on.
+    let off = Desk::menu_only(b.paths.clone(), b.m.http().with_badges("https://badges.example.test"), b.p.id, l.clone());
+    assert!(off.answer(&share)["ok"] == false && off.answer(&json!({"op": "badge_look", "ids": [other]}))["ok"] == false);
+    assert_eq!(b.m.hits("badges.example.test"), 0);
+    // A build without a list offers nothing, whatever the setting says.
+    assert!(northstar_core::badges::on(&http) && !northstar_core::badges::on(&b.m.http()));
+
+    let d = Desk::menu_only(b.paths.clone(), http, b.p.id, l.clone());
+    assert_eq!(d.answer(&share)["ok"], true);
+    let kept = || b.m.routes.lock().unwrap().stored.clone();
+    let v: Value = serde_json::from_str(kept().values().next().unwrap()).unwrap();
+    assert_eq!(v, json!({"e": 1_900_000_000_000i64, "k": "QUJD", "m": "REVG", "s": "R0g=", "t": {".sv": "timestamp"}}), "only the proof is sent");
+    let a = d.answer(&json!({"op": "badge_look", "ids": [me, other]}));
+    assert_eq!(a["found"], json!({me: {"e": 1_900_000_000_000i64, "k": "QUJD", "m": "REVG", "s": "R0g="}}));
+    // Odd input is refused before anything is asked, and a long list is cut.
+    let before = b.m.hits("badges.example.test");
+    for id in ["", "v1/x", "0123456789ABCDEF0123456789ABCDEF", "0123456789abcdef0123456789abcde"] { assert_eq!(d.answer(&json!({"op": "badge_look", "ids": [id]}))["ok"], false, "{id}"); }
+    let mut bad = share.clone();
+    bad["k"] = "x\"}".into();
+    assert!(d.answer(&bad)["ok"] == false && b.m.hits("badges.example.test") == before);
+    d.answer(&json!({"op": "badge_look", "ids": vec![other; 50]}));
+    assert_eq!(b.m.hits("badges.example.test"), before + northstar_core::badges::AT_ONCE);
+
+    // Leaving the server takes it back, and so does closing the game.
+    assert!(d.answer(&json!({"op": "badge_leave"}))["ok"] == true && kept().is_empty());
+    assert_eq!(d.answer(&json!({"op": "badge_leave"}))["ok"], true, "twice is fine");
+    d.answer(&share);
+    assert_eq!(kept().len(), 1);
+    drop(d);
+    for _ in 0..200 { if kept().is_empty() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
+    assert!(kept().is_empty());
+}
+#[test]
+fn switching_the_badge_off_while_playing_removes_it() {
+    let b = Bench::new();
+    let (_, l) = desk(&b);
+    b.m.badges();
+    let mut p = northstar_core::settings::Privacy { badges: true, ..Default::default() };
+    let privacy = Arc::new(std::sync::RwLock::new(p.clone()));
+    let d = Desk::menu_only(b.paths.clone(), northstar_core::net::Http::with_mock(privacy.clone(), b.m.base.clone()).with_badges("https://badges.example.test"), b.p.id, l);
+    assert_eq!(d.answer(&json!({"op": "badge_share", "id": "0123456789abcdef0123456789abcdef", "e": 1, "k": "QUJD", "m": "REVG", "s": "R0g="}))["ok"], true);
+    assert_eq!(b.m.routes.lock().unwrap().stored.len(), 1);
+    p.badges = false;
+    *privacy.write().unwrap() = p;
+    // The game does not know yet and asks again.
+    let look = json!({"op": "badge_look", "ids": ["ffffffffffff4fffafffffffffffffff"]});
+    d.answer(&look);
+    assert!(b.m.routes.lock().unwrap().stored.is_empty());
+    let n = b.m.hits("badges.example.test");
+    assert!(d.answer(&look)["ok"] == false && b.m.hits("badges.example.test") == n, "nothing is asked any more");
+}
 #[test]
 fn the_in_game_screen_can_search_check_queue_and_cancel() {
     let mut b = Bench::new();

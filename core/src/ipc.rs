@@ -26,8 +26,8 @@ pub const PROTOCOL: u32 = 1;
 /// Environment variables that only the started game receives.
 pub const ENV_PIPE: &str = "NORTHSTAR_PIPE";
 pub const ENV_KEY: &str = "NORTHSTAR_KEY";
-/// One for the screen, one for icons, and one spare while a closed connection is still being cleaned up.
-const LINES: u32 = 4;
+/// One for the screen, one for icons, one for badges, and spares while a closed connection is still being cleaned up.
+const LINES: u32 = 5;
 const MAX_REQUEST: u64 = 256 << 10;
 
 /// Kept in the profile folder while the game runs, so that a reopened launcher can answer again.

@@ -115,6 +115,59 @@ fn installs_a_version_from_mocked_servers_and_repairs_it() {
 
 // ---------- downloads ----------
 
+/// A release file as tools/site.ps1 writes it, signed with a made-up key.
+fn release(key: u8, version: &str, url: &str, zip: &[u8]) -> String {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use ed25519_dalek::{Signer, SigningKey};
+    let r = northstar_core::updates::Release { version: version.into(), notes: "Fixes".into(), file_name: format!("NorthstarClient-{version}-windows-x64.zip"), url: url.into(), size: zip.len() as u64, sha256: sha256(zip) };
+    let payload = serde_json::to_string(&r).unwrap();
+    let signature = STANDARD.encode(SigningKey::from_bytes(&[key; 32]).sign(payload.as_bytes()).to_bytes());
+    serde_json::to_string(&northstar_core::updates::Envelope { payload, signature }).unwrap()
+}
+fn sha256(b: &[u8]) -> String { use sha2::Digest; hex::encode(sha2::Sha256::digest(b)) }
+#[test]
+fn a_launcher_update_is_found_checked_and_saved() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use northstar_core::{error::Error, jobs::JobCtx, net::Http, settings::Privacy, updates};
+    let (t, m) = (Temp::new(), Mock::start());
+    let key = STANDARD.encode(ed25519_dalek::SigningKey::from_bytes(&[7; 32]).verifying_key().to_bytes());
+    let http = |on| Http::with_mock(std::sync::Arc::new(std::sync::RwLock::new(Privacy { update_checks: on, ..Default::default() })), m.base.clone());
+    let (h, ctx) = (http(true).with_release_key(&key), JobCtx::default());
+    let (feed, zip, at) = ("northstarclient.web.app/release.json", b"the new version".to_vec(), "https://github.com/x/y/releases/download/v9.9.9/a.zip");
+    let file = t.paths().root.join("updates").join("NorthstarClient-9.9.9-windows-x64.zip");
+    // Switched off, or a build without a key: nothing is asked.
+    assert!(updates::check(&http(false).with_release_key(&key), &ctx).is_err() && updates::check(&http(true), &ctx).is_err());
+    assert_eq!(m.hits(feed), 0);
+
+    m.on(feed, Canned::ok(release(7, "9.9.9", at, &zip)));
+    let r = updates::check(&h, &ctx).unwrap().unwrap();
+    assert_eq!((r.version.as_str(), r.notes.as_str()), ("9.9.9", "Fixes"));
+    // GitHub hands the download over to its file server. Anywhere else is refused, and so is a changed file.
+    let to = |u: &str| Canned { location: Some(u.into()), ..Canned::status(302, "") };
+    m.on("github.com/x/y/releases/download/v9.9.9/a.zip", to("https://evil.example/a.zip"));
+    assert!(matches!(updates::download(&h, &t.paths(), &r, &ctx), Err(Error::Blocked(_))) && !file.exists());
+    m.on("github.com/x/y/releases/download/v9.9.9/a.zip", to("https://release-assets.githubusercontent.com/a?sig=1"));
+    m.on("release-assets.githubusercontent.com/a", Canned::ok(b"the bad version".to_vec()));
+    assert!(matches!(updates::download(&h, &t.paths(), &r, &ctx), Err(Error::Integrity(_))) && !file.exists());
+    m.on("release-assets.githubusercontent.com/a", Canned::ok(zip.clone()));
+    assert_eq!(updates::download(&h, &t.paths(), &r, &ctx).unwrap(), file);
+    assert_eq!(std::fs::read(&file).unwrap(), zip);
+
+    // The same version is no news, another key is refused, and a signed file can't send the launcher elsewhere.
+    m.on(feed, Canned::ok(release(7, northstar_core::VERSION, at, &zip)));
+    assert_eq!(updates::check(&h, &ctx).unwrap(), None);
+    m.on(feed, Canned::ok(release(8, "9.9.9", at, &zip)));
+    assert!(matches!(updates::check(&h, &ctx), Err(Error::Integrity(_))));
+    m.on(feed, Canned::ok(release(7, "9.9.9", "https://evil.example/a.zip", &zip)));
+    assert!(matches!(updates::check(&h, &ctx), Err(Error::Blocked(_))));
+}
+/// What players get has to be able to find the next version.
+#[test]
+fn this_build_looks_for_updates() {
+    let h = northstar_core::net::Http::new(Default::default());
+    assert!(northstar_core::updates::configured(&h));
+    assert!(matches!(northstar_core::updates::open(release(7, "9.9.9", "https://github.com/a.zip", b"z").as_bytes(), h.release_key().unwrap()), Err(northstar_core::error::Error::Integrity(_))));
+}
 #[test]
 fn corrupt_truncated_and_redirected_downloads() {
     let (t, m) = (Temp::new(), Mock::start());

@@ -29,22 +29,28 @@ Keep the private key with the signing service or on its token. Never put it, its
 
 Both ways refuse a signature that Windows does not accept. If an antivirus program still reports the signed file, send it to the maker as a false alarm. For Microsoft Defender that is <https://www.microsoft.com/en-us/wdsi/filesubmission>.
 
-## Publish launcher updates
+## Launcher updates
 
-Update checks are switched off in this build. To switch them on, the project needs a server it controls and a signing key.
+When a player has agreed, the launcher reads `https://northstarclient.web.app/release.json` at start-up. The file says which version is the newest, and it is signed (Ed25519). The launcher knows only the public half of the key (`PUBLIC_KEY` in `core/src/updates.rs`). It refuses a file without a valid signature, a download from any host that is not in `RELEASE_HOSTS`, and a zip with the wrong size or checksum. It downloads the zip and opens its folder, but never runs it.
 
-1. Create an Ed25519 key pair on an offline computer. Keep the private key out of this repository and off the web server.
-2. In `core/src/updates.rs`, set `RELEASE_HOSTS` (host names), `ENDPOINT` (the HTTPS address of the release file) and `PUBLIC_KEY` (Base64 of the 32-byte public key).
-3. Raise `version` in the root `Cargo.toml`, then run `tools\package.ps1`.
-4. Publish the zip and a release file in this format:
+**The key.** The secret half is in Windows Credential Manager on the project's computer, never in this repository, at GitHub or on the website. Whoever has it can offer updates to every player. If it is lost, launchers that are already out there can't be told about new versions any more, so keep a copy somewhere else:
 
-```json
-{"payload": "{\"version\":\"0.3.0\",\"notes\":\"…\",\"file_name\":\"NorthstarClient-0.3.0-windows-x64.zip\",\"url\":\"https://…\",\"size\":123,\"sha256\":\"…\"}", "signature": "<Base64 Ed25519 signature of the payload text>"}
+```powershell
+.\tools\update-key.ps1 -Backup <file outside this folder>   # asks for a password
+.\tools\update-key.ps1 -Restore <file>                      # on a new computer
 ```
 
-The launcher rejects a release file without a valid signature, a download from any other host, and a file with the wrong size or checksum. It shows the release notes and lets the player decline. It downloads the zip and opens its folder, but never runs it.
+**A new version:**
+
+1. Raise `version` in the root `Cargo.toml`, and write what is new into the list "New in" in `website\index.html`. The launcher shows the same list.
+2. Run the tests, then `tools\package.ps1`. It stops if the program contains the name of a folder on your computer.
+3. Publish the zip as a GitHub release.
+4. Run `tools\site.ps1 -DownloadUrl <address of the zip at GitHub>`. It compares the hosted file with yours and writes the signed `website\release.json`.
+5. Deploy the website. From then on, launchers see the new version.
 
 ## Website
+
+The player badge needs a list: a Firebase Realtime Database whose rules are in `badges.rules.json`. Its address is `ADDRESS` in `core\src\badges.rs`. While that is `None`, the launcher does not offer the badge. The rules let nobody page through the list, but they can't check who writes: someone could remove another player's entry until it is written again (at most 5 minutes). Nobody can give a badge to others, because every game checks the proof.
 
 `website\` is a finished folder of static files. It needs no build step, loads nothing from other servers and has no analytics. It is online at https://northstarclient.web.app, on Firebase Hosting (project ID `northstar-launcher`, free plan), with the settings in `firebase.json`. The first address, https://northstar-launcher.web.app, sends visitors there (`website-moved\`). Any other static web host works too, but then change the host named in `website\privacy.html`.
 
@@ -65,7 +71,7 @@ The page says "Windows build coming soon" until there is a signed file to downlo
 2. Run `.\tools\site.ps1 -DownloadUrl https://…/NorthstarClient-<version>-windows-x64.zip`
 3. Upload `website\` again.
 
-The script downloads the hosted file once. The button appears only if `NorthstarClient.exe` has a valid signature and the hosted file is the one in `dist\`. It also writes the version, date, size and checksum.
+For a release without a signature, add `-Unsigned`. The page then warns about it. The script downloads the hosted file once. The button appears only if `NorthstarClient.exe` has a valid signature and the hosted file is the one in `dist\`. It also writes the version, date, size and checksum.
 
 ### Write about a new version
 

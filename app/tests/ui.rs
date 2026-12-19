@@ -238,6 +238,77 @@ fn privacy_switch_stops_the_catalogue_and_is_saved() {
 }
 
 #[test]
+fn new_versions_are_offered_after_a_yes() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use ed25519_dalek::{Signer, SigningKey};
+    let _turn = turn();
+    let k = SigningKey::from_bytes(&[7; 32]);
+    let key = STANDARD.encode(k.verifying_key().to_bytes());
+    let r = northstar_core::updates::Release { version: "9.9.9".into(), notes: "\u{2022} Star badges next to the names of NorthstarClient players.\n\u{2022} Fixes for Minecraft 26.4.".into(), file_name: "a.zip".into(), url: "https://github.com/x/a.zip".into(), size: 1, sha256: "0".repeat(64) };
+    let payload = serde_json::to_string(&r).unwrap();
+    let signature = STANDARD.encode(k.sign(payload.as_bytes()).to_bytes());
+    let file = serde_json::to_string(&northstar_core::updates::Envelope { payload, signature }).unwrap();
+    let saved = |t: &Temp| -> Settings { serde_json::from_slice(&std::fs::read(t.paths().settings()).unwrap()).unwrap() };
+    let (ask, news, feed) = ("Tell you about new versions?", "NorthstarClient 9.9.9 is available", "northstarclient.web.app/release.json");
+    for yes in [false, true] {
+        let (t, m) = (Temp::new(), mock());
+        m.on(feed, Canned::ok(file.clone()));
+        let id = furnish(&t);
+        let open = |s: Settings| { let mut h = start_with(&t, &m, [1180.0, 760.0], s, |h| h.with_release_key(&key), Arc::new(MemorySecrets::default())); loaded(&mut h, id); h };
+        let mut h = open(Settings::default());
+        wait_for(&mut h, ask);
+        assert_eq!(m.hits(feed), 0, "nothing is asked before the answer");
+        if yes { shot(&mut h, "32-update-question"); named(&h, "update question"); in_bounds(&h, "update question"); }
+        click(&mut h, Role::Button, if yes { "Yes, tell me" } else { "No thanks" });
+        assert_eq!((saved(&t).update_asked, saved(&t).privacy.update_checks), (true, yes));
+        if yes {
+            wait_for(&mut h, news);
+            shot(&mut h, "33-update-found");
+            in_bounds(&h, "update found");
+        }
+        drop(h);
+        // The next start remembers the answer.
+        let mut h = open(saved(&t));
+        assert!(h.query_by_label(ask).is_none(), "it is asked once");
+        if !yes { assert_eq!(m.hits(feed), 0); continue; }
+        wait_for(&mut h, news);
+        click(&mut h, Role::Button, "Not now");
+        assert!(h.query_by_label(news).is_none() && saved(&t).deferred_update.as_deref() == Some("9.9.9"));
+    }
+}
+#[test]
+fn the_badge_is_asked_about_once() {
+    let _turn = turn();
+    let saved = |t: &Temp| -> Settings { serde_json::from_slice(&std::fs::read(t.paths().settings()).unwrap()).unwrap() };
+    for (answer, on) in [("No thanks", false), ("Show my badge", true)] {
+        let (t, m) = (Temp::new(), mock());
+        let id = furnish(&t);
+        let mut h = start_with(&t, &m, [1180.0, 760.0], Settings::default(), |h| h.with_badges("https://badges.example.test"), Arc::new(MemorySecrets::default()));
+        loaded(&mut h, id);
+        wait_for(&mut h, "Show a star badge next to your name?");
+        if on { shot(&mut h, "30-badge-question"); named(&h, "badge question"); in_bounds(&h, "badge question"); }
+        click(&mut h, Role::Button, answer);
+        assert!(h.query_by_label("Show a star badge next to your name?").is_none(), "it is asked once");
+        assert_eq!((saved(&t).badge_asked, saved(&t).privacy.badges), (true, on));
+        if !on { continue; }
+        // The same switch, with what it sends, is on the privacy page.
+        click(&mut h, Role::Tab, "Settings");
+        click(&mut h, Role::Tab, "Privacy");
+        h.get_by_label_contains("your player ID and a proof").scroll_to_me();
+        h.run_steps(20);
+        shot(&mut h, "31-badge-privacy");
+        click(&mut h, Role::Button, "Disable all optional services");
+        assert!(!saved(&t).privacy.badges);
+        assert_eq!(m.hits("badges.example.test"), 0, "the launcher itself never asks");
+    }
+    // Without a list, nothing is offered.
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings::default());
+    loaded(&mut h, id);
+    assert!(h.query_by_label("Show a star badge next to your name?").is_none());
+}
+#[test]
 fn keyboard_only_navigation_and_key_binds() {
     let _turn = turn();
     let (t, m) = (Temp::new(), mock());
@@ -699,6 +770,15 @@ fn changes_wait_while_the_game_runs_and_apply_when_it_closes() {
     h.state_mut().open_profile(id, Tab::Mods);
     h.run_steps(6);
     wait_for(&mut h, "Applied after Minecraft closes");
+    h.state().be.set_place(id, Some(northstar_core::launch::Place::World("Saturday".into())));
+    h.run_steps(4);
+    assert!(h.query_by_label_contains("goes back to your world").is_some());
+    // The stand-in has no window that could be closed. That is said, and the game is left alone.
+    click(&mut h, Role::Button, "Restart Minecraft now");
+    wait_for(&mut h, "Windows could not ask the game to close");
+    assert!(game.try_wait().unwrap().is_none());
+    // As the in-game button does it.
+    h.state().be.plan_restart(id).unwrap();
     shot(&mut h, "32-pending");
     named(&h, "pending");
     assert!(jar.is_file() && !p.game_dir(&paths).join("mods/aaaaaaaa-2.1.0.jar").exists());
@@ -709,14 +789,48 @@ fn changes_wait_while_the_game_runs_and_apply_when_it_closes() {
     wait(&mut h, "applied changes", move |_| new.is_file());
     wait(&mut h, "an empty queue", |h| h.query_by_label("Cancel all pending changes").is_none());
     assert!(!jar.exists());
+    wait(&mut h, "the next start", |h| h.state().jobs.iter().any(|j| j.title.starts_with("Launch ")));
     shot(&mut h, "33-applied");
     // The switch is there, and says why it can't be used with this version.
     h.state_mut().open_profile(id, Tab::Settings);
     h.run_steps(4);
+    h.get_by_role_and_label(Role::CheckBox, "NorthstarClient menu background");
+    h.get_by_role_and_label(Role::CheckBox, "See the stars");
     h.get_by_role_and_label(Role::CheckBox, "In-game mod screen").scroll_to_me();
     h.run_steps(20);
     shot(&mut h, "34-companion-switch");
     named(&h, "companion switch");
+}
+#[test]
+fn the_far_view_brings_its_memory() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    let now = || profile::load_all(&t.paths()).0.into_iter().find(|p| p.id == id).unwrap();
+    let mut p = now();
+    (p.game_version, p.memory_mb) = ("1.21.11".into(), 2048);
+    profile::save(&t.paths(), &p).unwrap();
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings { selected_profile: Some(id), ..Default::default() });
+    loaded(&mut h, id);
+    h.state_mut().open_profile(id, Tab::Settings);
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::CheckBox, "See the stars").scroll_to_me();
+    h.run_steps(20);
+    let most = northstar_core::settings::max_memory_mb(northstar_core::sys::total_memory_mb());
+    let want = northstar_core::companion::FAR_MB.min(most);
+    if want == northstar_core::companion::FAR_MB { assert!(h.query_by_label_contains("raises the memory limit").is_some()); }
+    assert!(h.query_by_label_contains("Needs See the stars").is_some());
+    click(&mut h, Role::CheckBox, "See the stars");
+    h.run_steps(4);
+    assert!(h.query_by_label_contains("Needs See the stars").is_none());
+    click(&mut h, Role::CheckBox, "Keep visited land in view");
+    h.run_steps(4);
+    shot(&mut h, "35-see-the-stars");
+    named(&h, "see the stars");
+    assert!(!now().stars, "nothing is saved yet");
+    click(&mut h, Role::Button, "Save changes");
+    wait(&mut h, "the saved profile", |_| now().stars && now().keep_land);
+    assert_eq!(now().memory_mb, want.max(2048));
 }
 #[test]
 fn a_broken_profile_is_rescued() {

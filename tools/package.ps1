@@ -6,8 +6,16 @@ param([string]$Thumbprint, [string]$Signed)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 . .\env.ps1
+# Rust writes the full path of every source file into the program, and with it the name of the Windows user.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+$env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$env:USERPROFILE=home", "--remap-path-prefix=$PWD=northstar", "--remap-path-prefix=$cargoHome=cargo") -join [char]0x1f
 cargo build --release --locked -p northstar
 if ($LASTEXITCODE) { throw 'The build failed.' }
+$bytes = [IO.File]::ReadAllBytes("$PWD\target\release\NorthstarClient.exe")
+foreach ($e in [Text.Encoding]::GetEncoding(28591), [Text.Encoding]::Unicode) {
+    $text = $e.GetString($bytes).Replace('/', '\')
+    foreach ($p in "$PWD", $env:USERPROFILE, "\Users\$env:USERNAME\") { if ($text.IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "The program contains the folder '$p'." } }
+}
 $meta = cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-gnu | ConvertFrom-Json
 if ($LASTEXITCODE) { throw 'cargo metadata failed.' }
 $version = ($meta.packages | Where-Object name -eq 'northstar').version

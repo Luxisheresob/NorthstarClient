@@ -23,6 +23,8 @@ impl App {
             self.hero(ui, &p);
             ui.add_space(18.0);
             self.rescue_banner(ui, &p);
+            // One question at a time.
+            if !self.update_card(ui) { self.badge_question(ui); }
             ui.horizontal(|ui| {
                 subheading(ui, "Profiles");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

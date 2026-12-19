@@ -1,13 +1,14 @@
-# Builds the in-game mod screen (companion/) into core/assets/, one JAR for each Minecraft version that is supported.
+# Builds the in-game mod (companion/) into core/assets/, one JAR for each Minecraft version that is supported.
 # Needs JDK 21 or newer. Nothing is downloaded: every file is taken from programs that are installed on this computer.
-#   26.3     the client as Mojang ships it, which is readable
+#   26.3, 26.4  the clients as Mojang ships them, which are readable
 #   1.21.11  files that Fabric Loom keeps after any mod project for 1.21.11 with Mojang's names was built once:
 #            the renamed game, the name table, and Fabric's tiny-remapper, which turns the names back afterwards
-# Usage: companion.ps1 [-Game 26.3,1.21.11]
+# Usage: companion.ps1 [-Game 26.4,26.3,1.21.11]
 param(
-    [string[]]$Game = @('26.3', '1.21.11'),
+    [string[]]$Game = @('26.4', '26.3', '1.21.11'),
     [string]$Jdk = 'C:\Program Files\Java\jdk-25.0.4',
     [string]$Minecraft = "$env:APPDATA\.minecraft",
+    [string]$Shared = "$env:LOCALAPPDATA\Northstar\shared",
     [string]$Loader = "$env:LOCALAPPDATA\Northstar\shared\libraries",
     [string]$Gradle = "$env:USERPROFILE\.gradle\caches",
     # Builds the test driver into target/ instead.
@@ -27,13 +28,17 @@ foreach ($g in $Game) {
     $work = "$root\target\companion\$g-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
     New-Item -ItemType Directory -Force "$work\classes" | Out-Null
     Copy-Item "$source\src" "$work\src" -Recurse
-    $mapped = Test-Path $renames
-    if ($mapped) {
+    # Versions before 26 ship with shortened names.
+    $mapped = $g -like "1.*"
+    if (-not $Driver -and (Test-Path "$root\companion\versions\$g")) { Copy-Item "$root\companion\versions\$g\*" "$work\src" -Recurse -Force }
+    if (Test-Path $renames) {
         $pairs = [IO.File]::ReadAllLines($renames) | Where-Object { $_ -match ' => ' -and $_ -notmatch '^#' } | ForEach-Object { , ($_ -split ' => ', 2) }
         foreach ($f in Get-ChildItem "$work\src" -Recurse -Filter *.java) { $t = [IO.File]::ReadAllText($f.FullName); foreach ($p in $pairs) { $t = $t.Replace($p[0], $p[1]) }; [IO.File]::WriteAllText($f.FullName, $t) }
+    }
+    if ($mapped) {
         $client = Find-One "$Gradle\fabric-loom\minecraftMaven\net\minecraft\minecraft-merged" "minecraft-merged-$g-*.jar"
         $names = (Get-ChildItem "$Gradle\fabric-loom\$g" -Recurse -Filter mappings.tiny | Select-Object -First 1).FullName
-    } else { $client = "$Minecraft\versions\$g\$g.jar" }
+    } else { $client = "$Minecraft\versions\$g\$g.jar", "$Shared\versions\$g\$g.jar" | Where-Object { Test-Path $_ } | Select-Object -First 1; if (-not $client) { throw "Missing: Minecraft $g" } }
     foreach ($f in "$Jdk\bin\javac.exe", $client, "$Minecraft\libraries") { if (-not (Test-Path $f)) { throw "Missing: $f" } }
     $cp = @($client) + @(Get-ChildItem $Loader, "$Minecraft\libraries" -Recurse -Filter *.jar | Where-Object { $_.Name -notmatch 'natives' -and $_.Name -notmatch '^intermediary' } | ForEach-Object FullName)
     Invoke-Tool 'javac.exe' "$work\javac.txt" (@('--release', '21', '-encoding', 'UTF-8', '-proc:none', '-nowarn', '-d', "$work\classes", '-cp', (($cp | Select-Object -Unique) -join ';')) + @(Get-ChildItem "$work\src" -Recurse -Filter *.java | ForEach-Object FullName))

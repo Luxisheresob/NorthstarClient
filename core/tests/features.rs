@@ -440,7 +440,7 @@ fn benchmark_setup_is_temporary() {
     let (prep, extra) = bench::prepare(&paths, &p, &s, None).unwrap();
     let o = fs::read_to_string(g.join("options.txt")).unwrap();
     assert!(o.contains("renderDistance:12") && o.contains("maxFps:260") && o.contains("fov:0.5"));
-    assert!(extra.jvm[0].starts_with("-XX:StartFlightRecording=") && extra.world.is_some());
+    assert!(extra.jvm[0].starts_with("-XX:StartFlightRecording=") && matches!(extra.enter, Some(northstar_core::launch::Place::World(_))));
     assert_eq!(bench::worlds(&paths, &p), ["World"], "the copy is not offered as a world");
     drop(prep);
     assert_eq!(fs::read_to_string(g.join("options.txt")).unwrap(), "renderDistance:9\nmaxFps:60\nfov:0.5\n");

@@ -3,6 +3,7 @@ pub mod access;
 pub mod account;
 pub mod archive;
 pub mod backup;
+pub mod badges;
 pub mod bench;
 pub mod cache;
 pub mod companion;

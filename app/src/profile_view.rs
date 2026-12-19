@@ -248,7 +248,7 @@ impl App {
         let pal = self.pal;
         let mut d = self.details.draft.clone().unwrap_or_else(|| p.clone());
         // Fields that other actions may have changed meanwhile are not part of this form.
-        (d.last_played, d.play_seconds, d.pending_options, d.renderer_trial) = (p.last_played, p.play_seconds, p.pending_options.clone(), p.renderer_trial.clone());
+        (d.last_played, d.play_seconds, d.pending_options, d.renderer_trial, d.menu_plain) = (p.last_played, p.play_seconds, p.pending_options.clone(), p.renderer_trial.clone(), p.menu_plain);
         page(ui, "profile-settings", |ui| {
             let mut ok = true;
             subheading(ui, "Version");
@@ -297,7 +297,10 @@ impl App {
             row(ui, &pal, "Start in full screen", "", |ui| switch(ui, &pal, &mut d.fullscreen, "Start in full screen"));
             ui.add_enabled_ui(!d.fullscreen, |ui| row(ui, &pal, "Window size", "Width and height in pixels.", |ui| { ui.add(egui::DragValue::new(&mut d.window.1).range(480..=4320)).accessible_name("Window height"); ui.label("by"); ui.add(egui::DragValue::new(&mut d.window.0).range(640..=7680)).accessible_name("Window width"); }));
 
-            subheading(ui, "While you play");
+            subheading(ui, "In the game");
+            self.stars_row(ui, &mut d);
+            self.land_row(ui, &mut d);
+            self.menu_row(ui, &mut d);
             self.companion_row(ui, &mut d);
 
             ui.add_space(6.0);
@@ -306,6 +309,8 @@ impl App {
                 if primary_if(ui, &pal, ok && changed, "Save changes").clicked() {
                     if self.job_for(p.id).is_some() { self.toast(false, "Wait until the current task for this profile has finished"); } else {
                         d.name = d.name.trim().into();
+                        // Switched on again: show it, whatever was chosen in the game before.
+                        if d.menu && !p.menu { d.menu_plain = false; }
                         if self.profiles.iter().any(|q| q.id != d.id && q.name.eq_ignore_ascii_case(&d.name)) { let others: Vec<_> = self.profiles.iter().filter(|q| q.id != d.id).cloned().collect(); d.name = profile::unique_name(&others, &d.name); }
                         self.store(d.clone());
                         self.details.updates = None;

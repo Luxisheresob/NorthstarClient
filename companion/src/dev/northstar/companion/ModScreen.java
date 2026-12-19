@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
@@ -34,7 +35,7 @@ public final class ModScreen extends Screen {
 
     private final Screen parent;
     private Rows list, side;
-    private Button act, visible, clear, before, after, stop, cancelAll;
+    private Button act, visible, clear, before, after, stop, cancelAll, restart;
     private EditBox search;
     private int sideX, typed = -1, request;
     private boolean loading, wide;
@@ -43,6 +44,8 @@ public final class ModScreen extends Screen {
 
     public ModScreen(Screen parent) { super(Component.literal("Mods")); this.parent = parent; }
 
+    /** False when the game was started only for the background of the menus. */
+    public static boolean offered() { return !"off".equals(System.getenv("NORTHSTAR_MODS")); }
     /** The button in the pause menu and on the title screen. */
     public static Button opener(Screen from) {
         return Button.builder(Component.literal("Mods"), b -> Minecraft.getInstance().gui.setScreen(new ModScreen(from))).bounds(from.width - 66, 6, 60, 20).tooltip(Tooltip.create(Component.literal("NorthstarClient: find mods and manage this profile"))).build();
@@ -96,7 +99,7 @@ public final class ModScreen extends Screen {
             }
             int bw = font.width("Clear selection") + 8, vw = font.width("Select visible") + 8;
             // Small windows get one more line.
-            if (find && 8 + 188 + 4 + vw + 2 + bw > right) { y += 20; right = width - 8; }
+            if (find && 8 + 188 + 4 + vw + 2 + bw > right) y += 20;
             clear = addRenderableWidget(button("Clear selection", right - bw, y, bw, () -> { if (tab == 0) Shop.picks().clear(); else Shop.removals.clear(); fill(false); }));
             visible = addRenderableWidget(button("Select visible", right - bw - 2 - vw, y, vw, this::selectVisible));
             y += 20;
@@ -118,7 +121,8 @@ public final class ModScreen extends Screen {
         int px = wide ? sideX + 4 : width - 8 - 108, pw = wide ? panel - 8 : 108;
         cancelAll = addRenderableWidget(button("Cancel all", px, height - 22, pw, () -> Shop.ask(Shop.op("cancel_all"), a -> { Shop.say(true, "Nothing is pending any more."); Shop.refresh(); })));
         stop = addRenderableWidget(button("Stop download", px, height - 22, pw, () -> Shop.ask(Shop.op("stop_download"), a -> Shop.refresh())));
-        if (!wide && tab != 2) { cancelAll.visible = stop.visible = false; }
+        restart = addRenderableWidget(button("Restart now", wide ? px : px - 4 - 92, wide ? height - 42 : height - 22, wide ? pw : 92, this::restart));
+        if (!wide && tab != 2) { cancelAll.visible = stop.visible = false; restart.visible = false; }
 
         Shop.refresh();
         fill(true);
@@ -139,6 +143,8 @@ public final class ModScreen extends Screen {
         typed = -1;
         if (tab != 0 || !Shop.online()) return;
         if (!force && results != null && resultsFor.equals(query())) { fill(false); return; }
+        // What is listed for another kind or source must not be picked as one of these.
+        if (results != null && !resultsFor.startsWith(Shop.source + "|" + Shop.kind + "|")) { results = null; fill(true); }
         String q = query();
         JsonObject o = Shop.op("search");
         o.addProperty("source", Shop.source == 0 ? "modrinth" : "curated");
@@ -183,6 +189,19 @@ public final class ModScreen extends Screen {
     private void act() {
         if (tab == 0) minecraft.gui.setScreen(ReviewScreen.install(this, new ArrayList<>(Shop.picks().values()), null));
         else minecraft.gui.setScreen(ReviewScreen.remove(this, new ArrayList<>(Shop.removals)));
+    }
+
+    /** Mods are built into the game while it starts. So it closes, the launcher puts the changes in place, and it comes back here. */
+    private void restart() {
+        int n = Shop.pendingCount();
+        String back = Place.name();
+        String what = "Minecraft closes" + (back.equals("your world") ? " and saves your world" : "") + ". " + (n == 1 ? "1 change is" : n + " changes are") + " put in place, and the game starts again" + (back.isEmpty() ? "" : ", straight back to " + back) + ". It takes as long as a normal start.";
+        Minecraft.getInstance().gui.setScreen(new ConfirmScreen(yes -> {
+            if (!yes) { Minecraft.getInstance().gui.setScreen(this); return; }
+            JsonObject q = Place.here();
+            q.addProperty("op", "restart");
+            Shop.ask(q, a -> Minecraft.getInstance().stop(), w -> { Minecraft.getInstance().gui.setScreen(this); Shop.say(false, w); });
+        }, Component.literal("Restart with your changes?"), Component.literal(what), Component.literal("Restart now"), Component.literal("Keep playing")));
     }
 
     private void fill(boolean top) {
@@ -288,7 +307,7 @@ public final class ModScreen extends Screen {
         for (JsonElement e : Shop.pending("add")) rows.add(change(e.getAsJsonObject(), "+ ", Rows.GOOD, Shop.text(e.getAsJsonObject(), "replaces").isEmpty() ? "" : "Replaces " + Shop.text(e.getAsJsonObject(), "replaces")));
         for (JsonElement e : Shop.pending("remove")) rows.add(change(e.getAsJsonObject(), "- ", Rows.BAD, ""));
         for (JsonElement e : Shop.pending("enable")) rows.add(change(e.getAsJsonObject(), "On: ", Rows.SKY, ""));
-        if (rows.isEmpty()) rows.add(Rows.words("Nothing is waiting. Mods you choose are downloaded now and added after Minecraft restarts.", Rows.DIM, 0));
+        if (rows.isEmpty()) rows.add(Rows.words("Nothing is waiting. Mods you choose are downloaded now. One button then restarts Minecraft with them and brings you back here.", Rows.DIM, 0));
         return rows;
     }
     private Rows.Row change(JsonObject o, String sign, int color, String extra) {
@@ -332,11 +351,11 @@ public final class ModScreen extends Screen {
             if (back) look(false);
         }
         int n = tab == 0 ? Shop.picks().size() : Shop.removals.size();
-        boolean on = Shop.online();
+        boolean on = Shop.online(), offered = on && !Shop.busy() && Shop.pendingCount() > 0;
         if (act != null) { act.active = on && n > 0 && !(tab == 0 && Shop.busy()); act.setMessage(Component.literal(tab == 0 ? "Review download (" + n + ")" : "Review removal (" + n + ")")); }
         if (tab != 2) { visible.active = on; clear.active = n > 0; }
         if (after != null && tab == 0) { long pages = Shop.number(results, "pages"); after.active = on && !loading && Shop.page + 1 < pages; before.active = on && !loading && Shop.page > 0; }
-        if (wide || tab == 2) { stop.visible = Shop.busy(); cancelAll.visible = !stop.visible; cancelAll.active = on && Shop.pendingCount() > 0; }
+        if (wide || tab == 2) { stop.visible = Shop.busy(); cancelAll.visible = !stop.visible; cancelAll.active = on && Shop.pendingCount() > 0; restart.visible = offered; }
     }
     /** Update the labels of the shown results after the queue changed. */
     private void relabel() {
@@ -361,11 +380,11 @@ public final class ModScreen extends Screen {
         if (wide) {
             int n = Shop.pendingCount();
             write(g, font, n == 0 ? "Pending changes" : "Pending changes (" + n + ")", sideX + 6, 51, n == 0 ? Rows.SOFT : Rows.STAR, width - 12);
-            write(g, font, n == 0 ? "" : "Restart to apply mods", sideX + 6, 61, Rows.DIM, width - 12);
+            write(g, font, n == 0 ? "" : "Mods load after a restart", sideX + 6, 61, Rows.DIM, width - 12);
             progress(g, sideX + 6, height - 66, width - 14);
         } else if (tab == 2) progress(g, 8, height - 22, width - 126);
         // Messages, or what the list shows.
-        int right = act == null ? width - 126 : tab == 0 ? before.getX() - 4 : act.getX() - 4;
+        int right = tab == 2 ? (Shop.pendingCount() > 0 ? restart : cancelAll).getX() - 4 : act == null ? width - 126 : tab == 0 ? before.getX() - 4 : act.getX() - 4;
         if (tab == 2 && Shop.busy()) return;
         String note = Shop.note();
         if (!note.isEmpty()) {

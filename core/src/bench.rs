@@ -96,7 +96,7 @@ pub fn prepare(paths: &Paths, p: &Profile, s: &Setup, data_version: Option<u32>)
     atomic_write(&prep.options, o.render().as_bytes())?;
     let jfc = prep.work.join("settings.jfc");
     atomic_write(&jfc, format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration version=\"2.0\"><event name=\"{EVENT}\"><setting name=\"enabled\">true</setting><setting name=\"period\">1 s</setting></event></configuration>\n").as_bytes())?;
-    let extra = Extra { jvm: vec![format!("-XX:StartFlightRecording=filename={},settings={},dumponexit=true", prep.recording.display(), jfc.display())], world: Some(COPY.into()), window: Some(s.window), keep_out: false };
+    let extra = Extra { jvm: vec![format!("-XX:StartFlightRecording=filename={},settings={},dumponexit=true", prep.recording.display(), jfc.display())], enter: Some(crate::launch::Place::World(COPY.into())), window: Some(s.window), keep_out: false };
     Ok((prep, extra))
 }
 

@@ -16,7 +16,7 @@ import net.minecraft.client.Minecraft;
  * come from the launcher through the environment of this process. Nothing received from a server ever gets here.
  */
 final class Link {
-    static final Link MAIN = new Link("main"), PICTURES = new Link("pictures");
+    static final Link MAIN = new Link("main"), PICTURES = new Link("pictures"), BADGES = new Link("badges");
     private static final int PROTOCOL = 1, LIMIT = 8 << 20;
 
     private final ExecutorService worker;

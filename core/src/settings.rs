@@ -27,12 +27,14 @@ pub struct Privacy {
     pub update_checks: bool,
     /// Allow requests to the access service, if the build has one. Only used when the player presses a button there.
     pub access: bool,
+    /// Show others on a server that this player uses NorthstarClient, and look up who else does.
+    pub badges: bool,
 }
 impl Default for Privacy {
-    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true } }
+    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true, badges: false } }
 }
 impl Privacy {
-    pub fn all_off() -> Self { Privacy { modrinth: false, images: false, auto_mod_updates: false, curated: false, update_checks: false, access: false } }
+    pub fn all_off() -> Self { Privacy { modrinth: false, images: false, auto_mod_updates: false, curated: false, update_checks: false, access: false, badges: false } }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -60,6 +62,10 @@ pub struct Settings {
     pub msa_client_id: String,
     pub deferred_update: Option<String>,
     pub selected_profile: Option<uuid::Uuid>,
+    /// The player has answered whether they want the badge.
+    pub badge_asked: bool,
+    /// The player has answered whether to look for new versions of the launcher.
+    pub update_asked: bool,
     pub privacy: Privacy,
 }
 
@@ -68,7 +74,7 @@ impl Default for Settings {
         Settings {
             schema: 1, memory_mb: default_memory_mb(sys::total_memory_mb()), jvm_args: String::new(), window: (1280, 720), fullscreen: false,
             show_snapshots: false, after_launch: AfterLaunch::KeepOpen, contrast: Contrast::System, motion: Motion::System, text_scale: 1.0,
-            show_activity: true, show_monitor: true, keep_out: true, parallel_downloads: 8, msa_client_id: String::new(), deferred_update: None, selected_profile: None,
+            show_activity: true, show_monitor: true, keep_out: true, parallel_downloads: 8, msa_client_id: String::new(), deferred_update: None, selected_profile: None, badge_asked: false, update_asked: false,
             privacy: Privacy::default(),
         }
     }
@@ -148,7 +154,7 @@ mod tests {
     #[test]
     fn telemetry_is_off_by_default() {
         let p = Privacy::default();
-        assert!(!p.update_checks && !p.auto_mod_updates);
-        for s in [crate::net::Service::ModrinthImages, crate::net::Service::CuratedList, crate::net::Service::LauncherUpdates] { assert!(!s.enabled(&Privacy::all_off())); }
+        assert!(!p.update_checks && !p.auto_mod_updates && !p.badges);
+        for s in [crate::net::Service::ModrinthImages, crate::net::Service::CuratedList, crate::net::Service::LauncherUpdates, crate::net::Service::Badges] { assert!(!s.enabled(&Privacy::all_off())); }
     }
 }

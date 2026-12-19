@@ -95,7 +95,7 @@ final class ReviewScreen extends Screen {
             if (!more.isEmpty() || !extra.isEmpty()) rows.add(Rows.words("Optional. Suggested by the authors, not needed.", Rows.STAR, 0));
             for (String id : extra) rows.add(Rows.choice("Included in the list above", "Untick to leave it out", true, () -> { extra.remove(id); check(); }));
             for (JsonElement e : more) { JsonObject o = e.getAsJsonObject(); String id = Shop.text(o, "project"); if (!extra.contains(id)) rows.add(Rows.choice(Shop.text(o, "title"), "Suggested for " + Shop.text(o, "for"), false, () -> { extra.add(id); check(); })); }
-            rows.add(Rows.words(restart ? "Minecraft can't load or unload mods while it runs. The files are downloaded and checked now, and put in place after you close the game. If that fails, everything is put back." : "Minecraft can load resource packs while it runs. After the download you can choose \"Use now\" in the list of pending changes.", Rows.SOFT, 0));
+            rows.add(Rows.words(restart ? "Minecraft can't load or unload mods while it runs. The files are downloaded and checked now, and put in place when the game restarts. \"Restart now\" does that and brings you back. If it fails, everything is put back." : "Minecraft can load resource packs while it runs. After the download you can choose \"Use now\" in the list of pending changes.", Rows.SOFT, 0));
             if (restart) rows.add(Rows.words("Mods can run any code on your computer. Only take what you trust.", Rows.SOFT, 0));
             ready = Shop.list(plan, "problems").isEmpty() && (!items.isEmpty() || !Shop.list(plan, "enable").isEmpty());
             label = "Download (" + Shop.size(Shop.number(plan, "size")) + ")";

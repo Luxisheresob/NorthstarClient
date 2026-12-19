@@ -9,7 +9,7 @@ use northstar_core::companion::{self, Desk, Host};
 use northstar_core::content::{self, ContentKind};
 use northstar_core::ipc::{Address, Line};
 use northstar_core::jobs::{JobCtx, Jobs};
-use northstar_core::launch::{self, Extra, Session};
+use northstar_core::launch::{self, Extra, Place, Session};
 use northstar_core::loaders::{self, Loader, LoaderKind};
 use northstar_core::net::Http;
 use northstar_core::paths::{Paths, now_unix, write_json};
@@ -17,10 +17,12 @@ use northstar_core::profile::{self, Profile};
 use northstar_core::{install, java, options, pending};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
-struct Lobby(Jobs);
+/// Where the player was last, and how often a restart was asked for.
+type Last = Arc<Mutex<(Option<Place>, u32)>>;
+struct Lobby(Jobs, Last);
 impl Host for Lobby {
     fn jobs(&self) -> &Jobs { &self.0 }
     fn icon(&self, url: &str) -> Option<(u32, u32, Vec<u8>)> {
@@ -28,6 +30,8 @@ impl Host for Lobby {
         Some((32, 32, (0..32 * 32).flat_map(|i| { let (x, y) = (i % 32, i / 32); let edge = (x - 16i32).abs() + (y - 16i32).abs() < 12; if edge { [255, 235, 190, 255] } else { [(n >> 16 & 127) as u8 + 60, (n >> 8 & 127) as u8 + 50, (n & 127) as u8 + 70, 255] } }).collect()))
     }
     fn changed(&self, _: uuid::Uuid) {}
+    fn place(&self, _: uuid::Uuid, at: Option<Place>) { self.1.lock().unwrap().0 = at; }
+    fn restart(&self, _: uuid::Uuid) -> northstar_core::Result<()> { self.1.lock().unwrap().1 += 1; Ok(()) }
 }
 
 fn jar(id: &str, name: &str) -> Vec<u8> {
@@ -87,16 +91,22 @@ fn curated(paths: &Paths, game: &str) {
     write_json(&northstar_core::curated::cache_file(paths), &json!({"refreshed": now_unix(), "commit": "0".repeat(40), "changed": "2026-12-01T00:00:00Z", "tree": tree, "entries": entries})).unwrap();
 }
 
-struct Live { paths: Paths, game: Http, shop: Http, driver: PathBuf }
+struct Live { paths: Paths, game: Http, shop: Http, driver: PathBuf, last: Last, enter: std::cell::RefCell<Option<Place>> }
 impl Live {
-    fn line(&self, p: &Profile, a: &Address) -> Line { Line::open(a, Desk::new(self.paths.clone(), self.shop.clone(), p.id, 4, Arc::new(Lobby(Jobs::default()))).handler()).unwrap() }
+    fn line(&self, p: &Profile, a: &Address) -> Line {
+        let (paths, shop, host) = (self.paths.clone(), self.shop.clone(), Arc::new(Lobby(Jobs::default(), self.last.clone())));
+        Line::open(a, if p.companion { Desk::new(paths, shop, p.id, 4, host) } else { Desk::menu_only(paths, shop, p.id, host) }.handler()).unwrap()
+    }
     fn play(&self, p: &mut Profile, inst: &install::Installed, j: &java::JavaInstall, turn: &str) -> northstar_core::Result<launch::Exit> {
-        let mut extra = Extra { jvm: companion::install(&self.paths, &p.game_version)?, keep_out: true, ..Default::default() };
+        let mut extra = Extra { jvm: companion::install(&self.paths, &p.game_version)?, keep_out: true, enter: self.enter.borrow().clone(), ..Default::default() };
         extra.jvm[0].push_str(&format!(";{}", self.driver.display()));
         let a = Address::new();
         let mut line = Some(self.line(p, &a));
-        let mut spec = launch::build_spec_with(&self.paths, p, inst, &j.exe(), &Session::demo_for_smoke_test(), "", &extra)?;
+        let mut who = Session::demo_for_smoke_test();
+        if turn == "guest" { who.name = "Guest".into(); }
+        let mut spec = launch::build_spec_with(&self.paths, p, inst, &j.exe(), &who, "", &extra)?;
         spec.env = a.env();
+        spec.env.extend(companion::env(p, northstar_core::badges::on(&self.shop)));
         assert!(!spec.display().contains(&a.key), "the key must not be in the command line");
         spec.env.push(("NORTHSTAR_DRIVER".into(), turn.into()));
         launch::prepare(&self.paths, inst, &spec)?;
@@ -108,6 +118,10 @@ impl Live {
         let t = Instant::now();
         while !w.is_finished() {
             std::thread::sleep(Duration::from_millis(200));
+            if g.join("close-me").exists() {
+                std::fs::remove_file(g.join("close-me")).unwrap();
+                println!("asked to close: {:?}", launch::Running::ask_to_close(&self.paths, p.id));
+            }
             if g.join("close-launcher").exists() && line.is_some() && !g.join("open-launcher").exists() { line = None; println!("line closed"); }
             if g.join("open-launcher").exists() && line.is_none() { let a = Address::kept(&self.paths, p.id).unwrap(); let l = self.line(p, &a); l.allow(pid); line = Some(l); println!("line open again"); }
             if t.elapsed() > Duration::from_secs(600) { println!("took too long"); launch::Running::kill_pid(&self.paths, p.id)?; }
@@ -123,13 +137,14 @@ fn main() -> northstar_core::Result<()> {
     let (ctx, game) = (JobCtx::default(), Http::new(Arc::new(RwLock::new(Default::default()))));
     let m = shop(&a[2]);
     curated(&paths, &a[2]);
-    let l = Live { shop: m.http(), game, driver: PathBuf::from(&a[3]).canonicalize().map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap(), paths };
+    let badge = std::env::var("NORTHSTAR_BADGES").is_ok();
+    let l = Live { shop: if badge { m.badges() } else { m.http() }, game, driver: PathBuf::from(&a[3]).canonicalize().map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap(), paths, last: Default::default(), enter: Default::default() };
     let v = loaders::versions(&l.game, LoaderKind::Fabric, &a[2], &ctx.cancel)?;
     let loader = Loader { kind: LoaderKind::Fabric, version: loaders::recommended(&v).unwrap().version.clone() };
-    let mut p = profile::create(&l.paths, &profile::load_all(&l.paths).0, profile::NewProfile { name: "Evening world".into(), game_version: a[2].clone(), snapshot: false, loader, custom_dir: None, memory_mb: 3072, jvm_args: String::new(), window: std::env::var("NORTHSTAR_SIZE").ok().and_then(|s| { let (a, b) = s.split_once('x')?; Some((a.parse().ok()?, b.parse().ok()?)) }).unwrap_or((1280, 720)), fullscreen: false })?;
+    let mut p = profile::create(&l.paths, &profile::load_all(&l.paths).0, profile::NewProfile { name: "Evening world".into(), game_version: a[2].clone(), snapshot: false, loader, custom_dir: None, memory_mb: std::env::var("NORTHSTAR_MEMORY").ok().and_then(|m| m.parse().ok()).unwrap_or(3072), jvm_args: String::new(), window: std::env::var("NORTHSTAR_SIZE").ok().and_then(|s| { let (a, b) = s.split_once('x')?; Some((a.parse().ok()?, b.parse().ok()?)) }).unwrap_or((1280, 720)), fullscreen: false })?;
     let g = p.game_dir(&l.paths);
     for (id, n) in [("oldie", "Old Lamp"), ("keeper", "Keeper")] { std::fs::write(g.join("mods").join(format!("{id}.jar")), jar(id, n)).unwrap(); }
-    options::change(&l.paths, &mut p, &[("soundCategory_master".into(), Some("0.0".into())), ("onboardAccessibility".into(), Some("false".into())), ("renderDistance".into(), Some("4".into())), ("guiScale".into(), Some(std::env::var("NORTHSTAR_SCALE").unwrap_or("2".into())))])?;
+    options::change(&l.paths, &mut p, &[("soundCategory_master".into(), Some("0.0".into())), ("onboardAccessibility".into(), Some("false".into())), ("tutorialStep".into(), Some("none".into())), ("renderDistance".into(), Some("4".into())), ("guiScale".into(), Some(std::env::var("NORTHSTAR_SCALE").unwrap_or("2".into())))])?;
     let inst = install::install(&l.game, &l.paths, &p.game_version, &p.loader, 12, false, &ctx)?;
     let req = inst.version.java();
     let j = match java::pick(&p.java, &req, &java::detect(&l.paths)) { java::Pick::Ready(j, _) => j, // For this check only: a newer Java that is already here, instead of downloading the right one.
@@ -137,6 +152,74 @@ fn main() -> northstar_core::Result<()> {
     options::seed(&l.paths, &mut p, install::jar_info(&inst.client_jar).map(|i| i.0))?;
     println!("java {}; game folder {}", j.version, g.display());
     let before = mods(&g);
+    // Visited land on a server: one game opens its world to another one on this computer only. "host" or "guest".
+    if let Ok(side) = std::env::var("NORTHSTAR_PAIR") {
+        (p.stars, p.keep_land) = (side == "guest", side == "guest");
+        p.jvm_args = std::env::var("NORTHSTAR_JVM").unwrap_or_default();
+        profile::save(&l.paths, &p)?;
+        if let Ok(d) = std::env::var("NORTHSTAR_EXTRA") { for f in std::fs::read_dir(d).unwrap().flatten() { std::fs::copy(f.path(), g.join("mods").join(f.file_name())).unwrap(); } }
+        options::change(&l.paths, &mut p, &[("renderDistance".into(), Some("8".into())), ("simulationDistance".into(), Some("5".into())), ("maxFps".into(), Some("60".into())), ("inactivityFpsLimit".into(), Some("\"minimized\"".into()))])?;
+        println!("exit: {:?}\n{}", l.play(&mut p, &inst, &j, &side)?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        println!("saved switches: {:?}", { let p = profile::load_all(&l.paths).0.remove(0); (p.stars, p.keep_land) });
+        return Ok(());
+    }
+    // The far view: how many chunks arrive, and what that costs.
+    if let Ok(s) = std::env::var("NORTHSTAR_FAR") {
+        p.stars = s == "on";
+        p.jvm_args = std::env::var("NORTHSTAR_JVM").unwrap_or_default();
+        profile::save(&l.paths, &p)?;
+        if let Ok(d) = std::env::var("NORTHSTAR_EXTRA") { for f in std::fs::read_dir(d).unwrap().flatten() { std::fs::copy(f.path(), g.join("mods").join(f.file_name())).unwrap(); } }
+        let own = std::env::var("NORTHSTAR_OWN").unwrap_or("12".into());
+        options::change(&l.paths, &mut p, &[("renderDistance".into(), Some(own.clone())), ("simulationDistance".into(), Some("8".into())), ("maxFps".into(), Some("260".into())), ("enableVsync".into(), Some("false".into())), ("inactivityFpsLimit".into(), Some("\"minimized\"".into()))])?;
+        println!("exit: {:?}\n{}", l.play(&mut p, &inst, &j, "stars")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        let kept = std::fs::read_to_string(p.options_file(&l.paths)).unwrap_or_default();
+        println!("own setting kept: {}; saved switch: {}", kept.lines().any(|x| x == format!("renderDistance:{own}")), profile::load_all(&l.paths).0[0].stars);
+        return Ok(());
+    }
+    // Only the menu background, as for a new profile: swapped in the game, remembered, swapped back.
+    if std::env::var("NORTHSTAR_LOOK").is_ok() {
+        for (turn, plain) in [(1, true), (2, false)] {
+            println!("start {turn}: {:?}", l.play(&mut p, &inst, &j, "menu")?);
+            p = profile::load_all(&l.paths).0.remove(0);
+            assert_eq!(p.menu_plain, plain, "the choice was not saved");
+        }
+        println!("{}", std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        assert_eq!(mods(&g), before);
+        return Ok(());
+    }
+    // Badges next to made-up players, with real, forged and borrowed proofs.
+    if badge {
+        println!("badge start: {:?}\n{}", l.play(&mut p, &inst, &j, "badge")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        for _ in 0..100 { if m.routes.lock().unwrap().stored.len() < 5 { break; } std::thread::sleep(Duration::from_millis(50)); }
+        println!("entries left after the game has closed: {}", m.routes.lock().unwrap().stored.len());
+        return Ok(());
+    }
+    p.companion = true;
+    profile::save(&l.paths, &p)?;
+    // Mods chosen inside a world, the restart button, and back in the same world with them. Then a server.
+    if std::env::var("NORTHSTAR_AGAIN").is_ok() {
+        let log = || { let s = std::fs::read_to_string(g.join("driver.log")).unwrap_or_default(); let _ = std::fs::remove_file(g.join("driver.log")); s };
+        if let Ok(w) = std::env::var("NORTHSTAR_WORLD") {
+            *l.enter.borrow_mut() = Some(Place::World("Demo_World".into()));
+            std::fs::create_dir_all(g.join("saves")).unwrap();
+            std::fs::rename(w, g.join("saves").join("Demo_World")).unwrap();
+            println!("second: {:?}\n{}", l.play(&mut p, &inst, &j, "back")?, log());
+            return Ok(());
+        }
+        let e = l.play(&mut p, &inst, &j, "again")?;
+        let (at, asked) = l.last.lock().unwrap().clone();
+        println!("first: {e:?}\n{}restart asked {asked} times, at {at:?}", log());
+        assert!(e.code == 0 && asked == 1 && matches!(at, Some(Place::World(_))) && mods(&g) == before);
+        println!("applied: {:?}", pending::apply(&l.paths, &mut p)?);
+        *l.enter.borrow_mut() = at;
+        println!("second: {:?}\n{}", l.play(&mut p, &inst, &j, "back")?, log());
+        let s = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        *l.enter.borrow_mut() = Place::read(&json!({"server": s.local_addr().unwrap().to_string()}));
+        let f = g.join("reached");
+        std::thread::spawn(move || { use std::io::Read; let (mut c, _) = s.accept().unwrap(); let mut b = [0u8; 64]; let n = c.read(&mut b).unwrap(); println!("the server was called: {}", String::from_utf8_lossy(&b[..n]).contains("127.0.0.1")); std::fs::write(f, "x").unwrap(); std::thread::sleep(Duration::from_secs(5)); });
+        println!("third: {:?}\n{}", l.play(&mut p, &inst, &j, "server")?, log());
+        return Ok(());
+    }
     if std::env::var("NORTHSTAR_SIZE").is_ok() { println!("{:?}\n{}", l.play(&mut p, &inst, &j, "small")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default()); return Ok(()); }
     let e = l.play(&mut p, &inst, &j, "first")?;
     println!("first exit: {e:?}");

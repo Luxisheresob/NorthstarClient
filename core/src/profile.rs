@@ -33,7 +33,16 @@ pub struct Profile {
     #[serde(default)] pub renderer_trial: Option<crate::renderer::Trial>,
     /// Start the game with the in-game mod screen.
     #[serde(default)] pub companion: bool,
+    /// Start the game with NorthstarClient's menu background and the button that swaps it.
+    #[serde(default = "yes")] pub menu: bool,
+    /// The player swapped to Minecraft's own background in the game.
+    #[serde(default)] pub menu_plain: bool,
+    /// Show the world up to 64 chunks away ("See the stars").
+    #[serde(default)] pub stars: bool,
+    /// With it, on servers: land that was visited stays in view.
+    #[serde(default)] pub keep_land: bool,
 }
+fn yes() -> bool { true }
 fn default_window() -> (u32, u32) { (1280, 720) }
 
 impl Profile {
@@ -99,7 +108,7 @@ pub fn create(paths: &Paths, all: &[Profile], n: NewProfile) -> Result<Profile> 
     let p = Profile {
         schema: 1, id: Uuid::new_v4(), name, game_version: n.game_version, snapshot: n.snapshot, loader: n.loader, custom_dir: n.custom_dir, java: JavaChoice::Auto,
         memory_mb: crate::settings::clamp_memory(n.memory_mb, crate::sys::total_memory_mb()), jvm_args: n.jvm_args, window: n.window, fullscreen: n.fullscreen,
-        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false,
+        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false,
     };
     for d in ["mods", "config", "resourcepacks", "screenshots", "logs"] { fs::create_dir_all(p.game_dir(paths).join(d)).map_err(|e| Error::io("Could not create the profile folder", e))?; }
     save(paths, &p)?;

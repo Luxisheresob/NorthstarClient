@@ -14,10 +14,10 @@ use std::time::{Duration, Instant};
 use url::Url;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Service { Mojang, Loaders, Modrinth, ModrinthImages, CuratedList, Microsoft, LauncherUpdates, Access }
+pub enum Service { Mojang, Loaders, Modrinth, ModrinthImages, CuratedList, Microsoft, LauncherUpdates, Access, Badges }
 
 impl Service {
-    pub const ALL: [Service; 8] = [Service::Mojang, Service::Loaders, Service::Modrinth, Service::ModrinthImages, Service::CuratedList, Service::Microsoft, Service::LauncherUpdates, Service::Access];
+    pub const ALL: [Service; 9] = [Service::Mojang, Service::Loaders, Service::Modrinth, Service::ModrinthImages, Service::CuratedList, Service::Microsoft, Service::LauncherUpdates, Service::Access, Service::Badges];
     pub fn name(self) -> &'static str {
         match self {
             Service::Mojang => "Mojang game files",
@@ -28,6 +28,7 @@ impl Service {
             Service::Microsoft => "Microsoft sign-in",
             Service::LauncherUpdates => "NorthstarClient updates",
             Service::Access => "Launcher access requests",
+            Service::Badges => "Player badge",
         }
     }
     pub fn hosts(self) -> &'static [&'static str] {
@@ -40,7 +41,7 @@ impl Service {
             Service::Microsoft => &["login.microsoftonline.com", "user.auth.xboxlive.com", "xsts.auth.xboxlive.com", "api.minecraftservices.com"],
             Service::LauncherUpdates => crate::updates::RELEASE_HOSTS,
             // One address, fixed when the program is built. `Http::check` compares it.
-            Service::Access => &[],
+            Service::Access | Service::Badges => &[],
         }
     }
     /// `None` means the service is only contacted as part of something the player starts and has no switch.
@@ -51,6 +52,7 @@ impl Service {
             Service::CuratedList => p.curated,
             Service::LauncherUpdates => p.update_checks,
             Service::Access => p.access,
+            Service::Badges => p.badges,
             _ => true,
         }
     }
@@ -147,6 +149,10 @@ pub struct Http {
     reroute: Option<String>,
     /// The access service of this build, if there is one.
     access: Option<Url>,
+    /// The list of players with a badge, if this build has one.
+    badges: Option<Url>,
+    /// Launcher updates have to be signed with this key. Without one, this build does not look for any.
+    release_key: Option<String>,
 }
 #[derive(Default)]
 struct Recent { map: std::collections::HashMap<String, (Instant, Vec<u8>)>, bytes: usize }
@@ -168,18 +174,24 @@ impl Http {
             .tls_config(tls)
             .build()
             .new_agent();
-        Http { agent, privacy, recent: Some(Arc::default()), reroute: None, access: crate::access::address() }
+        Http { agent, privacy, recent: Some(Arc::default()), reroute: None, access: crate::access::address(), badges: crate::badges::address(), release_key: crate::updates::PUBLIC_KEY.map(str::to_owned) }
     }
     /// For tests: `https://host/path` becomes `{base}/host/path` after all policy checks.
     pub fn with_mock(privacy: Arc<RwLock<Privacy>>, base: String) -> Self {
-        Http { reroute: Some(base), recent: None, access: None, ..Self::new(privacy) }
+        Http { reroute: Some(base), recent: None, access: None, badges: None, release_key: None, ..Self::new(privacy) }
     }
     /// For tests: pretend that the build has this access service.
     pub fn with_access(self, url: &str) -> Self { Http { access: crate::access::parse(url), ..self } }
     pub fn access(&self) -> Option<&Url> { self.access.as_ref() }
+    /// For tests: pretend that the build has this badge list.
+    pub fn with_badges(self, url: &str) -> Self { Http { badges: crate::access::parse(url), ..self } }
+    pub fn badges(&self) -> Option<&Url> { self.badges.as_ref() }
+    /// For tests: pretend that the build accepts updates signed with this key.
+    pub fn with_release_key(self, key: &str) -> Self { Http { release_key: Some(key.into()), ..self } }
+    pub fn release_key(&self) -> Option<&str> { self.release_key.as_deref() }
     fn check(&self, s: Service, raw: &str) -> Result<Url> {
-        if s != Service::Access { return check_url(s, raw); }
-        Url::parse(raw).ok().filter(|u| self.access.as_ref().is_some_and(|a| a.origin() == u.origin()) && u.username().is_empty() && u.password().is_none()).ok_or_else(|| Error::Blocked("that is not the access service of this build".into()))
+        let own = match s { Service::Access => &self.access, Service::Badges => &self.badges, _ => return check_url(s, raw) };
+        Url::parse(raw).ok().filter(|u| own.as_ref().is_some_and(|a| a.origin() == u.origin()) && u.username().is_empty() && u.password().is_none()).ok_or_else(|| Error::Blocked(format!("that is not an address of this build for: {}", s.name())))
     }
     pub fn privacy(&self) -> Privacy { self.privacy.read().unwrap_or_else(|e| e.into_inner()).clone() }
     /// Forget remembered catalogue answers.
@@ -273,6 +285,25 @@ impl Http {
         self.gate(s)?;
         let u = check_url(s, url)?;
         let res = self.agent.get(self.target(&u)).header("Authorization", format!("Bearer {bearer}")).call().map_err(|e| Self::net_err(&u, e))?;
+        Self::reply(&u, res)
+    }
+    /// One try, without redirects. Returns the reply whatever its status.
+    pub fn get(&self, s: Service, url: &str) -> Result<Reply> {
+        self.gate(s)?;
+        let u = self.check(s, url)?;
+        let res = self.agent.get(self.target(&u)).call().map_err(|e| Self::net_err(&u, e))?;
+        Self::reply(&u, res)
+    }
+    pub fn put(&self, s: Service, url: &str, body: &[u8]) -> Result<Reply> {
+        self.gate(s)?;
+        let u = self.check(s, url)?;
+        let res = self.agent.put(self.target(&u)).header("Content-Type", "application/json").send(body).map_err(|e| Self::net_err(&u, e))?;
+        Self::reply(&u, res)
+    }
+    /// Not stopped by the switch: what was shared has to go when the player switches a service off.
+    pub fn delete(&self, s: Service, url: &str) -> Result<Reply> {
+        let u = self.check(s, url)?;
+        let res = self.agent.delete(self.target(&u)).call().map_err(|e| Self::net_err(&u, e))?;
         Self::reply(&u, res)
     }
     fn reply(u: &Url, res: ureq::http::Response<ureq::Body>) -> Result<Reply> {

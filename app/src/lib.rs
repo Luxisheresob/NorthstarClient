@@ -136,9 +136,9 @@ impl App {
         let _ = a.be.secrets.delete("curseforge-api-key");
         a.be.load_manifest(false);
         a.be.load_javas();
-        if a.settings.privacy.update_checks && northstar_core::updates::configured() { a.be.check_release(); }
+        if a.settings.privacy.update_checks && northstar_core::updates::configured(&a.be.http) { a.be.check_release(); }
         for p in a.profiles.clone() { a.refresh_content(&p); }
-        a.be.reconnect();
+        a.be.reconnect(a.accounts.current().map(|x| (Some(x.uuid.clone()), a.settings.client_id(), a.play_with(false, false))));
         // The first frame already needs the text styles.
         a.restyle(ctx);
         a

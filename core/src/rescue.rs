@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 /// The profile as Safe Mode starts it: the plain game without a mod loader, so that no mod file is even opened, with
 /// the recommended Java settings. Nothing of this is saved.
-pub fn safe(p: &Profile) -> Profile { Profile { loader: Default::default(), companion: false, java: Default::default(), jvm_args: String::new(), ..p.clone() } }
+pub fn safe(p: &Profile) -> Profile { Profile { loader: Default::default(), companion: false, menu: false, stars: false, keep_land: false, java: Default::default(), jvm_args: String::new(), ..p.clone() } }
 
 #[derive(Serialize, Deserialize)]
 struct Kept { options: Option<String> }

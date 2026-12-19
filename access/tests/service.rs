@@ -219,7 +219,7 @@ fn guessing_warns_the_administrator_once() {
     assert_eq!(r.count(ADMIN), before + 1);
     assert!(r.last(ADMIN).subject.contains("suspicious"));
     // Many more attempts are refused and cause no flood of messages.
-    let last = (0..30).map(|_| guess(&t, "192.0.2.50")).last().unwrap();
+    let last = (0..30).fold(0, |_, _| guess(&t, "192.0.2.50"));
     assert_eq!((last, r.count(ADMIN)), (429, before + 1));
     r.wait(3601);
     for _ in 0..21 { guess(&t, "192.0.2.51"); }

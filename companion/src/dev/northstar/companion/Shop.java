@@ -17,7 +17,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.ModOrigin;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.PackRepository;
 
@@ -87,7 +86,7 @@ final class Shop {
         if (!first) return;
         started = false;
         switch (s) {
-            case "done" -> { picks.get(jobKind).clear(); say(true, jobKind == 0 ? "Downloaded and checked. Pending restart." : "Downloaded and checked. See pending changes."); }
+            case "done" -> { picks.get(jobKind).clear(); say(true, jobKind == 0 ? "Downloaded and checked. \"Restart now\" loads it." : "Downloaded and checked. See pending changes."); }
             case "cancelled" -> say(true, "The download was stopped. Nothing was queued.");
             default -> say(false, text(j, "error"));
         }
@@ -155,7 +154,7 @@ final class Shop {
             NativeImage image = new NativeImage(w, h, false);
             for (int i = 0; i < w * h; i++) image.setPixelABGR(i % w, i / w, (b[i * 4 + 3] & 255) << 24 | (b[i * 4 + 2] & 255) << 16 | (b[i * 4 + 1] & 255) << 8 | b[i * 4] & 255);
             Identifier id = Identifier.fromNamespaceAndPath("northstar_companion", "picture/" + Integer.toHexString(url.hashCode()) + "_" + n);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "NorthstarClient project picture", image));
+            Pictures.keep(id, image, false);
             pictures.put(url, id);
         });
         return null;

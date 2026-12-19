@@ -11,9 +11,17 @@ use northstar_core::net::Service;
 use northstar_core::pending::{self, Held, Outcome, Queue};
 use northstar_core::profile::{self, Profile};
 use northstar_core::{Result, cache, guard, launch, rescue, restore};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use uuid::Uuid;
+
+/// Account, client ID and options of a start, to start again in the same way.
+pub(crate) type Start = (Option<String>, String, crate::rescue_view::Play);
+/// A restart that the player asked for.
+pub(crate) struct Again { at: Instant, place: Option<launch::Place> }
+/// A game that takes longer to close was probably not closed for the restart any more.
+const CLOSES_WITHIN: Duration = Duration::from_secs(180);
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 
 struct Lobby(Arc<Backend>);
 impl Host for Lobby {
@@ -23,6 +31,9 @@ impl Host for Lobby {
         Some((i.resolution()[0] as u32, i.resolution()[1] as u32, i.pixels().iter().flat_map(|p| p.to_srgba_unmultiplied()).collect()))
     }
     fn changed(&self, id: Uuid) { self.0.settle(id); }
+    fn look(&self, p: &Profile) { self.0.send(Msg::Profile(Box::new(p.clone()), false)); }
+    fn place(&self, id: Uuid, at: Option<launch::Place>) { self.0.set_place(id, at); }
+    fn restart(&self, id: Uuid) -> Result<()> { self.0.plan_restart(id) }
 }
 
 impl Backend {
@@ -72,13 +83,35 @@ impl Backend {
             b.settle(p.id);
         });
     }
-    /// Start listening for the in-game screen of one profile.
-    pub(crate) fn open_line(self: &Arc<Self>, id: Uuid, a: &Address, threads: usize) -> Result<Line> {
-        Line::open(a, Desk::new(self.paths.clone(), self.http.clone(), id, threads, Arc::new(Lobby(self.clone()))).handler())
+    /// Start listening for the in-game mod of one profile.
+    pub(crate) fn open_line(self: &Arc<Self>, p: &Profile, a: &Address, threads: usize) -> Result<Line> {
+        let (paths, http, host) = (self.paths.clone(), self.http.clone(), Arc::new(Lobby(self.clone())));
+        Line::open(a, if p.companion { Desk::new(paths, http, p.id, threads, host) } else { Desk::menu_only(paths, http, p.id, host) }.handler())
     }
     pub(crate) fn lines(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<Uuid, Line>> { self.lines.lock().unwrap_or_else(|e| e.into_inner()) }
+    pub fn set_place(&self, id: Uuid, at: Option<launch::Place>) { match at { Some(a) => { lock(&self.places).insert(id, a); } None => { lock(&self.places).remove(&id); } } }
+    /// Once the game has closed, start it again at the place where the player is now.
+    pub fn plan_restart(&self, id: Uuid) -> Result<()> {
+        let p = self.fresh(id)?;
+        // Whoever asks for this wants changes that failed before to be tried again.
+        if pending::load(&self.paths, &p)?.failed.is_some() { pending::retry(&self.paths, &p)?; }
+        let place = lock(&self.places).get(&id).cloned();
+        lock(&self.again).insert(id, Again { at: Instant::now(), place });
+        Ok(())
+    }
+    /// The same from this window: the game is asked to close, as by the button of its own window.
+    pub fn restart(self: &Arc<Self>, id: Uuid) {
+        let b = self.clone();
+        std::thread::spawn(move || if let Err(e) = b.plan_restart(id).and_then(|_| launch::Running::ask_to_close(&b.paths, id)) { lock(&b.again).remove(&id); b.send(Msg::Toast(false, e.to_string())); });
+    }
+    /// Whether the game that has just closed should start again, and where.
+    pub(crate) fn take_restart(&self, id: Uuid, fine: bool) -> Option<Option<launch::Place>> {
+        let a = lock(&self.again).remove(&id)?;
+        (fine && a.at.elapsed() < CLOSES_WITHIN).then_some(a.place)
+    }
     /// After the game has closed: stop listening, then apply what was chosen while it ran.
     pub(crate) fn hang_up(&self, id: Uuid) {
+        self.set_place(id, None);
         // Closing may take a moment, so the list is released first.
         let line = self.lines().remove(&id);
         drop(line);
@@ -87,7 +120,7 @@ impl Backend {
         self.settle(id);
     }
     /// Games that were started before the launcher was reopened get their line back.
-    pub fn reconnect(self: &Arc<Self>) {
+    pub(crate) fn reconnect(self: &Arc<Self>, start: Option<Start>) {
         for p in profile::load_all(&self.paths).0 {
             let Some(pid) = launch::running_pid(&self.paths, p.id) else {
                 if !pending::any(&self.paths, &p) && !rescue::in_safe_mode(&self.paths, &p) && !restore::interrupted(&self.paths, &p) { Address::forget(&self.paths, p.id); continue; }
@@ -97,12 +130,13 @@ impl Backend {
                 continue;
             };
             if let Some(a) = Address::kept(&self.paths, p.id) {
-                match self.open_line(p.id, &a, 4) { Ok(l) => { l.allow(pid); self.lines().insert(p.id, l); } Err(e) => northstar_core::logging::warn(format!("in-game screen: {e}")) }
+                match self.open_line(&p, &a, 4) { Ok(l) => { l.allow(pid); self.lines().insert(p.id, l); } Err(e) => northstar_core::logging::warn(format!("in-game screen: {e}")) }
             }
-            let b = self.clone();
+            let (b, start) = (self.clone(), start.clone());
             std::thread::spawn(move || {
                 while launch::running_pid(&b.paths, p.id) == Some(pid) { std::thread::sleep(Duration::from_secs(2)); }
                 b.hang_up(p.id);
+                if let (Some(place), Some(s)) = (b.take_restart(p.id, true), start) { b.launch_at(p, s, place); }
             });
         }
     }
@@ -128,15 +162,17 @@ impl App {
         let pal = self.pal;
         let Some(q) = self.pending.get(&p.id).filter(|q| !q.is_empty()).cloned() else { return };
         let running = self.running.contains_key(&p.id);
-        let mut act = None;
+        let (busy, mut act, mut restart) = (self.job_for(p.id).is_some(), None, false);
+        let back = match lock(&self.be.places).get(&p.id) { Some(launch::Place::World(w)) => format!(", and goes back to your world “{w}”"), Some(launch::Place::Server(_)) => ", and goes back to the server you are on".into(), None => String::new() };
         card(&pal).stroke(egui::Stroke::new(1.0, if q.failed.is_some() { pal.bad } else { pal.star })).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("{} pending change{}", q.len(), if q.len() == 1 { "" } else { "s" })).font(theme::strong(15.0)));
                 if ui.button("Cancel all").accessible_name("Cancel all pending changes").clicked() { act = Some(Change::CancelAll); }
                 if !running && primary(ui, &pal, if q.failed.is_some() { "Try again" } else { "Apply now" }).clicked() { act = Some(Change::Retry); }
+                if running { ui.add_enabled_ui(!busy, |ui| restart = primary(ui, &pal, "Restart Minecraft now").clicked()); }
             });
-            let t = match (&q.failed, running) { (Some(e), _) => format!("The last attempt was undone: {e}. Nothing was changed."), (None, true) => "Applied after Minecraft closes and before it starts again.".into(), _ => "Applied before the next start.".into() };
+            let t = match (&q.failed, running) { (Some(e), _) => format!("The last attempt was undone: {e}. Nothing was changed."), (None, true) => format!("Applied after Minecraft closes and before it starts again. The button does all of that{back}."), _ => "Applied before the next start.".into() };
             ui.add(egui::Label::new(if q.failed.is_some() { RichText::new(t).color(pal.bad) } else { muted(&pal, t) }).wrap());
             let rows = rows(&q);
             egui::ScrollArea::vertical().id_salt("pending").max_height(150.0).show(ui, |ui| for (id, t, w) in rows {
@@ -148,6 +184,95 @@ impl App {
         });
         ui.add_space(6.0);
         if let Some(c) = act { self.be.change_queue(p.clone(), c); }
+        if restart { self.be.restart(p.id); }
+    }
+    /// A newer version, or once the question whether to look for them. True while it shows something.
+    pub(crate) fn update_card(&mut self, ui: &mut Ui) -> bool {
+        if !northstar_core::updates::configured(&self.be.http) { return false; }
+        let pal = self.pal;
+        let found = match &self.release { Some(Ok(Some(r))) if self.settings.deferred_update.as_ref() != Some(&r.version) => Some(r.clone()), _ => None };
+        if found.is_none() && (self.settings.update_asked || self.settings.privacy.update_checks) { return false; }
+        let mut answer = None;
+        card(&pal).stroke(egui::Stroke::new(1.0, if found.is_some() { pal.star } else { pal.line })).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let (title, text, yes, no) = match &found {
+                Some(r) => (format!("NorthstarClient {} is available", r.version), r.notes.as_str(), "Download and verify", "Not now"),
+                None => ("Tell you about new versions?".into(), "New versions fix problems and follow changes in Minecraft. If you say yes, NorthstarClient looks for one when it starts, and shows it here. It sends nothing about you, and it never installs anything by itself. You can change this at any time in Settings › Privacy.", "Yes, tell me", "No thanks"),
+            };
+            ui.label(RichText::new(title).font(theme::strong(15.0)));
+            egui::ScrollArea::vertical().id_salt("release").max_height(140.0).show(ui, |ui| ui.add(egui::Label::new(muted(&pal, text)).wrap()));
+            ui.horizontal(|ui| {
+                if primary(ui, &pal, yes).clicked() { answer = Some(true); }
+                if ui.button(no).clicked() { answer = Some(false); }
+            });
+        });
+        ui.add_space(12.0);
+        match (answer, found) {
+            (None, _) => {}
+            (Some(true), Some(r)) => self.be.download_release(r),
+            (Some(false), Some(r)) => { self.settings.deferred_update = Some(r.version); self.save_settings(); }
+            (Some(yes), None) => {
+                (self.settings.update_asked, self.settings.privacy.update_checks) = (true, yes);
+                self.save_settings();
+                if yes { self.be.check_release(); }
+            }
+        }
+        true
+    }
+    /// Asked once, after signing in. Until the player says yes, nothing about the badge is sent or looked up.
+    pub(crate) fn badge_question(&mut self, ui: &mut Ui) {
+        if self.settings.badge_asked || self.settings.privacy.badges || self.be.http.badges().is_none() || self.accounts.current().is_none() { return; }
+        let pal = self.pal;
+        let mut answer = None;
+        card(&pal).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("Show a star badge next to your name?").font(theme::strong(15.0)));
+            ui.add(egui::Label::new(muted(&pal, "On servers, NorthstarClient players can recognise each other by a small path of stars. For that, a list on the internet says that your player ID is playing, and the launcher looks up the players whose names you see. Anyone who knows your player ID could read it while you play. You can change this at any time in Settings › Privacy.")).wrap());
+            ui.horizontal(|ui| {
+                if primary(ui, &pal, "Show my badge").clicked() { answer = Some(true); }
+                if ui.button("No thanks").clicked() { answer = Some(false); }
+            });
+        });
+        ui.add_space(12.0);
+        if let Some(yes) = answer {
+            (self.settings.badge_asked, self.settings.privacy.badges) = (true, yes);
+            self.save_settings();
+            if yes { self.toast(true, "Your badge shows from the next time you start Minecraft with Fabric."); }
+        }
+    }
+    /// The switch for the menu background, in the profile's settings.
+    pub(crate) fn menu_row(&mut self, ui: &mut Ui, d: &mut Profile) {
+        let pal = self.pal;
+        let why = companion::unsupported(d);
+        let about = why.clone().unwrap_or_else(|| format!("A night sky behind Minecraft's menus instead of its moving panorama, with buttons to match. A button on the title screen swaps between the two, and your choice is kept. Off leaves the menus as Minecraft made them.{}", if d.menu && d.menu_plain { " Right now you have swapped to Minecraft's own." } else { "" }));
+        // Shown as off where it can't work. The setting itself stays, for a later change of version.
+        let mut none = false;
+        ui.add_enabled_ui(why.is_none(), |ui| row(ui, &pal, "NorthstarClient menu background", &about, |ui| switch(ui, &pal, if why.is_none() { &mut d.menu } else { &mut none }, "NorthstarClient menu background")));
+    }
+    /// The switch for the far view, in the profile's settings. It comes with the memory it needs.
+    pub(crate) fn stars_row(&mut self, ui: &mut Ui, d: &mut Profile) {
+        let pal = self.pal;
+        let why = companion::unsupported(d);
+        let most = northstar_core::settings::max_memory_mb(northstar_core::sys::total_memory_mb());
+        let (chunks, gb) = (companion::reach(d.memory_mb), |mb: u32| format!("{} GB", mb as f32 / 1024.0));
+        let about = why.clone().unwrap_or_else(|| {
+            let memory = if d.stars && chunks == 64 { format!(" It uses the {} of memory set above.", gb(d.memory_mb)) }
+                else if d.stars { format!(" With the memory limit set above it is {chunks} chunks. All 64 need {}.", gb(companion::FAR_MB)) }
+                else if companion::reach(most) < 64 { format!(" All 64 need a memory limit of {}, which is more than this computer can spare. Here it is up to {} chunks.", gb(companion::FAR_MB), companion::reach(most)) }
+                else if chunks < 64 { format!(" Switching this on raises the memory limit to {}.", gb(companion::FAR_MB)) } else { String::new() };
+            format!("Shows your worlds up to 64 chunks away, twice as far as Minecraft allows. The game gets slower, and land you have not been to takes some minutes to appear. Servers decide themselves how far they send. You can also switch this in the game's Options.{memory}")
+        });
+        let (mut none, before) = (false, d.stars);
+        ui.add_enabled_ui(why.is_none(), |ui| row(ui, &pal, "See the stars", &about, |ui| switch(ui, &pal, if why.is_none() { &mut d.stars } else { &mut none }, "See the stars")));
+        if d.stars && !before { d.memory_mb = d.memory_mb.max(companion::FAR_MB.min(most)); }
+    }
+    /// The switch for visited land on servers. It goes with the far view.
+    pub(crate) fn land_row(&mut self, ui: &mut Ui, d: &mut Profile) {
+        let pal = self.pal;
+        let able = d.stars && companion::unsupported(d).is_none();
+        let about = format!("{}On servers, land you have been to stays in view until you leave the server or go to another dimension, up to {} chunks away. It looks as you last saw it, without players or animals. Some servers may not allow this, so read their rules first.", if able { "" } else { "Needs See the stars. " }, companion::reach(d.memory_mb));
+        let mut none = false;
+        ui.add_enabled_ui(able, |ui| row(ui, &pal, "Keep visited land in view", &about, |ui| switch(ui, &pal, if able { &mut d.keep_land } else { &mut none }, "Keep visited land in view")));
     }
     /// The switch for the in-game screen, in the profile's settings.
     pub(crate) fn companion_row(&mut self, ui: &mut Ui, d: &mut Profile) {

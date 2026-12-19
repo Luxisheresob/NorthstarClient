@@ -76,7 +76,7 @@ impl App {
             Category::Controls => known(&MOUSE) || KEYS.iter().any(|k| self.find(&[k.1, "Key binds"])),
             Category::Interface => self.find(&["Text size", "Contrast", "Animations", "Reduced motion", "Activity bar", "Memory and processor monitor", "HUD"]),
             Category::Audio => known(&AUDIO),
-            Category::Privacy => self.find(&["Modrinth catalogue", "OneClient curated list", "Project images", "Automatic mod update checks", "Launcher update checks", "Launcher access requests", "Analytics", "Crash uploads", "Presence", "telemetry", "optional services"]),
+            Category::Privacy => self.find(&["Modrinth catalogue", "OneClient curated list", "Project images", "Automatic mod update checks", "Launcher update checks", "Launcher access requests", "Player badge", "Analytics", "Crash uploads", "Presence", "telemetry", "optional services"]),
             Category::Accounts => self.find(&["Microsoft account", "Sign in", "Sign out", "Client ID", "Launcher access", "Email address"]),
             Category::Storage => self.find(&["Parallel downloads", "Data folder", "Storage", "Cache", "Clear cache", "Backups", "Restore"]),
             Category::Updates => self.find(&["Launcher updates", "Version"]),
@@ -205,7 +205,7 @@ impl App {
         if hit(&["Activity bar"]) { row(ui, &pal, "Activity bar", "Shows the current download at the bottom of every page.", |ui| switch(ui, &pal, &mut s.show_activity, "Activity bar")); }
         if hit(&["Memory and processor monitor", "HUD"]) {
             row(ui, &pal, "Memory and processor monitor", "Shows what Minecraft uses while it runs, on the profile page. Measured by Windows from outside the game.", |ui| switch(ui, &pal, &mut s.show_monitor, "Memory and processor monitor"));
-            ui.label(muted(&pal, "Apart from the optional in-game mod screen, NorthstarClient draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
+            ui.label(muted(&pal, "Apart from the menu background, two buttons in Minecraft's Options and the in-game mod screen, NorthstarClient draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
         }
     }
 
@@ -226,6 +226,7 @@ impl App {
         subheading(ui, "Optional");
         ui.label(muted(&pal, "Like any website, each of these also sees your IP address."));
         let access = self.be.http.access().and_then(|u| u.host_str().map(str::to_owned));
+        let badges = self.be.http.badges().and_then(|u| u.host_str().map(str::to_owned));
         let s = &mut self.settings.privacy;
         Self::service_row(ui, &pal, "Modrinth catalogue", "Search, installs and updates from Modrinth.", &[Service::Modrinth], "your search words, the Minecraft version and loader, and the projects you open.", &mut s.modrinth);
         ui.add_enabled_ui(s.modrinth, |ui| {
@@ -233,20 +234,25 @@ impl App {
             Self::service_row(ui, &pal, "Automatic mod update checks", "Looks for updates when you open a mod list. Off means only when you press the button.", &[Service::Modrinth], "checksums of mods that came from Modrinth. Not your files.", &mut s.auto_mod_updates);
         });
         Self::service_row(ui, &pal, "OneClient curated list", "Reads the public list when you open it in Discover.", &[Service::CuratedList], "nothing about you. It downloads public files from GitHub.", &mut s.curated);
-        let on = updates::configured();
-        ui.add_enabled_ui(on, |ui| { let mut v = s.update_checks && on; let old = v; Self::service_row(ui, &pal, "Launcher update checks", if on { "Asks the NorthstarClient project for a newer version at start-up." } else { "Not available: this build has no release channel." }, &[Service::LauncherUpdates], "nothing about you.", &mut v); if v != old { s.update_checks = v; } });
+        let on = updates::configured(&self.be.http);
+        ui.add_enabled_ui(on, |ui| { let mut v = s.update_checks && on; let old = v; Self::service_row(ui, &pal, "Launcher update checks", if on { "Asks the NorthstarClient project for a newer version at start-up." } else { "Not available: this build has no release channel." }, if on { &[Service::LauncherUpdates] } else { &[] }, if on { "nothing about you. As with every website, the servers see your internet address." } else { "nothing." }, &mut v); if v != old { (s.update_checks, self.settings.update_asked) = (v, true); } });
         ui.add_enabled_ui(access.is_some(), |ui| {
             let mut v = s.access && access.is_some();
             let about = match &access { Some(h) => format!("Asks the project for access with your email address, only when you press a button in Accounts.\nContacts: {h}.\nSends: the address and the code you enter. Never your Microsoft or Minecraft account."), None => "Not available: this build has no access service.\nContacts: nothing in this build.\nSends: nothing.".into() };
             row(ui, &pal, "Launcher access requests", &about, |ui| if switch(ui, &pal, &mut v, "Launcher access requests").clicked() { s.access = v; });
         });
+        if let Some(h) = &badges {
+            let mut v = s.badges;
+            let about = format!("A small path of stars next to your name that other NorthstarClient players see on servers, and you see theirs. Works with Fabric on Minecraft 26.4, 26.3 and 1.21.11, from the next start of the game.\nContacts: {h}, a list on Google's Firebase.\nSends: your player ID and a proof from Minecraft that it is yours, every few minutes while you are on a server, and the player IDs of people whose names you see. Not which server, and no account token. Anyone who knows your player ID could find out that you are playing. Your entry is removed when you leave, and can't be read any more after 20 minutes at the latest.");
+            row(ui, &pal, "Player badge", &about, |ui| if switch(ui, &pal, &mut v, "Player badge").clicked() { s.badges = v; });
+        }
         subheading(ui, "Needed for playing");
         ui.label(muted(&pal, "Contacted only when you install, sign in or play."));
         for (sv, a) in [(Service::Mojang, "Version list, game files and Java."), (Service::Loaders, "Loader versions and files, only for profiles that use one."), (Service::Microsoft, "Microsoft, Xbox Live and Minecraft services. They confirm that you own the game.")] { row(ui, &pal, sv.name(), &format!("{a}\nContacts: {}.", sv.hosts().join(", ")), |_| {}); }
         subheading(ui, "On this computer only");
-        row(ui, &pal, "In-game mod screen", "Optional, switched on per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game NorthstarClient started can use. No network port is opened, and multiplayer servers can't reach it. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
+        row(ui, &pal, "In-game mod screen and menu background", "Switched per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game NorthstarClient started can use. No network port is opened, and multiplayer servers can't reach it. The game says which world or server you are on, so that a restart can go back there. This is kept in memory until the game closes. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
         subheading(ui, "Not part of NorthstarClient");
-        ui.add(egui::Label::new("There are no analytics, crash uploads, presence messages or telemetry in this version. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which NorthstarClient does not control.").wrap());
+        ui.add(egui::Label::new(format!("There are no analytics, crash uploads or telemetry in this version{}. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which NorthstarClient does not control.", if badges.is_some() { ", and nobody is told that you are playing unless you switch on the player badge" } else { ", and nobody is told that you are playing" })).wrap());
     }
 
     fn set_accounts(&mut self, ui: &mut Ui) {
@@ -370,7 +376,7 @@ impl App {
             subheading(ui, "Launcher updates");
             ui.label(format!("NorthstarClient {}", northstar_core::VERSION));
             ui.label(muted(&pal, "This concerns only the launcher. Minecraft, loader and mod updates are managed in each profile."));
-            if !updates::configured() { ui.label("This build has no release channel, so it can't look for updates. New versions have to be installed by hand."); } else {
+            if !updates::configured(&self.be.http) { ui.label("This build has no release channel, so it can't look for updates. New versions have to be installed by hand."); } else {
                 match self.release.clone() {
                     Some(Ok(Some(r))) if self.settings.deferred_update.as_ref() != Some(&r.version) => {
                         ui.label(RichText::new(format!("Version {} is available", r.version)).font(theme::strong(15.0)));

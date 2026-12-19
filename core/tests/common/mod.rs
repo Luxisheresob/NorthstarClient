@@ -16,7 +16,8 @@ type Handler = Box<dyn FnMut(&str) -> Canned + Send>;
 #[derive(Default)]
 pub struct Routes { fixed: HashMap<String, Canned>, dynamic: HashMap<String, Handler>, /// Answers that depend on the query string.
     asked: HashMap<String, Handler>, pub log: Vec<(String, String)>, /// Request headers, in step with `log`.
-    pub headers: Vec<String> }
+    pub headers: Vec<String>, /// Below this path, what was written can be read and removed again.
+    pub store: Option<String>, pub stored: HashMap<String, String> }
 #[derive(Clone)]
 pub struct Mock { pub base: String, pub routes: Arc<Mutex<Routes>> }
 
@@ -34,7 +35,7 @@ impl Mock {
                     let mut rd = BufReader::new(s.try_clone().unwrap());
                     let mut first = String::new();
                     if rd.read_line(&mut first).unwrap_or(0) == 0 { return; }
-                    let path = first.split(' ').nth(1).unwrap_or("").to_owned();
+                    let (method, path) = (first.split(' ').next().unwrap_or("").to_owned(), first.split(' ').nth(1).unwrap_or("").to_owned());
                     let (mut len, mut heads) = (0usize, String::new());
                     loop {
                         let mut h = String::new();
@@ -50,7 +51,11 @@ impl Mock {
                         let mut g = r.lock().unwrap();
                         g.log.push((path.clone(), body.clone()));
                         g.headers.push(heads);
-                        if let Some(h) = g.asked.get_mut(&key) { h(&path) } else { match g.dynamic.get_mut(&key) { Some(h) => h(&body), None => g.fixed.get(&key).cloned().unwrap_or(Canned::status(404, "")) } }
+                        if g.store.as_ref().is_some_and(|s| key.starts_with(s)) { match method.as_str() {
+                            "PUT" => { g.stored.insert(key, body); Canned::status(204, "") }
+                            "DELETE" => { g.stored.remove(&key); Canned::ok("null") }
+                            _ => Canned::ok(g.stored.get(&key).cloned().unwrap_or("null".into())),
+                        } } else if let Some(h) = g.asked.get_mut(&key) { h(&path) } else { match g.dynamic.get_mut(&key) { Some(h) => h(&body), None => g.fixed.get(&key).cloned().unwrap_or(Canned::status(404, "")) } }
                     };
                     let loc = c.location.map(|l| format!("Location: {l}\r\n")).unwrap_or_default();
                     let _ = write!(s, "HTTP/1.1 {} X\r\nContent-Length: {}\r\n{loc}Connection: close\r\n\r\n", c.status, c.body.len());
@@ -68,6 +73,13 @@ impl Mock {
     pub fn on_fn(&self, url: &str, f: impl FnMut(&str) -> Canned + Send + 'static) { self.routes.lock().unwrap().dynamic.insert(format!("/{url}"), Box::new(f)); }
     #[allow(dead_code)]
     pub fn on_query(&self, url: &str, f: impl FnMut(&str) -> Canned + Send + 'static) { self.routes.lock().unwrap().asked.insert(format!("/{url}"), Box::new(f)); }
+    /// A badge list at `badges.example.test`, with the switch on.
+    #[allow(dead_code)]
+    pub fn badges(&self) -> northstar_core::net::Http {
+        self.routes.lock().unwrap().store = Some("/badges.example.test/v1/".into());
+        let p = northstar_core::settings::Privacy { badges: true, ..Default::default() };
+        northstar_core::net::Http::with_mock(Arc::new(RwLock::new(p)), self.base.clone()).with_badges("https://badges.example.test")
+    }
     #[allow(dead_code)]
     pub fn hits(&self, part: &str) -> usize { self.routes.lock().unwrap().log.iter().filter(|l| l.0.contains(part)).count() }
     pub fn http(&self) -> northstar_core::net::Http { northstar_core::net::Http::with_mock(Arc::new(RwLock::new(Default::default())), self.base.clone()) }

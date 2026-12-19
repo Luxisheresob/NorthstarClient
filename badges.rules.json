@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "v1": {
+      "$id": {
+        ".read": "!data.exists() || data.child('t').val() > now - 1200000",
+        ".write": "$id.matches(/^[0-9a-f]{32}$/)",
+        ".validate": "newData.hasChildren(['t', 'e', 'k', 'm', 's'])",
+        "t": { ".validate": "newData.val() === now" },
+        "e": { ".validate": "newData.isNumber() && newData.val() > now" },
+        "k": { ".validate": "newData.isString() && newData.val().length <= 800" },
+        "m": { ".validate": "newData.isString() && newData.val().length <= 1400" },
+        "s": { ".validate": "newData.isString() && newData.val().length <= 800" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

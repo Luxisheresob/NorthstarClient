@@ -16,6 +16,6 @@ abstract class PauseScreenMixin extends Screen {
 
     @Inject(method = "init()V", at = @At("TAIL"))
     private void northstar$button(CallbackInfo info) {
-        if (((PauseScreen) (Object) this).showsPauseMenu()) addRenderableWidget(ModScreen.opener(this));
+        if (ModScreen.offered() && ((PauseScreen) (Object) this).showsPauseMenu()) addRenderableWidget(ModScreen.opener(this));
     }
 }

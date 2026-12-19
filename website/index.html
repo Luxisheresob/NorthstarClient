@@ -114,12 +114,21 @@
   </div>
 </section>
 
+<section class="entry" aria-labelledby="f7">
+  <h2 id="f7">A night sky behind the menu</h2>
+  <div>
+    <p>Start Minecraft from NorthstarClient and its menus get a night sky of our own, in 4K. It sways slowly while the stars flare. The buttons match it, with small stars inside and a golden glow under your mouse. Nothing changes while you play.</p>
+    <p>Prefer the normal look? One button on the title screen swaps back, and each profile remembers your choice. It works with Fabric on Minecraft 26.4, 26.3 and 1.21.11 so far.</p>
+    <figure class="shot"><a href="img/menu.webp"><img src="img/menu.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Minecraft's title screen in front of a night sky. A path of bright stars leads up to a large golden star. A button at the top right says Menu: NorthstarClient."></a><figcaption>The title screen of Minecraft 26.4, started in demo mode.</figcaption></figure>
+  </div>
+</section>
+
 <section class="entry" aria-labelledby="f4">
   <h2 id="f4">Change your mods without leaving the game</h2>
   <div>
     <p>Switch on the in-game mod screen for a profile, and a Mods button appears in the pause menu and on the title screen. Search both sources, read the details, and pick what you want to add or remove while your world stays open.</p>
-    <p>Minecraft can't safely load or unload mods while it runs, and NorthstarClient doesn't pretend it can. New mods are downloaded and checked right away, then <strong>wait in a queue until you restart</strong>. Removals wait too. If one step fails, the old files are put back. Resource packs can be used at once.</p>
-    <p>The screen works with Fabric on Minecraft 26.3 and 1.21.11 so far. With every other version, the launcher window keeps the same queue while you play. It only ever changes your own profile, never a server.</p>
+    <p>Minecraft can't safely load or unload mods while it runs, and NorthstarClient doesn't pretend it can. New mods are downloaded and checked right away, then <strong>wait in a queue until you restart</strong>. Removals wait too. One button restarts the game with your changes and takes you back to the same world or server. If one step fails, the old files are put back. Resource packs can be used at once.</p>
+    <p>The screen works with Fabric on Minecraft 26.4, 26.3 and 1.21.11 so far. With every other version, the launcher window keeps the same queue while you play. It only ever changes your own profile, never a server.</p>
     <figure class="shot"><a href="img/ingame.webp"><img src="img/ingame.webp" width="1280" height="720" loading="lazy" decoding="async" alt="The mod screen inside Minecraft. On the right, a list of five pending changes: four mods to add and one to remove, each marked Pending restart."></a><figcaption>The mod screen in Minecraft 26.3, with four mods to add and one to remove after the next restart.</figcaption></figure>
   </div>
 </section>
@@ -151,14 +160,14 @@
   <h2 id="rel">Release notes</h2>
   <div>
     <!-- status:start (written by tools/site.ps1) -->
-    <p><strong>There is no public download yet.</strong> Two things are missing: Mojang's approval of the Microsoft sign-in, and a signature that proves the program is ours. Both are requested. Until then, don't trust a file that claims to be NorthstarClient.</p>
+    <p><strong>There is no public download yet.</strong> One thing is missing: a signature that proves the program is ours. It is requested. Until then, don't trust a file that claims to be NorthstarClient.</p>
     <!-- status:end -->
     <table class="facts plain"><tbody>
       <!-- facts:start (written by tools/site.ps1) -->
       <tr><th scope="row">Version</th><td>0.5.0</td></tr>
-      <tr><th scope="row">Test build, not published</th><td>16 December 2026</td></tr>
-      <tr><th scope="row">Size</th><td>6.6 MB (6,941,453 bytes)</td></tr>
-      <tr><th scope="row">SHA-256</th><td><code>7bed5392bc79c40a177ccfcbb7cb188128ce10118bec1cf87da90dc0164e5dbf</code></td></tr>
+      <tr><th scope="row">Test build, not published</th><td>18 December 2026</td></tr>
+      <tr><th scope="row">Size</th><td>6.6 MB (6,941,568 bytes)</td></tr>
+      <tr><th scope="row">SHA-256</th><td><code>c73f4cd50621bae0f82266781745edfe9de27996e7104e0e7d81a157cb5e47cf</code></td></tr>
       <!-- facts:end -->
     </tbody></table>
     <h3>New in 0.5</h3>
@@ -166,17 +175,20 @@
       <li>Restore points. NorthstarClient keeps the profile as it was before mods change. If the next start fails, one click brings it back.</li>
       <li>Safe Mode starts a profile once without its mods, and a review helps you find the one that causes trouble.</li>
       <li>Profiles can be moved to another computer with their settings and lists. An import is checked and explained before anything is created.</li>
+      <li>One button restarts Minecraft with the mods you picked while playing, and goes back to the same world or server.</li>
+      <li>See the stars: your own worlds up to 64 chunks away, twice as far as Minecraft allows. It needs 8 GB of memory for the game and costs speed, so it is off until you switch it on. Servers decide themselves how far they send. A second switch keeps land you have visited there in view. Some servers may not allow that, so read their rules first.</li>
+      <li>If you want, the launcher tells you about new versions. It accepts only those signed by the project, and never installs anything by itself.</li>
       <li>Known cheat clients are not installed or started, and other programs are kept out of the running game. New or disguised ones can still be missed.</li>
     </ul>
     <h3>Not finished</h3>
     <ul>
-      <li>Signing in with a real Microsoft account has not been tested, because it needs Mojang's approval.</li>
+      <li>Signing in and playing on a server worked, but so far with only one account on one computer.</li>
       <li>The benchmark is experimental and has not completed a run with a real game.</li>
-      <li>The in-game mod screen works only with Fabric on Minecraft 26.3 and 1.21.11.</li>
+      <li>The menu background, See the stars and the in-game mod screen work only with Fabric on Minecraft 26.4, 26.3 and 1.21.11.</li>
       <li>There is no overlay for frames per second or other values.</li>
     </ul>
     <h3 id="signing">Code signing policy</h3>
-    <p>No version of NorthstarClient is signed yet. We plan to apply to SignPath Foundation, which signs open-source programs for free. It has not reviewed or accepted NorthstarClient. If it does, this will apply: Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+    <p>No version of NorthstarClient is signed yet. We have applied to SignPath Foundation, which signs open-source programs for free. It has not accepted NorthstarClient yet. If it does, this will apply: Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
     <ul>
       <li>We sign only programs that <a href="https://github.com/Luxisheresob/NorthstarClient/actions">GitHub builds</a> from the <a href="https://github.com/Luxisheresob/NorthstarClient">public source code</a>.</li>
       <li>Author, reviewer and approver: <a href="https://github.com/Luxisheresob">Luxisheresob</a>. Changes from other people are reviewed before they are accepted.</li>

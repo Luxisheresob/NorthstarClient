@@ -1,5 +1,59 @@
 # Test report: NorthstarClient 0.5.0
 
+## Keep visited land in view, 19 December 2026
+
+Two real, hidden games on one computer. The first opened its world to the second over 127.0.0.1, so for the second it was a server. The server sent 8 chunks, and See the stars was on with a memory limit of 8 GB.
+
+| Step | 26.4 | 26.3 | 1.21.11 with Sodium, Iris, Lithium and FerriteCore |
+|---|---|---|---|
+| 34 chunks further on, the land from the start is still in view | Passed | Passed | Passed |
+| The server changes that land meanwhile: the game keeps showing it as it was last seen | Passed | Passed | Passed |
+| Switched off in Options: the view is what the server sends, nothing is kept. Switched on again | Passed | Passed | Passed |
+| Back at the start: the change is there, and the land on the way stayed | Passed | Passed | Passed |
+| Moved 60 chunks at once: still in view. At 75 chunks, what is too far is gone and the rest stays | Passed | Passed | Passed |
+| Moved 400 chunks and back: nothing old is left | Passed | Passed | Passed |
+| See the stars switched off in Options: visited land goes too | Passed | Passed | Passed |
+| To the Nether and back: nothing comes along, and new land is kept there too | Passed | Passed | Passed |
+
+The checks of the menu background (8 steps) were run again in all three versions, and See the stars in an own world in 1.21.11. All passed.
+
+Not tried: a public server, long sessions with the memory nearly full, and shaders.
+## See the stars, 19 December 2026
+
+The same world in real, hidden games, seen from 190 blocks up in a window of 1280 by 720. One computer: Ryzen 7 7800X3D, 32 GB of memory, RTX 5060 Ti. The frames per second are what this computer showed and no promise for another.
+
+| | 26.4 | 26.4, less memory | 26.3 | 1.21.11 with Sodium, Lithium and FerriteCore | 1.21.11 with the same and Iris |
+|---|---|---|---|---|---|
+| Memory limit | 5 GB | 6 GB | 8 GB | 8 GB | 4 GB |
+| Distance | 64 | 48 | 64 | 64 | 32 |
+| Chunks shown at the end | 13,881 | 7,985 | 13,881 | 13,881 | 3,532 |
+| Time until then, with new land | 160 s | 135 s | 160 s | 316 s | not measured |
+| Memory in use | 4.2 GB | 3.9 GB | 5.4 GB | 2.8 GB | not measured |
+| Frames per second at rest | 163 | 205 | 130 | 147 | not measured |
+| Switched off and on in the game's Options | not tried | Passed | Passed | Passed | Passed |
+| Minecraft's own render distance kept, the switch saved | Passed | Passed | Passed | Passed | Passed |
+
+The 5 GB run was made before the memory rules were set. They give 64 chunks from 8 GB, 48 from 6 GB and 32 below that. The first try in 26.4 ended the game after about a minute, because Minecraft's list of waiting work had no place for anything further away. The mod now makes that room. The test games asked a server for 32 chunks, not more. The view on a real server was not tried, and neither were shaders.
+
+Afterwards the restart check, the checks of the menu background (8 steps) and the whole mod screen (34 steps) were run again in all three versions. All passed.
+## Restart with the new mods, 19 December 2026
+
+Real Minecraft 26.4, 26.3 and 1.21.11 with Fabric 0.20.1 and Java 25, in demo mode on a hidden desktop (`NORTHSTAR_AGAIN=1` with `core/examples/live_companion.rs`). The mods came from a mock server on the same computer, and a developer tool took the place of the launcher window.
+
+| Step | 26.4 | 26.3 | 1.21.11 |
+|---|---|---|---|
+| In a world: choose mods, download, Restart now, Keep playing, Restart now again | Passed | Passed | Passed |
+| The game saved the world and closed by itself, and the queue was applied | Passed | Passed | Passed |
+| The next start opened the same world without a press, with the new mods loaded | Passed | Passed | Passed |
+| A start with a server address connected to that address without a press | Passed | Passed | Passed |
+| The launcher asks the game to close, as its own button does | Passed | Passed | Passed |
+
+The checks of the menu background (8 steps), the whole mod screen (34 steps) and the smallest window were run again in all three versions. All passed. After the last change, which only moved a message in the smallest window, just that window was checked again. `cargo test`: **124 passed, 0 failed, 2 ignored**. `cargo clippy --workspace --all-targets`: no warnings.
+
+The server was only an open connection on the same computer that noted the call. **Not run:** the way back to a real multiplayer server, and the whole way through the launcher window with a real account.
+
+Found this way and fixed: the launcher asked the game to close with a Windows tool, but the request only reached small windows that Windows itself puts into the game. The benchmark uses the same call. It was not run again. Also fixed: right after switching from mods to resource packs, the old list could still be ticked for a moment, and the review then refused the choice.
+
 16 December 2026, Windows 11 Home (build 26300). `cargo test --workspace`: **111 passed, 0 failed, 1 ignored**. `cargo clippy --workspace --all-targets`: no warnings.
 
 | New tests | What they cover |
@@ -233,3 +287,33 @@ Numbers refer to [MANUAL_TESTS.md](MANUAL_TESTS.md).
 - Changed: the account list and the key of the in-game screen are encrypted by Windows, Windows tools are started by their full path, and the access service warns its administrator about guessing.
 - **Not run:** a check by an independent security tester.
 - NorthstarClient's own app registration is built in. Microsoft's service answered it with a sign-in code. **Not run:** a complete sign-in with a real account, because Mojang's approval was requested on 16 December 2026 and is still open.
+
+## First real sign-in, 18 December 2026
+
+- Mojang approved the app registration. This replaces the older notes above that say a client ID is missing.
+- A complete sign-in with a real account worked. The account list on disk was not readable as text, and the sign-in was in Windows Credential Manager.
+- The launcher window's own Play button started Minecraft 26.4 with Fabric 0.20.1 and that account. The game's log contained no sign-in token. Its one error message was about a missing file of an Epic Games overlay.
+- The game connected to a server and received its chat. The only other error messages were about player heads that the server sent without a valid signature.
+
+## Menu background, 18 December 2026
+
+Windows 11 Home (build 26300). `cargo test --workspace`: **117 passed, 0 failed, 2 ignored**.
+
+Real Minecraft 26.4, 26.3 and 1.21.11 with Fabric 0.20.1, in demo mode on a hidden desktop (`core/examples/live_companion.rs`), with a mock server in place of Modrinth. Java 25 was used for all three, although 1.21.11 is made for Java 21.
+
+| Step, in each version | Result |
+|---|---|
+| First start of a new profile | The night sky is behind the title screen and Options. There is no Mods button, because that screen is off |
+| Press "Menu: NorthstarClient" | Minecraft's own background is back at once |
+| Close and start again | Still Minecraft's own background. The choice was saved in the profile |
+| Press "Menu: Minecraft" | The night sky is back |
+| Every step of the in-game mod screen check | Passed. For 26.4 this was the first time |
+| Pause menu and a world | Look as Minecraft made them |
+| Sway and flaring stars, added afterwards | Seen in pictures taken 2.6 seconds apart. 26.4 ran at 3840 x 2160, the others at 1280 x 720 |
+| Player badge, 19 December 2026. Not offered in this version | Real games of 26.4, 26.3 and 1.21.11 with six made-up players and a badge list on this computer: the two with a valid proof get the badge by their name and in the player list; a key that Mojang did not sign, the entry of someone else, a copied public key and a player without an entry do not. Nobody is looked up in a single-player world. Not tried yet: the list on the internet, a real account, and two people on a real server |
+| Buttons and sliders with the nebula look | Seen on the title screen and in Options, normal, switched off and chosen. After the swap Minecraft's own are back. A real mouse was not used |
+
+| Not run | Why |
+|---|---|
+| The background together with other mods that change the title screen | Only tried without them |
+| Swapping while the launcher is closed | The message for it was not looked at in a real game |

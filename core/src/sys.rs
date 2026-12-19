@@ -10,7 +10,7 @@ use windows_sys::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_ME
 use windows_sys::Win32::System::SystemInformation::{GetSystemWindowsDirectoryW, GetVersionExW, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW};
 use windows_sys::Win32::System::Threading::{GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW};
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
-use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SystemParametersInfoW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GW_OWNER, GetClassNameW, GetWindow, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SystemParametersInfoW, WM_CLOSE};
 
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
@@ -245,6 +245,34 @@ impl SecretStore for MemorySecrets {
     fn delete(&self, k: &str) -> Result<()> { self.0.lock().unwrap().remove(k); Ok(()) }
 }
 
+/// The top windows of a process on this desktop: handle, class, and whether it is one the player sees.
+fn windows_of(pid: u32) -> Vec<(isize, String, bool)> {
+    struct Search { pid: u32, found: Vec<(isize, String, bool)> }
+    unsafe extern "system" fn each(h: windows_sys::Win32::Foundation::HWND, s: isize) -> i32 {
+        // SAFETY: Windows passes on the pointer given to EnumWindows below, which lives until that call returns.
+        let s = unsafe { &mut *(s as *mut Search) };
+        let (mut pid, mut class) = (0, [0u16; 64]);
+        // SAFETY: the handle comes from Windows, and both buffers are ours and have the length that is passed.
+        unsafe {
+            GetWindowThreadProcessId(h, &mut pid);
+            if pid == s.pid {
+                let n = GetClassNameW(h, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
+                s.found.push((h as isize, String::from_utf16_lossy(&class[..n]), IsWindowVisible(h) != 0 && GetWindow(h, GW_OWNER).is_null()));
+            }
+        }
+        1
+    }
+    let mut s = Search { pid, found: vec![] };
+    // SAFETY: the callback matches the expected signature and only uses the pointer during this call.
+    unsafe { EnumWindows(Some(each), (&raw mut s) as isize); }
+    s.found
+}
+/// The same as a click on the close button of each window of a process. Returns how many windows were asked.
+/// Not done with taskkill: Windows puts small indicator windows of its own ("UACâ€¦") into a game, and taskkill asks only those.
+pub fn close_windows(pid: u32) -> usize {
+    // SAFETY: a message without pointers. If the window is gone by now, the call fails and nothing else happens.
+    windows_of(pid).into_iter().filter(|w| w.2 && !w.1.starts_with("UAC")).filter(|w| unsafe { PostMessageW(w.0 as _, WM_CLOSE, 0, 0) } != 0).count()
+}
 #[cfg(test)]
 mod tests {
     use super::*;
