@@ -189,6 +189,6 @@ GitHub runs the same tests and the same packaging script for every change to the
 
 ## Code signing policy
 
-No version of NorthstarClient is signed yet. We plan to apply to SignPath Foundation, which has not reviewed or accepted the project. The policy is on the [website](https://northstarclient.web.app/#signing).
+No version of NorthstarClient is signed yet. We have applied to SignPath Foundation, which has not accepted the project yet. The policy is on the [website](https://northstarclient.web.app/#signing).
 
 Licence: [MIT](LICENSE).
