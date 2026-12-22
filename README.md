@@ -89,10 +89,10 @@ Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to
 
 Switch on **In-game mod screen** in a profile's settings. It works with **Fabric on Minecraft 26.4, 26.3 and 1.21.11 only** so far, and is off at first. NorthstarClient then starts the game with a small mod of its own, which adds a "Mods" button to the pause menu and the title screen. The mod is not copied into your mods folder.
 
-- Find mods, resource packs and shaders on Modrinth or in the OneClient Curated list, read their details, and tick several across searches and pages. Before anything is queued, a page lists every file with its version, size and reason.
+- Search Modrinth for mods, resource packs and shaders, and press **Install**. What a mod needs is installed too, and the screen says so. **Installed** lists what the profile has, with a Remove button. Every change has an Undo button until the restart. If a choice would replace something, or another mod still needs what you remove, you are asked first. The OneClient Curated list is in the launcher itself.
 - **Mods are never loaded or unloaded while Minecraft runs.** New files are downloaded and checked now and wait in the profile's `pending` folder. Removed files stay until the game has closed. NorthstarClient then makes all changes together, keeps the old files in the profile's `backups` folder, and puts everything back if one step fails.
 - **Restart now** does that for you: Minecraft closes and saves, the changes are put in place, and the game starts again and goes straight back to the world or server you were on. It takes as long as a normal start. The launcher has to stay open for this. Its own window has the same button, for every version, but only the in-game mod can tell it where you are. Without that mod, the game opens on the title screen. After a Realm it does too.
-- Resource packs can be used at once. Minecraft reloads them itself. The list of pending changes offers "Use now" for them.
+- Resource packs can be used at once. Minecraft reloads them itself. They get a "Use now" button.
 - If the launcher is closed, the screen says so and still lists the mods that are running.
 - The same queue works from the launcher window for every version: what you add or remove while the game runs waits until it closes.
 

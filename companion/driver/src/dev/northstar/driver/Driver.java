@@ -64,8 +64,11 @@ public final class Driver implements ClientModInitializer {
     private void press(String label) throws Exception { wait("button " + label, 10, () -> widget(label) != null && widget(label).active); double[] p = on(() -> { AbstractWidget w = widget(label); return new double[]{w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0}; }); click(p[0], p[1]); }
     /** Press somewhere inside a list, from its left or right edge. */
     private void in(String list, int x, int y) throws Exception { double[] p = on(() -> { AbstractWidget w = null; for (GuiEventListener c : screen().children()) if (c.getClass().getSimpleName().equals("Rows") && ((AbstractWidget) c).getMessage().getString().equals(list)) w = (AbstractWidget) c; return new double[]{x >= 0 ? w.getX() + x : w.getRight() + x, w.getY() + y}; }); click(p[0], p[1]); }
-    /** Tick a result, and go on only when that many are ticked. */
-    private void tick(int x, int y, int want) throws Exception { for (int i = 0; i < 12 && on(() -> widget("Review download (" + want + ")")) == null; i++) { in("Results", x, y); Thread.sleep(700); } if (on(() -> widget("Review download (" + want + ")")) == null) throw new IllegalStateException(want + " could not be ticked"); }
+    /** Press the button of a row until the launcher's answer shows it. Rows are 39 high. */
+    private void button(String list, int row, String what, BooleanSupplier done) throws Exception { for (int i = 0; i < 8 && !on(done::getAsBoolean); i++) { in(list, -30, 39 * row + 18); for (int k = 0; k < 30 && !on(done::getAsBoolean); k++) Thread.sleep(100); } if (!on(done::getAsBoolean)) throw new IllegalStateException("no effect: " + what); say("ok " + what); }
+    private boolean idle() { return has("\"stage\"") && !has("\"status\":\"running\""); }
+    private boolean waits(String part, String title) { var p = com.google.gson.JsonParser.parseString(String.valueOf(text())).getAsJsonObject().getAsJsonObject("pending"); for (var x : p.getAsJsonArray(part)) if (x.getAsJsonObject().get("title").getAsString().equals(title)) return true; return false; }
+    private void results() throws Exception { wait("results", 20, () -> widget("Results") != null && has("\"profile\"")); Thread.sleep(1500); }
     private void type(String t) throws Exception { on(() -> { for (GuiEventListener c : screen().children()) if (c instanceof EditBox b) b.setValue(t); return null; }); }
     private void shot(String name) throws Exception { Thread.sleep(450); CompletableFuture<Void> done = new CompletableFuture<>(); mc().execute(() -> Screenshot.takeScreenshot(mc().gameRenderer.mainRenderTarget(), i -> { try { i.writeToFile(dir.resolve("shot-" + name + ".png")); done.complete(null); } catch (Exception e) { done.completeExceptionally(e); } finally { i.close(); } })); done.get(30, TimeUnit.SECONDS); say("shot " + name + " " + on(() -> screen() == null ? "none" : screen().getClass().getSimpleName() + " " + screen().width + "x" + screen().height)); }
     private boolean has(String s) { return String.valueOf(text()).contains(s); }
@@ -319,14 +322,9 @@ public final class Driver implements ClientModInitializer {
         Thread.sleep(2500);
         on(() -> { mc().gui.setScreen(null); mc().gui.setPauseScreen(false, false); return null; });
         press("Mods");
-        wait("results", 15, () -> widget("Review download") != null && has("\"profile\""));
-        Thread.sleep(1500);
+        results();
         if (on(() -> widget("Restart now")) != null) throw new IllegalStateException("a restart is offered for nothing");
-        for (int i = 0; i < 20 && !on(() -> widget("Review download").active); i++) { in("Results", -10, 9); Thread.sleep(600); }
-        press("Review download");
-        Thread.sleep(1200);
-        press("Download");
-        wait("queue", 60, () -> has("\"stage\"") && !has("\"status\":\"running\"") && has("glowlib"));
+        button("Results", 0, "one press installs", () -> waits("add", "Lantern") && waits("add", "Glowlib"));
         wait("restart button", 10, () -> widget("Restart now") != null);
         shot("70-restart-button");
         press("Restart now");
@@ -382,86 +380,70 @@ public final class Driver implements ClientModInitializer {
         if ("stars".equals(System.getenv("NORTHSTAR_DRIVER"))) { stars(); return; }
         if ("host".equals(System.getenv("NORTHSTAR_DRIVER"))) { host(); return; }
         if ("guest".equals(System.getenv("NORTHSTAR_DRIVER"))) { guest(); return; }
-        if ("second".equals(System.getenv("NORTHSTAR_DRIVER"))) { press("Mods"); wait("state", 10, () -> has("\"installed\"")); press("Installed"); shot("20-after-restart"); return; }
+        if ("second".equals(System.getenv("NORTHSTAR_DRIVER"))) {
+            press("Mods"); wait("state", 10, () -> has("\"installed\"")); press("Installed"); shot("20-after-restart");
+            // Something else needs this one, so it asks first.
+            type("glowlib"); Thread.sleep(400); in("Installed", -30, 18);
+            wait("question", 10, () -> widget("Cancel") != null);
+            shot("21-asks-first"); press("Cancel"); Thread.sleep(500);
+            if (on(() -> waits("remove", "Glowlib"))) throw new IllegalStateException("removed without a yes");
+            return;
+        }
         if ("small".equals(System.getenv("NORTHSTAR_DRIVER"))) {
-            press("Mods"); wait("state", 10, () -> has("\"installed\"")); Thread.sleep(1500); in("Results", -14, 9); in("Results", -14, 50); shot("30-small-find");
-            press("Review download"); Thread.sleep(1000); shot("31-small-review"); press("Download"); wait("queued", 60, () -> has("\"stage\"") && !has("\"status\":\"running\"")); Thread.sleep(800);
-            press("Installed"); Thread.sleep(400); shot("32-small-installed"); press("Pending"); Thread.sleep(400); shot("33-small-pending"); return;
+            press("Mods"); results(); shot("30-small-browse"); button("Results", 0, "install", () -> waits("add", "Lantern")); Thread.sleep(600); shot("31-small-ready");
+            in("Results", 60, 18); Thread.sleep(1200); shot("32-small-details"); press("Back"); press("Installed"); Thread.sleep(600); shot("33-small-installed"); return;
         }
         shot("01-title");
         press("Mods");
-        wait("results", 15, () -> widget("Review download") != null && has("\"profile\""));
+        results();
+        shot("02-browse");
+        // Two presses, one after the other. The first one needs a second mod.
+        in("Results", -30, 18);
+        in("Results", -30, 39 * 3 + 18);
+        Thread.sleep(500);
+        shot("03-installing");
+        wait("three files", 60, () -> idle() && waits("add", "Lantern") && waits("add", "Glowlib") && waits("add", "Cartographer"));
+        Thread.sleep(700);
+        shot("04-ready");
+        button("Results", 3, "undo", () -> !waits("add", "Cartographer"));
+        button("Results", 3, "install again", () -> waits("add", "Cartographer"));
+        // Scrolling down brings the rest: 26 in all, 20 at a time.
+        for (int i = 0; i < 6; i++) { on(() -> { AbstractWidget w = widget("Results"); w.mouseScrolled(w.getX() + 5, w.getY() + 5, 0, -50); return null; }); Thread.sleep(500); }
+        shot("05-end-of-list");
+        type("windowbox");
         Thread.sleep(1500);
-        shot("02-find");
-        tick(-10, 9, 1);
-        tick(-10, 50, 2);
-        press(">");
-        Thread.sleep(1500);
-        tick(-10, 9, 3);
-        type("lantern");
-        Thread.sleep(1500);
-        tick(205, 9, 4);
-        shot("03-selected-across-pages");
+        button("Results", 0, "install from the second page", () -> waits("add", "Windowbox"));
         on(() -> { screen().keyPressed(new KeyEvent(InputConstants.KEY_TAB, 0, 0)); return null; });
         in("Results", 60, 12);
-        Thread.sleep(800);
-        shot("04-details");
+        Thread.sleep(1000);
+        shot("06-details");
         press("Back");
-        press("Review download");
-        Thread.sleep(1200);
-        shot("05-review");
-        press("Download");
-        Thread.sleep(400);
-        shot("06-downloading");
-        wait("queue of four files", 60, () -> has("\"stage\"") && !has("\"status\":\"running\"") && has("glowlib"));
-        Thread.sleep(700);
-        shot("07-pending");
         press("Installed");
         Thread.sleep(500);
-        in("Installed", 205, 9);
-        shot("08-installed");
-        press("Review removal");
-        Thread.sleep(800);
-        shot("09-review-removal");
-        press("Queue removal");
-        Thread.sleep(1000);
-        shot("10-removal-pending");
+        shot("07-installed");
+        type("keeper");
+        Thread.sleep(300);
+        button("Installed", 0, "remove", () -> waits("remove", "Keeper"));
+        shot("08-removed");
+        button("Installed", 0, "undo removal", () -> !waits("remove", "Keeper"));
+        button("Installed", 0, "remove again", () -> waits("remove", "Keeper"));
+        type("");
         // A resource pack can be used at once.
-        press("Find");
-        press("Mods");
-        wait("packs", 10, () -> widget("Resource packs") != null);
+        press("Browse");
+        press("Resource packs");
         type("soft");
         Thread.sleep(1300);
-        tick(205, 9, 1);
-        press("Review download");
+        button("Results", 0, "pack", () -> has("\"now\":true"));
         Thread.sleep(800);
-        shot("11-pack-review");
-        press("Download");
-        wait("pack waiting", 30, () -> has("\"now\":true"));
-        Thread.sleep(1500);
-        shot("12-pack-use-now");
-        Files.writeString(dir.resolve("apply-pack"), "x");
-        int rows = on(() -> { var l = com.google.gson.JsonParser.parseString(String.valueOf(text())).getAsJsonObject().getAsJsonObject("pending").getAsJsonArray("add"); return l.size(); });
-        on(() -> { AbstractWidget w = widget("Pending changes"); w.mouseScrolled(w.getX() + 5, w.getY() + 5, 0, -50); return null; });
-        wait("pack in use", 60, () -> {
-            if (mc().getResourcePackRepository().getSelectedIds().contains("file/soft.zip")) return true;
-            AbstractWidget w = widget("Pending changes");
-            // Its row is found by trying: only a pack reacts to a press on its second line.
-            if (w != null && mc().gui.overlay() == null) for (int y = 4; y < w.getHeight(); y += 8) { MouseButtonEvent e = new MouseButtonEvent(w.getX() + 12, w.getY() + y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)); w.mouseClicked(e, false); }
-            return false;
-        });
+        shot("09-pack");
+        in("Results", -30, 18);
+        wait("pack in use", 60, () -> mc().getResourcePackRepository().getSelectedIds().contains("file/soft.zip"));
         wait("reload", 120, () -> mc().gui.overlay() == null);
         Thread.sleep(1200);
-        shot("13-pack-on");
-        // The curated collection.
-        press("Modrinth");
-        Thread.sleep(1500);
-        press("Resource packs");
-        press("Shaders");
-        Thread.sleep(800);
+        shot("10-pack-on");
         type("");
+        press("Mods");
         Thread.sleep(1500);
-        shot("14-curated");
         // In a world: the button in the pause menu.
         press("Done");
         press("Play Demo World");

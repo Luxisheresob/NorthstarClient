@@ -13,6 +13,7 @@ g.text( => g.drawString(
 minecraft.gui.setScreen( => minecraft.setScreen(
 getInstance().gui.setScreen( => getInstance().setScreen(
 getInstance().gui.screen() => getInstance().screen
+mc.gui.screen() => mc.screen
 # Only in the test driver.
 mc().gui.setScreen( => mc().setScreen(
 mc().gui.screen() => mc().screen

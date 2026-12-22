@@ -7,11 +7,9 @@ RenderPipeline pipeline => GuiPipeline pipeline
 RenderPipelines.GUI_TEXTURED => GuiPipeline.TEXTURED
 GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) { => GuiGraphicsExtractor g) { int mouseX = g.mouseX(), mouseY = g.mouseY();
 super.extractRenderState(g, mouseX, mouseY, delta) => super.extractRenderState(g)
-cancelAll.visible = stop.visible = false; => cancelAll.setVisible(false); stop.setVisible(false);
-stop.visible = Shop.busy(); cancelAll.visible = !stop.visible; => stop.setVisible(Shop.busy()); cancelAll.setVisible(!Shop.busy());
+stop.visible = busy; => stop.setVisible(busy);
 GuiGraphicsExtractor;F)V => GuiGraphicsExtractor;)V
 GuiGraphicsExtractor g, float delta, CallbackInfo info => GuiGraphicsExtractor g, CallbackInfo info
-restart.visible = false; => restart.setVisible(false);
 restart.visible = offered; => restart.setVisible(offered);
 # Only in the test driver.
 w.visible => w.isVisible()

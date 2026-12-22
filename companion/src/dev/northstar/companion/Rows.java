@@ -35,8 +35,9 @@ final class Rows extends AbstractWidget {
     Rows(int x, int y, int w, int h, String name) { super(x, y, w, h, Component.literal(name)); }
 
     void set(List<Row> rows, int columns, boolean top) { this.rows = rows; this.columns = Math.max(1, columns); if (top) { scroll = 0; chosen = -1; } chosen = Math.min(chosen, rows.size() - 1); clamp(); }
-    int scroll() { return scroll; }
-    void scroll(int s) { scroll = s; clamp(); }
+    /** True when little is left below what is shown. */
+    boolean nearEnd() { return scroll + 2 * height >= total(); }
+    @Override public void setHeight(int h) { if (h == height) return; super.setHeight(h); clamp(); }
 
     private int cell() { return (width - 5 - (columns - 1) * 4) / columns; }
     private int line(int first) { Font f = Minecraft.getInstance().font; int h = 0; for (int i = first; i < Math.min(rows.size(), first + columns); i++) h = Math.max(h, rows.get(i).height(f, cell())); return h + 3; }
@@ -61,7 +62,7 @@ final class Rows extends AbstractWidget {
         }
         g.disableScissor();
         int t = total();
-        if (t > height) { int size = Math.max(12, height * height / t), top = getY() + (height - size) * scroll / (t - height); g.fill(getRight() - 3, getY(), getRight(), getBottom(), 0x80070B1A); g.fillGradient(getRight() - 3, top, getRight(), top + size, dragging ? STAR : 0xFF8FA6EC, dragging ? STAR : 0xFF5666AE); }
+        if (t > height) { int size = Math.max(12, height * height / t), top = getY() + (height - size) * scroll / (t - height); g.fill(getRight() - 3, getY(), getRight(), getBottom(), 0x80070B1A); g.fill(getRight() - 3, top, getRight(), top + size, dragging ? STAR : 0xFF5666AE); }
     }
 
     private int at(double mx, double my) {
@@ -116,12 +117,11 @@ final class Rows extends AbstractWidget {
     @Override protected void updateWidgetNarration(NarrationElementOutput out) {
         out.add(NarratedElementType.TITLE, getMessage());
         if (chosen >= 0 && chosen < rows.size()) out.add(NarratedElementType.POSITION, rows.get(chosen).narration());
-        out.add(NarratedElementType.USAGE, "Arrow keys choose, space ticks, enter opens.");
+        out.add(NarratedElementType.USAGE, "Arrow keys choose, space presses the button of an entry, enter opens it.");
     }
 
     // ---- ready-made rows ----
     static String fit(Font f, String s, int w) { return f.width(s) <= w ? s : f.plainSubstrByWidth(s, Math.max(0, w - f.width("…"))).stripTrailing() + "…"; }
-    static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean hovered) { Night.checkbox(g, x, y, on, hovered); }
 
     /** A paragraph that wraps. */
     static Row words(String text, int color, int indent) {
@@ -133,16 +133,6 @@ final class Rows extends AbstractWidget {
             @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) { int at = y; for (FormattedCharSequence l : lines(f, w)) { g.text(f, l, x + indent, at, color); at += 10; } }
             @Override boolean selectable() { return false; }
             @Override String narration() { return text; }
-        };
-    }
-    /** A line with a checkbox. */
-    static Row choice(String text, String about, boolean on, Runnable change) {
-        return new Row() {
-            @Override int height(Font f, int w) { return about.isEmpty() ? 13 : 23; }
-            @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) { if (over) g.fill(x, y, x + w, y + height(f, w), 0x30FFFFFF); checkbox(g, x + 2, y + 1, on, over); g.text(f, fit(f, text, w - 18), x + 16, y + 2, TEXT); if (!about.isEmpty()) g.text(f, fit(f, about, w - 18), x + 16, y + 12, DIM); }
-            @Override void activate() { change.run(); }
-            @Override void tick() { change.run(); }
-            @Override String narration() { return text + (on ? ", ticked" : ", not ticked"); }
         };
     }
 }

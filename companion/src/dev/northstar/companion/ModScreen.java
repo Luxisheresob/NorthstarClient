@@ -4,39 +4,43 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.IntConsumer;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
-/** Find mods, look at the installed ones, and see what waits for a restart. */
-public final class ModScreen extends Screen {
-    private static final String[][] CATEGORIES = {
-        {"optimization", "utility", "library", "decoration", "adventure", "technology", "magic", "mobs", "storage", "worldgen", "social", "equipment"},
-        {"simplistic", "realistic", "themed", "vanilla-like", "tweaks", "utility", "gui", "audio"},
-        {"fantasy", "realistic", "semi-realistic", "vanilla-like", "low", "high"}};
-    private static final String[] SORTS = {"relevance", "downloads", "updated", "newest"}, SORT_NAMES = {"Best match", "Most downloaded", "Recently updated", "Newest"};
+/** Two lists: what can be installed, and what is. Each entry has one button. */
+public final class ModScreen extends Screen implements Night.Look {
+    static final int WIDTH = 480, BUTTON = 58;
+    private static final int BAR = 28, PAGES = 15;
 
     private static int tab;
-    private static JsonObject results;
+    private static String filter = "";
+    /** What was found so far, for the question in `resultsFor`. More is added while scrolling down. */
+    private static final List<JsonObject> hits = new ArrayList<>();
     private static String resultsFor = "", wrong = "";
-    private static List<String> curatedCategories = List.of();
+    private static int page;
+    private static long pages;
 
     private final Screen parent;
-    private Rows list, side;
-    private Button here, act, visible, clear, before, after, stop, cancelAll, restart;
+    private final List<Button> open = new ArrayList<>();
+    /** What the launcher says about each project: waiting to be added, and already there. */
+    private final Map<String, JsonObject> coming = new HashMap<>(), there = new HashMap<>();
+    private Rows list;
+    private Button stop, restart;
     private EditBox search;
-    private int sideX, typed = -1, request;
-    private boolean loading, wide;
+    private int left, wide, typed = -1, request;
+    private boolean loading, bar;
     private JsonObject drawn;
     private boolean drawnOnline;
 
@@ -50,368 +54,236 @@ public final class ModScreen extends Screen {
     }
 
     @Override protected void init() {
-        wide = width >= 420;
-        int panel = wide ? Math.max(118, Math.min(190, width * 28 / 100)) : 0;
-        sideX = wide ? width - 8 - panel : width - 8;
-        int right = wide ? sideX - 6 : width - 8;
+        wide = Math.min(WIDTH, width - 16);
+        left = (width - wide) / 2;
+        int right = left + wide;
+        open.clear();
+        // What to look at.
+        addRenderableWidget(button("Done", right - 40, 6, 40, this::onClose));
+        int x = right - 40 - 8;
+        String[] tabs = {"Browse", "Installed"};
+        for (int i = 1; i >= 0; i--) { int n = i, w = font.width(tabs[i]) + 14; x -= w; choice(tabs[i], x, 6, w, tab == i, () -> tab = n); x -= 3; }
+        // Which kind, and which words.
+        x = left;
+        for (int i = 0; i < 3; i++) { int n = i, w = font.width(Shop.KIND_NAMES[i]) + 14; choice(Shop.KIND_NAMES[i], x, 28, w, Shop.kind == i, () -> Shop.kind = n); x += w + 3; }
+        boolean room = right - x >= 130;
+        int y = room ? 28 : 48;
+        search = new EditBox(font, room ? x + 5 : left, y, room ? right - x - 5 : wide, 17, Component.literal("Search"));
+        search.setMaxLength(100);
+        search.setHint(Component.literal(tab == 0 ? "Search Modrinth" : "Search installed"));
+        search.setValue(tab == 0 ? Shop.words : filter);
+        search.setResponder(t -> { if (tab == 0) { if (!t.equals(Shop.words)) { Shop.words = t; typed = 8; } } else if (!t.equals(filter)) { filter = t; fill(true); } });
+        addRenderableWidget(search);
 
-        // First line: what to look at.
-        addRenderableWidget(button("Done", width - 8 - 44, 5, 44, this::onClose));
-        int x = width - 8 - 44 - 6;
-        String[] tabs = wide ? new String[]{"Find", "Installed"} : new String[]{"Find", "Installed", "Pending"};
-        if (wide && tab == 2) tab = 0;
-        for (int i = tabs.length - 1; i >= 0; i--) {
-            int n = i, w = font.width(tabs[i]) + 16;
-            x -= w;
-            Button b = button(tabs[i], x, 5, w, () -> { tab = n; rebuildWidgets(); });
-            b.active = tab != i;
-            if (tab == i) here = b;
-            addRenderableWidget(b);
-            x -= 2;
-        }
-
-        // Second line: what to search for.
-        int y = 26;
-        if (tab != 2) {
-            boolean find = tab == 0;
-            int kindW = 88, sourceW = find ? 104 : 0;
-            int w = width - 16 - kindW - 4 - (find ? sourceW + 4 : 0);
-            search = new EditBox(font, 8, y, w, 16, Component.literal("Search"));
-            search.setMaxLength(100);
-            search.setHint(Component.literal(find ? "Search" : "Filter the installed list"));
-            search.setValue(find ? Shop.words : filter);
-            search.setResponder(t -> { if (tab == 0) { if (!t.equals(Shop.words)) { Shop.words = t; Shop.page = 0; typed = 8; } } else if (!t.equals(filter)) { filter = t; fill(true); } });
-            addRenderableWidget(search);
-            addRenderableWidget(cycle(8 + w + 4, y, kindW, "Kind", Shop.KIND_NAMES, Shop.kind, v -> { Shop.kind = v; Shop.category = ""; Shop.page = 0; rebuildWidgets(); }));
-            if (find) addRenderableWidget(cycle(width - 8 - sourceW, y, sourceW, "Source", new String[]{"Modrinth", "OneClient Curated"}, Shop.source, v -> { Shop.source = v; Shop.category = ""; Shop.page = 0; rebuildWidgets(); }));
-            y += 20;
-            // Third line: narrowing down, and ticking.
-            int cx = 8;
-            if (find) {
-                List<String> keys = new ArrayList<>(List.of(""));
-                if (Shop.source == 0) keys.addAll(List.of(CATEGORIES[Shop.kind])); else keys.addAll(curatedCategories);
-                String[] names = keys.stream().map(k -> k.isEmpty() ? "All categories" : k.substring(0, 1).toUpperCase(Locale.ROOT) + k.substring(1)).toArray(String[]::new);
-                addRenderableWidget(cycle(cx, y, 92, "Category", names, Math.max(0, keys.indexOf(Shop.category)), v -> { Shop.category = keys.get(v); Shop.page = 0; look(false); }));
-                cx += 96;
-                if (Shop.source == 0) addRenderableWidget(cycle(cx, y, 92, "Order", SORT_NAMES, Shop.sort, v -> { Shop.sort = v; Shop.page = 0; look(false); }));
-                else addRenderableWidget(button("Refresh list", cx, y, 92, () -> look(true)));
-            }
-            int bw = font.width("Clear selection") + 8, vw = font.width("Select visible") + 8;
-            // Small windows get one more line.
-            if (find && 8 + 188 + 4 + vw + 2 + bw > right) y += 20;
-            clear = addRenderableWidget(button("Clear selection", right - bw, y, bw, () -> { if (tab == 0) Shop.picks().clear(); else Shop.removals.clear(); fill(false); }));
-            visible = addRenderableWidget(button("Select visible", right - bw - 2 - vw, y, vw, this::selectVisible));
-            y += 20;
-        }
-
-        int bottom = height - 26;
-        list = addRenderableWidget(new Rows(8, y, right - 8, bottom - y, tab == 0 ? "Results" : tab == 1 ? "Installed" : "Pending changes"));
-        if (wide) side = addRenderableWidget(new Rows(sideX + 4, 46 + 24, panel - 8, bottom - 70 - 44, "Pending changes"));
-        else side = tab == 2 ? list : null;
-
-        // Last line: the action for what is ticked.
-        if (tab != 2) {
-            act = addRenderableWidget(button("", right - 130, height - 22, 130, this::act));
-            if (tab == 0) {
-                after = addRenderableWidget(button(">", right - 130 - 20, height - 22, 16, () -> { Shop.page++; look(false); }));
-                before = addRenderableWidget(button("<", right - 130 - 78, height - 22, 16, () -> { Shop.page--; look(false); }));
-            }
-        }
-        int px = wide ? sideX + 4 : width - 8 - 108, pw = wide ? panel - 8 : 108;
-        cancelAll = addRenderableWidget(button("Cancel all", px, height - 22, pw, () -> Shop.ask(Shop.op("cancel_all"), a -> { Shop.say(true, "Nothing is pending any more."); Shop.refresh(); })));
-        stop = addRenderableWidget(button("Stop download", px, height - 22, pw, () -> Shop.ask(Shop.op("stop_download"), a -> Shop.refresh())));
-        restart = addRenderableWidget(button("Restart now", wide ? px : px - 4 - 92, wide ? height - 42 : height - 22, wide ? pw : 92, this::restart));
-        if (!wide && tab != 2) { cancelAll.visible = stop.visible = false; restart.visible = false; }
-
+        list = addRenderableWidget(new Rows(left, y + 23, wide, height - y - 29, tab == 0 ? "Results" : "Installed"));
+        stop = addRenderableWidget(button("Stop", right - 50, height - 23, 50, () -> { Shop.forget(); Shop.ask(Shop.op("stop_download"), a -> Shop.refresh()); }));
+        restart = addRenderableWidget(button("Restart now", right - 80, height - 23, 80, this::restart));
+        bar();
         Shop.refresh();
         fill(true);
-        if (tab == 0 && Shop.online()) look(false);
+        if (tab == 0) look();
     }
-    private static String filter = "";
-
-    private Button button(String t, int x, int y, int w, Runnable r) { return Button.builder(Component.literal(t), b -> r.run()).bounds(x, y, w, 16).build(); }
-    private CycleButton<Integer> cycle(int x, int y, int w, String name, String[] values, int now, IntConsumer change) {
-        List<Integer> all = new ArrayList<>();
-        for (int i = 0; i < values.length; i++) all.add(i);
-        return CycleButton.<Integer>builder(i -> Component.literal(values[i]), Math.min(now, values.length - 1)).withValues(all).displayOnlyValue().create(x, y, w, 16, Component.literal(name), (b, v) -> change.accept(v));
+    private Button button(String t, int x, int y, int w, Runnable r) { return Button.builder(Component.literal(t), b -> r.run()).bounds(x, y, w, 17).build(); }
+    private void choice(String t, int x, int y, int w, boolean on, Runnable r) {
+        Button b = addRenderableWidget(button(t, x, y, w, () -> { r.run(); rebuildWidgets(); }));
+        b.active = !on;
+        if (on) open.add(b);
     }
 
     // ---- searching ----
-    private String query() { return Shop.source + "|" + Shop.kind + "|" + Shop.words + "|" + Shop.category + "|" + Shop.sort + "|" + Shop.page; }
-    private void look(boolean force) {
+    private String query() { return Shop.kind + "|" + Shop.words; }
+    private void look() {
         typed = -1;
-        if (tab != 0 || !Shop.online()) return;
-        if (!force && results != null && resultsFor.equals(query())) { fill(false); return; }
-        // What is listed for another kind or source must not be picked as one of these.
-        if (results != null && !resultsFor.startsWith(Shop.source + "|" + Shop.kind + "|")) { results = null; fill(true); }
+        if (!Shop.online() || resultsFor.equals(query()) && !hits.isEmpty()) return;
+        page = 0;
+        pages = 0;
+        load();
+    }
+    /** Ask for one page. The first one replaces what is shown, the others are added to it. */
+    private void load() {
         String q = query();
+        int mine = ++request, wanted = page;
         JsonObject o = Shop.op("search");
-        o.addProperty("source", Shop.source == 0 ? "modrinth" : "curated");
+        o.addProperty("source", "modrinth");
         o.addProperty("kind", Shop.KINDS[Shop.kind]);
         o.addProperty("text", Shop.words);
-        o.addProperty("category", Shop.category);
-        o.addProperty("sort", SORTS[Shop.sort]);
-        o.addProperty("page", Shop.page);
-        if (force) o.addProperty("refresh", true);
-        int mine = ++request;
+        o.addProperty("sort", "relevance");
+        o.addProperty("page", wanted);
         loading = true;
         wrong = "";
+        // What is listed for another kind must not be installed as one of these.
+        if (!resultsFor.startsWith(Shop.kind + "|")) { hits.clear(); fill(true); }
         Shop.ask(o, a -> {
             if (mine != request) return;
             loading = false;
-            results = a;
+            if (wanted == 0) hits.clear();
+            for (JsonElement e : Shop.list(a, "hits")) if (hits.stream().noneMatch(h -> Shop.key(h).equals(Shop.key(e.getAsJsonObject())))) hits.add(e.getAsJsonObject());
+            pages = Math.min(PAGES, Shop.number(a, "pages"));
             resultsFor = q;
-            List<String> c = new ArrayList<>();
-            for (JsonElement e : Shop.list(a, "categories")) c.add(e.getAsString());
-            boolean fresh = Shop.source == 1 && !c.equals(curatedCategories);
-            if (fresh) curatedCategories = c;
-            if (Minecraft.getInstance().gui.screen() != this) return;
-            if (fresh) rebuildWidgets(); else fill(true);
-        }, w -> { if (mine != request) return; loading = false; results = null; wrong = w; fill(true); });
+            fill(wanted == 0);
+        }, w -> { if (mine != request) return; loading = false; if (wanted == 0) { hits.clear(); resultsFor = ""; wrong = w; fill(true); } else { pages = 0; Shop.say(false, w); } });
     }
 
     // ---- lists ----
-    private boolean free(JsonObject h) { return Shop.text(h, "status").isEmpty(); }
     private List<JsonObject> installed() {
         List<JsonObject> out = new ArrayList<>();
         if (Shop.online()) { for (JsonElement e : Shop.list(Shop.state, "installed")) if (Shop.text(e.getAsJsonObject(), "kind").equals(Shop.KINDS[Shop.kind])) out.add(e.getAsJsonObject()); }
         else if (Shop.kind == 0) out.addAll(Shop.loaded());
-        String f = filter.toLowerCase(Locale.ROOT);
-        out.removeIf(o -> !(Shop.text(o, "title") + " " + Shop.text(o, "file")).toLowerCase(Locale.ROOT).contains(f));
+        out.removeIf(o -> !matches(o));
         return out;
     }
-    private void selectVisible() {
-        if (tab == 0) { for (JsonElement e : Shop.list(results, "hits")) { JsonObject h = e.getAsJsonObject(); if (free(h)) Shop.picks().put(Shop.key(h), h); } }
-        else for (JsonObject o : installed()) if (Shop.text(o, "queued").isEmpty()) Shop.removals.add(Shop.text(o, "id"));
-        fill(false);
-    }
-    private void act() {
-        if (tab == 0) minecraft.gui.setScreen(ReviewScreen.install(this, new ArrayList<>(Shop.picks().values()), null));
-        else minecraft.gui.setScreen(ReviewScreen.remove(this, new ArrayList<>(Shop.removals)));
-    }
-
-    /** Mods are built into the game while it starts. So it closes, the launcher puts the changes in place, and it comes back here. */
-    private void restart() {
-        int n = Shop.pendingCount();
-        String back = Place.name();
-        String what = "Minecraft closes" + (back.equals("your world") ? " and saves your world" : "") + ". " + (n == 1 ? "1 change is" : n + " changes are") + " put in place, and the game starts again" + (back.isEmpty() ? "" : ", straight back to " + back) + ". It takes as long as a normal start.";
-        Minecraft.getInstance().gui.setScreen(new ConfirmScreen(yes -> {
-            if (!yes) { Minecraft.getInstance().gui.setScreen(this); return; }
-            JsonObject q = Place.here();
-            q.addProperty("op", "restart");
-            Shop.ask(q, a -> Minecraft.getInstance().stop(), w -> { Minecraft.getInstance().gui.setScreen(this); Shop.say(false, w); });
-        }, Component.literal("Restart with your changes?"), Component.literal(what), Component.literal("Restart now"), Component.literal("Keep playing")));
-    }
+    private static boolean matches(JsonObject o) { return (Shop.text(o, "title") + " " + Shop.text(o, "file")).toLowerCase(Locale.ROOT).contains(filter.toLowerCase(Locale.ROOT)); }
 
     private void fill(boolean top) {
         if (list == null) return;
         drawn = Shop.state;
         drawnOnline = Shop.online();
+        coming.clear();
+        there.clear();
+        for (JsonElement e : Shop.pending("add")) coming.put(Shop.text(e.getAsJsonObject(), "project"), e.getAsJsonObject());
+        for (JsonElement e : Shop.list(Shop.state, "installed")) there.put(Shop.text(e.getAsJsonObject(), "project"), e.getAsJsonObject());
+        coming.remove("");
+        there.remove("");
         List<Rows.Row> rows = new ArrayList<>();
-        int columns = list.getWidth() >= 430 ? 2 : 1;
         if (tab == 0) {
-            if (!Shop.online()) { if (Shop.asked) rows.add(Rows.words("Searching and downloading need the launcher. The Installed tab still shows the mods this game runs with.", Rows.SOFT, 0)); columns = 1; }
-            else if (!wrong.isEmpty()) { rows.add(Rows.words(wrong, Rows.BAD, 0)); columns = 1; }
-            else {
-                String n = Shop.text(results, "note");
-                JsonArray hits = Shop.list(results, "hits");
-                if (hits.isEmpty()) { columns = 1; if (results != null) rows.add(Rows.words(n.isEmpty() ? "Nothing fits these words and this profile." : n, Rows.SOFT, 0)); }
-                for (JsonElement e : hits) rows.add(hit(e.getAsJsonObject()));
-            }
-        } else if (tab == 1) {
-            List<JsonObject> all = installed();
-            Shop.removals.removeIf(id -> Shop.online() && idGone(id));
-            for (JsonObject o : all) rows.add(item(o));
-            if (all.isEmpty()) { columns = 1; rows.add(Rows.words(!Shop.online() && Shop.kind != 0 ? "Resource packs and shaders are listed when the launcher is open." : filter.isEmpty() ? "Nothing is installed here." : "Nothing matches the filter.", Rows.SOFT, 0)); }
+            if (!Shop.online()) { if (Shop.asked) rows.add(Rows.words("Open the NorthstarClient launcher to search and install.", Rows.SOFT, 0)); }
+            else if (!wrong.isEmpty()) rows.add(Rows.words(wrong, Rows.BAD, 0));
+            else if (hits.isEmpty()) rows.add(Rows.words(loading || resultsFor.isEmpty() ? "Searching" : "Nothing found for this version of Minecraft.", Rows.SOFT, 0));
+            else for (JsonObject h : hits) rows.add(hit(h));
+        } else {
+            String failed = Shop.text(Shop.object(Shop.state, "pending"), "failed");
+            if (!failed.isEmpty()) rows.add(Rows.words("The last changes were undone: " + failed + ".", Rows.BAD, 0));
+            if (!Shop.online() && Shop.asked) rows.add(Rows.words("The launcher is closed, so nothing can be changed.", Rows.SOFT, 0));
+            for (JsonElement e : Shop.pending("add")) { JsonObject o = e.getAsJsonObject(); if (Shop.text(o, "kind").equals(Shop.KINDS[Shop.kind]) && matches(o)) rows.add(added(o)); }
+            for (JsonObject o : installed()) rows.add(item(o));
+            if (rows.isEmpty()) rows.add(Rows.words(filter.isEmpty() ? "Nothing is installed here." : "Nothing matches.", Rows.SOFT, 0));
         }
-        if (tab != 2) list.set(rows, columns, top);
-        if (side != null) side.set(waiting(), 1, false);
+        list.set(rows, 1, top);
     }
-    private boolean idGone(String id) { for (JsonElement e : Shop.list(Shop.state, "installed")) { JsonObject o = e.getAsJsonObject(); if (Shop.text(o, "id").equals(id)) return !Shop.text(o, "queued").isEmpty(); } return true; }
 
-    static void panel(GuiGraphicsExtractor g, int x, int y, int right, int bottom) { Night.panel(g, x, y, right, bottom); }
-    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, boolean over) { Night.card(g, x, y, w, h, on, over); }
-    private static void picture(GuiGraphicsExtractor g, Font f, int x, int y, String url, String title) {
-        Night.picture(g, f, x, y, 28, url, title);
-    }
     static int write(GuiGraphicsExtractor g, Font f, String t, int x, int y, int color, int right) { if (t.isEmpty() || x + Math.min(18, f.width(t)) > right) return x; String s = Rows.fit(f, t, right - x); g.text(f, s, x, y, color); return x + f.width(s); }
 
+    /** A picture, two lines, and a button at the right. */
+    private abstract class Entry extends Rows.Row {
+        final JsonObject o;
+        final String title;
+        Entry(JsonObject o) { this.o = o; title = Shop.text(o, "title"); }
+        abstract String small();
+        abstract String about();
+        int color() { return Rows.SOFT; }
+        /** The label of the button, or nothing. */
+        abstract String label();
+        abstract void press();
+        boolean golden() { return false; }
+        @Override int height(Font f, int w) { return 36; }
+        @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
+            Night.card(g, x, y, w, 36, false, over);
+            Night.picture(g, f, x + 4, y + 4, 28, Shop.text(o, "icon"), title);
+            String l = label();
+            int b = x + w - 6 - BUTTON, r = l.isEmpty() ? x + w - 6 : b - 6;
+            write(g, f, small(), write(g, f, title, x + 39, y + 8, Rows.TEXT, r) + 5, y + 8, Rows.DIM, r);
+            write(g, f, about(), x + 39, y + 20, color(), r);
+            if (plain(l)) g.centeredText(f, l, b + BUTTON / 2, y + 14, l.equals("Installed") ? Rows.GOOD : Rows.SOFT); else if (!l.isEmpty()) Night.button(g, f, l, b, y + 9, BUTTON, 18, golden(), over && mx >= b);
+        }
+        private boolean plain(String l) { return l.equals("Installed") || l.equals("Waiting") || l.endsWith("%"); }
+        @Override void click(int x, int y, int w) { if (x >= w - 6 - BUTTON && !label().isEmpty()) tick(); else activate(); }
+        @Override void tick() { String l = label(); if (!l.isEmpty() && !plain(l)) press(); }
+        @Override void activate() { String p = Shop.text(o, "project"); if (p.isEmpty() || !Shop.online()) return; minecraft.gui.setScreen(new DetailScreen(ModScreen.this, o)); }
+        @Override String narration() { return title + ". " + about() + ". " + label(); }
+    }
     private Rows.Row hit(JsonObject h) {
-        String key = Shop.key(h), title = Shop.text(h, "title"), status = Shop.text(h, "status");
-        String state = switch (status) { case "installed" -> "Installed"; case "queued" -> Shop.source == 0 ? "Pending restart" : "Pending"; case "removing" -> "Will be removed"; default -> ""; };
-        return new Rows.Row() {
-            @Override int height(Font f, int w) { return 38; }
-            @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
-                boolean on = Shop.picks().containsKey(key);
-                card(g, x, y, w, 38, on, over);
-                picture(g, f, x + 5, y + 5, Shop.text(h, "icon"), title);
-                int r = x + w - 18, tx = x + 38;
-                int end = write(g, f, title, tx, y + 5, Rows.TEXT, r);
-                String by = Shop.text(h, "author");
-                if (!by.isEmpty()) write(g, f, "by " + by, end + 5, y + 5, Rows.DIM, r);
-                if (state.isEmpty()) Rows.checkbox(g, x + w - 14, y + 4, on, over && mx >= x + w - 18 && my < y + 18);
-                end = write(g, f, Shop.text(h, "source"), tx, y + 16, Shop.source == 0 ? Rows.GOOD : Rows.SKY, x + w - 4);
-                if (!state.isEmpty()) end = Night.pill(g, f, state, end + 6, y + 16, status.equals("installed") ? Rows.GOOD : Rows.STAR, x + w - 4);
-                end = write(g, f, Shop.text(h, "fit").replace(" on Minecraft ", " "), end + 6, y + 16, Rows.SOFT, x + w - 4);
-                if (Shop.number(h, "downloads") > 0) write(g, f, Shop.count(Shop.number(h, "downloads")) + " downloads", end + 6, y + 16, Rows.DIM, x + w - 4);
-                write(g, f, Shop.text(h, "text"), tx, y + 27, Rows.SOFT, x + w - 4);
+        String project = Shop.text(h, "project");
+        return new Entry(h) {
+            @Override String small() { return "by " + Shop.text(o, "author") + (width >= 420 ? ", " + Shop.count(Shop.number(o, "downloads")) + " downloads" : ""); }
+            @Override String about() { return Shop.text(o, "text"); }
+            @Override String label() {
+                JsonObject c = coming.get(project), t = there.get(project);
+                if (c != null) return Shop.flag(c, "now") ? "Use now" : "Undo";
+                if (t != null) return Shop.text(t, "queued").equals("remove") ? "Undo" : "Installed";
+                return Shop.progress(Shop.key(o));
             }
-            @Override void click(int x, int y, int w) { if (x >= w - 18 && y < 18) tick(); else activate(); }
-            @Override void tick() { if (!free(h)) return; if (Shop.picks().remove(key) == null) Shop.picks().put(key, h); }
-            @Override void activate() { if (Shop.text(h, "project").isEmpty()) Shop.say(false, title + " is not on Modrinth. Get it from its official source."); else minecraft.gui.setScreen(new DetailScreen(ModScreen.this, h)); }
-            @Override String narration() { return title + ". " + Shop.text(h, "source") + ". " + state + (Shop.picks().containsKey(key) ? " Selected. " : ". ") + Shop.text(h, "text"); }
+            @Override boolean golden() { return !label().equals("Undo"); }
+            @Override void press() {
+                JsonObject c = coming.get(project), t = there.get(project);
+                if (c != null) { if (Shop.flag(c, "now")) Shop.applyNow(c); else Shop.undo(c); } else if (t != null) Shop.undo(t); else Shop.install(o, null);
+            }
         };
     }
-    private Rows.Row item(JsonObject o) {
-        String id = Shop.text(o, "id"), title = Shop.text(o, "title"), queued = Shop.text(o, "queued");
-        JsonArray clash = Shop.list(o, "conflicts");
-        String about = !clash.isEmpty() ? clash.get(0).getAsString() : Shop.text(o, "note").isEmpty() ? Shop.text(o, "file") : Shop.text(o, "note");
-        return new Rows.Row() {
-            @Override int height(Font f, int w) { return 38; }
-            @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
-                boolean on = Shop.removals.contains(id);
-                card(g, x, y, w, 38, on, over);
-                picture(g, f, x + 5, y + 5, Shop.text(o, "icon"), title);
-                int r = x + w - 18, tx = x + 38;
-                int end = write(g, f, title, tx, y + 5, Rows.TEXT, r);
-                write(g, f, Shop.text(o, "version"), end + 5, y + 5, Rows.DIM, r);
-                if (!id.isEmpty() && queued.isEmpty()) Rows.checkbox(g, x + w - 14, y + 4, on, over && mx >= x + w - 18 && my < y + 18);
-                if (id.isEmpty()) { Night.pill(g, f, "Running now", tx, y + 16, Rows.GOOD, x + w - 4); }
-                else {
-                    String fit = Shop.text(o, "fit");
-                    end = tx - 6;
-                    if (!queued.isEmpty()) end = Night.pill(g, f, queued.equals("remove") ? "Removed after restart" : queued.equals("replace") ? "Replaced after restart" : "On after restart", tx, y + 16, Rows.STAR, x + w - 4);
-                    end = write(g, f, Shop.text(o, "source"), end + 6, y + 16, Rows.SKY, x + w - 4);
-                    end = Night.pill(g, f, fit.equals("yes") ? "Fits this profile" : fit.equals("no") ? "May not fit" : "Fit not stated", end + 6, y + 16, fit.equals("yes") ? Rows.GOOD : fit.equals("no") ? Rows.BAD : Rows.SOFT, x + w - 4);
-                    if (!Shop.flag(o, "enabled")) end = write(g, f, "Off", end + 6, y + 16, Rows.DIM, x + w - 4);
-                }
-                write(g, f, about, tx, y + 27, clash.isEmpty() ? Rows.DIM : Rows.BAD, x + w - 4);
-            }
-            @Override void click(int x, int y, int w) { if (x >= w - 18 && y < 18) tick(); else activate(); }
-            @Override void tick() { if (id.isEmpty() || !queued.isEmpty()) return; if (!Shop.removals.remove(id)) Shop.removals.add(id); }
-            @Override void activate() { if (Shop.text(o, "project").isEmpty()) tick(); else { JsonObject h = new JsonObject(); h.add("project", o.get("project")); h.add("title", o.get("title")); minecraft.gui.setScreen(new DetailScreen(ModScreen.this, h)); } }
-            @Override String narration() { return title + " " + Shop.text(o, "version") + ". " + about + (Shop.removals.contains(id) ? ". Selected" : ""); }
+    private Rows.Row added(JsonObject a) {
+        boolean now = Shop.flag(a, "now");
+        return new Entry(a) {
+            @Override String small() { return Shop.text(o, "version"); }
+            @Override String about() { return now ? "Ready to use" : Shop.kind == 0 ? "Added after a restart" : "Added when Minecraft closes"; }
+            @Override int color() { return Rows.GOOD; }
+            @Override String label() { return now ? "Use now" : "Undo"; }
+            @Override boolean golden() { return now; }
+            @Override void press() { if (now) Shop.applyNow(o); else Shop.undo(o); }
+        };
+    }
+    private Rows.Row item(JsonObject i) {
+        String queued = Shop.text(i, "queued");
+        JsonArray clash = Shop.list(i, "conflicts");
+        boolean bad = !clash.isEmpty() || Shop.text(i, "fit").equals("no");
+        String about = switch (queued) { case "remove" -> "Removed after a restart"; case "replace" -> "Replaced after a restart"; case "enable" -> "Switched on after a restart"; default -> !clash.isEmpty() ? clash.get(0).getAsString() : !Shop.text(i, "note").isEmpty() ? Shop.text(i, "note") : Shop.online() && !Shop.flag(i, "enabled") ? "Switched off" : Shop.text(i, "file"); };
+        return new Entry(i) {
+            @Override String small() { return Shop.text(o, "version"); }
+            @Override String about() { return about; }
+            @Override int color() { return !queued.isEmpty() ? Rows.STAR : bad ? Rows.BAD : Rows.DIM; }
+            @Override String label() { return Shop.text(o, "id").isEmpty() || queued.equals("replace") ? "" : queued.isEmpty() ? "Remove" : "Undo"; }
+            @Override void press() { if (queued.isEmpty()) Shop.remove(o); else Shop.undo(o); }
         };
     }
 
-    /** The queue, with a way to take back each change. */
-    private List<Rows.Row> waiting() {
-        List<Rows.Row> rows = new ArrayList<>();
-        if (!Shop.online()) { if (Shop.asked) rows.add(Rows.words("Not available while the launcher is closed. Changes you queued before stay queued.", Rows.SOFT, 0)); return rows; }
-        JsonObject q = Shop.object(Shop.state, "pending");
-        String failed = Shop.text(q, "failed");
-        if (!failed.isEmpty()) rows.add(Rows.words("The last attempt was undone: " + failed + ".", Rows.BAD, 0));
-        for (JsonElement e : Shop.pending("add")) rows.add(change(e.getAsJsonObject(), "+ ", Rows.GOOD, Shop.text(e.getAsJsonObject(), "replaces").isEmpty() ? "" : "Replaces " + Shop.text(e.getAsJsonObject(), "replaces")));
-        for (JsonElement e : Shop.pending("remove")) rows.add(change(e.getAsJsonObject(), "- ", Rows.BAD, ""));
-        for (JsonElement e : Shop.pending("enable")) rows.add(change(e.getAsJsonObject(), "On: ", Rows.SKY, ""));
-        if (rows.isEmpty()) rows.add(Rows.words("Nothing is waiting. Mods you choose are downloaded now. One button then restarts Minecraft with them and brings you back here.", Rows.DIM, 0));
-        return rows;
-    }
-    private Rows.Row change(JsonObject o, String sign, int color, String extra) {
-        boolean now = Shop.flag(o, "now");
-        String about = now ? "Use now" : extra.isEmpty() ? "Pending restart" : extra;
-        return new Rows.Row() {
-            @Override int height(Font f, int w) { return 25; }
-            @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
-                Night.card(g, x, y, w, 25, false, over);
-                g.fill(x + 1, y + 2, x + 3, y + 23, color);
-                x += 5; y += 2; w -= 7;
-                int end = write(g, f, sign, x + 2, y + 2, color, x + w - 14);
-                end = write(g, f, Shop.text(o, "title"), end, y + 2, Rows.TEXT, x + w - 14);
-                write(g, f, Shop.text(o, "version"), end + 4, y + 2, Rows.DIM, x + w - 14);
-                boolean use = over && now && my >= y + 11 && mx < x + w - 14;
-                write(g, f, about, x + 2, y + 12, now ? use ? Rows.TEXT : Rows.SKY : Rows.DIM, x + w - 14);
-                g.text(f, "x", x + w - 9, y + 2, over && mx >= x + w - 14 ? Rows.TEXT : Rows.DIM);
-            }
-            @Override void click(int x, int y, int w) { if (x >= w - 18) cancel(); else if (now && y >= 13) Shop.applyNow(o); }
-            private void cancel() {
-                JsonObject q = Shop.op("cancel");
-                JsonArray ids = new JsonArray();
-                ids.add(Shop.text(o, "id"));
-                q.add("ids", ids);
-                Shop.ask(q, a -> { List<String> n = new ArrayList<>(); for (JsonElement e : Shop.list(a, "cancelled")) n.add(e.getAsString()); Shop.say(true, "Cancelled: " + String.join(", ", n)); Shop.refresh(); });
-            }
-            @Override void activate() { if (now) Shop.applyNow(o); }
-            @Override void tick() { cancel(); }
-            @Override String narration() { return sign + Shop.text(o, "title") + ", " + about + ". Space cancels it" + (now ? ", enter uses it now." : "."); }
-        };
+    /** Mods are built into the game while it starts. So it closes, the launcher puts the changes in place, and it comes back here. */
+    private void restart() {
+        String back = Place.name();
+        String what = "Minecraft closes" + (back.equals("your world") ? ", saves your world" : "") + " and starts again with your changes" + (back.isEmpty() ? "" : ", straight back to " + back) + ".";
+        Minecraft.getInstance().gui.setScreen(new ConfirmScreen(yes -> {
+            if (!yes) { Minecraft.getInstance().gui.setScreen(this); return; }
+            JsonObject q = Place.here();
+            q.addProperty("op", "restart");
+            Shop.ask(q, a -> Minecraft.getInstance().stop(), w -> { Minecraft.getInstance().gui.setScreen(this); Shop.say(false, w); });
+        }, Component.literal("Restart Minecraft?"), Component.literal(what), Component.literal("Restart now"), Component.literal("Keep playing")));
     }
 
     // ---- drawing ----
+    /** The line at the bottom is there only while something is downloading or waiting. */
+    private void bar() {
+        boolean busy = Shop.busy(), offered = Shop.online() && !busy && Shop.waitingCount() > 0;
+        stop.visible = busy;
+        restart.visible = offered;
+        bar = busy || offered;
+        list.setHeight(height - list.getY() - (bar ? BAR : 6));
+    }
     @Override public void tick() {
         Shop.tick();
-        if (typed > 0 && --typed == 0) look(false);
-        if (Shop.state != drawn) {
-            boolean back = Shop.online() && !drawnOnline;
-            // The same list with new labels, so it keeps its place.
-            if (drawn != null && Shop.online() && tab == 0 && results != null && !(Shop.object(Shop.state, "pending").equals(Shop.object(drawn, "pending")) && Shop.list(Shop.state, "installed").equals(Shop.list(drawn, "installed")))) relabel();
-            fill(false);
-            if (back) look(false);
-        }
-        int n = tab == 0 ? Shop.picks().size() : Shop.removals.size();
-        boolean on = Shop.online(), offered = on && !Shop.busy() && Shop.pendingCount() > 0;
-        if (act != null) { act.active = on && n > 0 && !(tab == 0 && Shop.busy()); act.setMessage(Component.literal(tab == 0 ? "Review download (" + n + ")" : "Review removal (" + n + ")")); }
-        if (tab != 2) { visible.active = on; clear.active = n > 0; }
-        if (after != null && tab == 0) { long pages = Shop.number(results, "pages"); after.active = on && !loading && Shop.page + 1 < pages; before.active = on && !loading && Shop.page > 0; }
-        if (wide || tab == 2) { stop.visible = Shop.busy(); cancelAll.visible = !stop.visible; cancelAll.active = on && Shop.pendingCount() > 0; restart.visible = offered; }
+        if (typed > 0 && --typed == 0) look();
+        if (Shop.state != drawn) { boolean back = Shop.online() && !drawnOnline; fill(false); if (back && tab == 0) look(); }
+        if (tab == 0 && Shop.online() && !loading && typed < 0 && page + 1 < pages && resultsFor.equals(query()) && list.nearEnd()) { page++; load(); }
+        bar();
     }
-    /** Update the labels of the shown results after the queue changed. */
-    private void relabel() {
-        for (JsonElement e : Shop.list(results, "hits")) {
-            JsonObject h = e.getAsJsonObject();
-            String id = Shop.text(h, "project"), s = "";
-            for (JsonElement i : Shop.list(Shop.state, "installed")) if (!id.isEmpty() && Shop.text(i.getAsJsonObject(), "project").equals(id)) s = Shop.text(i.getAsJsonObject(), "queued").equals("remove") ? "removing" : "installed";
-            for (JsonElement i : Shop.pending("add")) if (!id.isEmpty() && Shop.text(i.getAsJsonObject(), "project").equals(id)) s = "queued";
-            h.addProperty("status", s);
-        }
-    }
-
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Night.sky(g, width, height);
-        Night.head(g, width, 23);
-        if (wide) panel(g, sideX, 46, width - 8, height - 4);
-        else if (tab == 2) panel(g, 4, 23, width - 4, height - 28);
         super.extractRenderState(g, mouseX, mouseY, delta);
-        JsonObject p = Shop.object(Shop.state, "profile");
-        int limit = width - 8 - 44 - 6 - (wide ? 120 : 170);
-        // The tab that is open: golden, not switched off.
-        Night.card(g, here.getX(), here.getY(), here.getWidth(), here.getHeight(), true, true);
-        g.centeredText(font, here.getMessage().getString(), here.getX() + here.getWidth() / 2, here.getY() + 4, Rows.STAR);
-        Night.star(g, 12, 12);
-        int end = write(g, font, "Mods", 22, 9, Rows.TEXT, limit);
-        if (p != null) write(g, font, Shop.text(p, "name") + ", " + Shop.text(p, "loader") + ", " + Shop.text(p, "game"), end + 8, 9, Rows.DIM, limit);
-        else if (Shop.asked) write(g, font, "Launcher closed, view only", end + 8, 9, Rows.STAR, limit);
-        if (wide) {
-            int n = Shop.pendingCount();
-            write(g, font, n == 0 ? "Pending changes" : "Pending changes (" + n + ")", sideX + 6, 51, n == 0 ? Rows.SOFT : Rows.STAR, width - 12);
-            write(g, font, n == 0 ? "" : "Mods load after a restart", sideX + 6, 61, Rows.DIM, width - 12);
-            progress(g, sideX + 6, height - 66, width - 14);
-        } else if (tab == 2) progress(g, 8, height - 22, width - 126);
-        // Messages, or what the list shows.
-        int right = tab == 2 ? (Shop.pendingCount() > 0 ? restart : cancelAll).getX() - 4 : act == null ? width - 126 : tab == 0 ? before.getX() - 4 : act.getX() - 4;
-        if (tab == 2 && Shop.busy()) return;
+        Night.star(g, left + 6, 14);
+        write(g, font, "Mods", left + 17, 11, Rows.TEXT, left + wide);
+        for (Button b : open) { Night.box(g, b.getX(), b.getY(), b.getWidth(), b.getHeight(), 0xFF2B2A3F, Rows.STAR); g.centeredText(font, b.getMessage().getString(), b.getX() + b.getWidth() / 2, b.getY() + 5, Rows.STAR); }
+        if (bar) {
+            JsonObject j = Shop.object(Shop.state, "job");
+            int n = Shop.waitingCount(), y = height - 18;
+            if (Shop.busy()) {
+                double f = Shop.fraction();
+                write(g, font, "Downloading", left, y - 3, Rows.TEXT, stop.getX() - 8);
+                Night.progress(g, left, y + 8, stop.getX() - 8, f);
+            } else write(g, font, n == 1 ? "1 change is ready" : n + " changes are ready", left, y, Rows.TEXT, restart.getX() - 8);
+        }
         String note = Shop.note();
-        if (!note.isEmpty()) {
-            List<net.minecraft.util.FormattedCharSequence> l = font.split(Component.literal(note), Math.max(40, right - 8));
-            if (l.size() > 2) { int h = l.size() * 10 + 6, w = list.getWidth(); l = font.split(Component.literal(note), w - 10); h = l.size() * 10 + 6; int y = height - 28 - h; g.nextStratum(); g.fillGradient(8, y, 8 + w, y + h, 0xF81B264E, 0xF80E1430); g.outline(8, y, w, h, Shop.noteGood ? Rows.GOOD : Rows.BAD); for (var s : l) { g.text(font, s, 13, y + 4, Rows.TEXT); y += 10; } }
-            else { int y = l.size() == 1 ? height - 18 : height - 23; for (var s : l) { g.text(font, s, 8, y, Shop.noteGood ? Rows.GOOD : Rows.BAD); y += 10; } }
-        } else if (loading) write(g, font, "Searching", 8, height - 18, Rows.SOFT, right);
-        else if (tab == 0 && results != null && Shop.online()) { String n = Shop.text(results, "note"); write(g, font, n.isEmpty() ? Shop.number(results, "total") + " found" : n, 8, height - 18, Rows.DIM, right); }
-        else if (tab == 1) write(g, font, installed().size() + (Shop.online() ? " installed" : " running"), 8, height - 18, Rows.DIM, right);
-        if (tab == 0 && before != null && Shop.number(results, "pages") > 0) g.centeredText(font, (Shop.page + 1) + "/" + Shop.number(results, "pages"), (before.getX() + 16 + after.getX()) / 2, height - 18, Rows.SOFT);
-    }
-    /** How far the download is, in files and bytes. */
-    private void progress(GuiGraphicsExtractor g, int x, int y, int right) {
-        JsonObject j = Shop.object(Shop.state, "job");
-        if (j == null || !Shop.text(j, "status").equals("running")) return;
-        long done = Shop.number(j, "done"), total = Shop.number(j, "total");
-        JsonArray parts = Shop.list(j, "parts");
-        int ready = 0;
-        for (JsonElement e : parts) { String s = Shop.text(e.getAsJsonObject(), "state"); if (s.equals("checked") || s.equals("queued")) ready++; }
-        write(g, font, Shop.text(j, "stage"), x, y, Rows.TEXT, right);
-        write(g, font, ready + " of " + parts.size() + " files" + (total > 0 ? ", " + Shop.size(done) + " of " + Shop.size(total) : ""), x, y + 10, Rows.SOFT, right);
-        double f = j.has("fraction") && j.get("fraction").isJsonPrimitive() ? Math.min(1, j.get("fraction").getAsDouble()) : 0;
-        Night.progress(g, x, y + 21, right, f);
+        if (note.isEmpty()) return;
+        List<FormattedCharSequence> lines = font.split(Component.literal(note), wide - 16);
+        int h = lines.size() * 10 + 8, y = height - (bar ? BAR : 6) - h - 2;
+        g.nextStratum();
+        Night.box(g, left, y, wide, h, 0xFF1F2B57, Shop.noteGood ? Rows.GOOD : Rows.BAD);
+        for (FormattedCharSequence s : lines) { g.text(font, s, left + 8, y + 5, Rows.TEXT); y += 10; }
     }
 
     @Override protected void setInitialFocus() { if (search != null) setInitialFocus(search); }

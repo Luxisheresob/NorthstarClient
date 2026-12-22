@@ -32,18 +32,21 @@ final class Shop {
     private static long noteUntil, next;
     private static boolean waiting;
     private static long jobSeen = -1;
-    private static int jobKind;
 
-    // What the player typed and ticked.
-    static int kind, source, sort, page;
-    static String words = "", category = "";
-    private static final List<Map<String, JsonObject>> picks = List.of(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
-    static final Set<String> removals = new LinkedHashSet<>();
+    // What the player chose and typed.
+    static int kind;
+    static String words = "";
+
+    /** Something to install. @param version one exact version, or null for the newest that fits */
+    private record Wish(JsonObject hit, int kind, String version) { }
+    /** What was pressed while something else is downloading. One after the other. */
+    private static final Map<String, Wish> line = new LinkedHashMap<>();
+    /** What is being looked up or downloaded now, by its key. */
+    private static String active;
 
     private Shop() { }
 
     static boolean online() { return state != null; }
-    static Map<String, JsonObject> picks() { return picks.get(kind); }
     /** Entries without a project are kept under their name, so that the launcher can explain why they can't be installed. */
     static String key(JsonObject hit) { String p = text(hit, "project"); return p.isEmpty() ? "name:" + text(hit, "title") : p; }
 
@@ -72,7 +75,7 @@ final class Shop {
             waiting = false;
             asked = true;
             state = e == null && flag(a, "ok") ? a : null;
-            if (state != null) job();
+            if (state != null) { job(); step(); } else { active = null; line.clear(); }
         });
     }
     private static void job() {
@@ -85,18 +88,71 @@ final class Shop {
         jobSeen = id;
         if (!first) return;
         started = false;
+        active = null;
         switch (s) {
-            case "done" -> { picks.get(jobKind).clear(); say(true, jobKind == 0 ? "Downloaded and checked. \"Restart now\" loads it." : "Downloaded and checked. See pending changes."); }
-            case "cancelled" -> say(true, "The download was stopped. Nothing was queued.");
+            case "done" -> { }
+            case "cancelled" -> say(true, "Stopped. Nothing was added.");
             default -> say(false, text(j, "error"));
         }
     }
     private static boolean started;
-    static void started() { started = true; jobKind = kind; refresh(); }
+
+    // ---- installing and removing ----
+    static void install(JsonObject hit, String version) { line.putIfAbsent(key(hit), new Wish(hit, kind, version)); step(); }
+    static void forget() { line.clear(); }
+    /** What the button of a project says. */
+    static String progress(String key) { return key.equals(active) ? (int) (100 * fraction()) + "%" : line.containsKey(key) ? "Waiting" : "Install"; }
+    static double fraction() { JsonObject j = object(state, "job"); return busy() && j.has("fraction") && j.get("fraction").isJsonPrimitive() ? Math.max(0, Math.min(1, j.get("fraction").getAsDouble())) : 0; }
+    private static void step() {
+        if (active != null || line.isEmpty() || !online() || busy()) return;
+        String key = line.keySet().iterator().next(), title;
+        Wish w = line.remove(key);
+        active = key;
+        title = text(w.hit, "title");
+        JsonObject q = op("check_install"), pick = new JsonObject();
+        q.addProperty("kind", KINDS[w.kind]);
+        pick.addProperty("title", title);
+        pick.add("project", w.hit.get("project"));
+        JsonArray picks = new JsonArray();
+        picks.add(pick);
+        q.add("picks", picks);
+        if (w.version != null) q.addProperty("version", w.version);
+        ask(q, plan -> {
+            // Only what was pressed, and what it needs: that can start. Anything else is shown first.
+            boolean plain = list(plan, "problems").isEmpty() && list(plan, "attention").isEmpty() && list(plan, "enable").isEmpty() && !list(plan, "install").isEmpty();
+            List<String> also = new ArrayList<>();
+            for (JsonElement e : list(plan, "install")) { JsonObject i = e.getAsJsonObject(); plain &= text(i, "replaces").isEmpty(); if (!text(i, "title").equals(title)) also.add(text(i, "title")); }
+            if (plain) { if (!also.isEmpty()) say(true, title + " needs " + String.join(", ", also) + ", so that is installed too."); start(key, plan); return; }
+            active = null;
+            review(true, title, plan, () -> { active = key; start(key, plan); });
+        }, e -> { active = null; say(false, e); });
+    }
+    private static void start(String key, JsonObject plan) {
+        JsonObject q = op("queue");
+        q.add("plan", plan.get("plan"));
+        ask(q, a -> { started = true; refresh(); }, e -> { if (key.equals(active)) active = null; say(false, e); });
+    }
+    private static void review(boolean install, String title, JsonObject plan, Runnable go) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gui.screen() instanceof Night.Look && !(mc.gui.screen() instanceof ReviewScreen)) Minecraft.getInstance().gui.setScreen(new ReviewScreen(mc.gui.screen(), install, title, plan, go));
+        else say(false, title + " was not " + (install ? "installed" : "removed") + ", because it changes more than that. Press its button again to see what.");
+    }
+    static void remove(JsonObject item) {
+        JsonObject q = op("check_remove");
+        q.add("ids", ids(item));
+        ask(q, plan -> {
+            Runnable go = () -> { JsonObject o = op("queue"); o.add("plan", plan.get("plan")); ask(o, a -> refresh()); };
+            if (list(plan, "warnings").isEmpty()) go.run(); else review(false, text(item, "title"), plan, go);
+        });
+    }
+    static void undo(JsonObject item) { JsonObject q = op("cancel"); q.add("ids", ids(item)); ask(q, a -> refresh()); }
+    private static JsonArray ids(JsonObject item) { JsonArray a = new JsonArray(); a.add(text(item, "id")); return a; }
+
     static boolean busy() { JsonObject j = object(state, "job"); return j != null && text(j, "status").equals("running"); }
 
     static JsonArray pending(String part) { JsonObject p = object(state, "pending"); return p == null ? new JsonArray() : list(p, part); }
-    static int pendingCount() { return pending("add").size() + pending("remove").size() + pending("enable").size(); }
+    /** Changes that need a restart. A pack that can be used at once does not. */
+    static int waitingCount() { int n = pending("remove").size() + pending("enable").size(); for (JsonElement e : pending("add")) if (!flag(e.getAsJsonObject(), "now")) n++; return n; }
 
     private static final Set<String> applying = new LinkedHashSet<>();
     /** Resource packs are the one thing Minecraft itself can load again while it runs, so it is asked to do that. */

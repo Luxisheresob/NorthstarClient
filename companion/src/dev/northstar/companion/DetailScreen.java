@@ -13,88 +13,88 @@ import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** One project: what it is, what it needs, and which version to take. */
-final class DetailScreen extends Screen {
+/** One project: what it is, what it needs, and its versions. */
+final class DetailScreen extends Screen implements Night.Look {
     private final ModScreen parent;
     private final JsonObject hit;
     private JsonObject info;
-    private String wrong = "", version = "";
+    private String wrong = "";
     private Rows list;
-    private Button take, page;
+    private Button page;
+    private int left, wide;
 
     DetailScreen(ModScreen parent, JsonObject hit) { super(Component.literal(Shop.text(hit, "title"))); this.parent = parent; this.hit = hit; }
 
     @Override protected void init() {
-        list = addRenderableWidget(new Rows(14, 52, width - 28, height - 52 - 34, "About " + Shop.text(hit, "title")));
-        int w = Math.min(150, (width - 24) / 3);
-        addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(8, height - 22, w, 16).build());
-        page = addRenderableWidget(Button.builder(Component.literal("Open Modrinth page"), b -> open()).bounds(12 + w, height - 22, w, 16).build());
-        take = addRenderableWidget(Button.builder(Component.literal("Review download"), b -> minecraft.gui.setScreen(ReviewScreen.install(parent, List.of(hit), version))).bounds(width - 8 - w, height - 22, w, 16).build());
+        wide = Math.min(ModScreen.WIDTH, width - 16);
+        left = (width - wide) / 2;
+        list = addRenderableWidget(new Rows(left, 48, wide, height - 48 - 32, "About " + Shop.text(hit, "title")));
+        addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(left, height - 25, 70, 18).build());
+        page = addRenderableWidget(Button.builder(Component.literal("Open on Modrinth"), b -> open()).bounds(left + wide - 110, height - 25, 110, 18).build());
         if (info == null) {
             JsonObject q = Shop.op("details");
             q.addProperty("kind", Shop.KINDS[Shop.kind]);
             q.addProperty("project", Shop.text(hit, "project"));
-            Shop.ask(q, a -> { info = a; for (JsonElement e : Shop.list(a, "versions")) if (Shop.flag(e.getAsJsonObject(), "best")) version = Shop.text(e.getAsJsonObject(), "id"); fill(true); }, w2 -> { wrong = w2; fill(true); });
+            Shop.ask(q, a -> { info = a; fill(); }, w -> { wrong = w; fill(); });
         }
-        fill(true);
+        fill();
     }
     private void open() {
         String u = Shop.text(info, "page");
         if (u.startsWith("https://modrinth.com/")) ConfirmLinkScreen.confirmLinkNow(this, URI.create(u));
     }
 
-    private void fill(boolean top) {
+    private void fill() {
         List<Rows.Row> rows = new ArrayList<>();
         if (!wrong.isEmpty()) rows.add(Rows.words(wrong, Rows.BAD, 0));
         else if (info == null) rows.add(Rows.words("Loading", Rows.SOFT, 0));
         else {
             rows.add(Rows.words(Shop.text(info, "text"), Rows.TEXT, 0));
-            String license = Shop.text(info, "license");
-            rows.add(Rows.words(Shop.text(info, "side") + ". " + Shop.count(Shop.number(info, "downloads")) + " downloads. Licence: " + (license.isEmpty() ? "not stated" : license) + ".", Rows.DIM, 0));
-            String have = Shop.text(info, "installed");
-            if (!have.isEmpty()) rows.add(Rows.words("Installed: " + have + ". Another version replaces it after a restart.", Rows.STAR, 0));
-            JsonArray needs = Shop.list(info, "depends");
-            for (JsonElement e : needs) { JsonObject d = e.getAsJsonObject(); String k = Shop.text(d, "kind"); rows.add(Rows.words(k + " " + Shop.text(d, "title"), k.startsWith("Does") ? Rows.BAD : Rows.SOFT, 0)); }
-            JsonArray versions = Shop.list(info, "versions");
-            rows.add(Rows.words(versions.isEmpty() ? "There is no version for " + Shop.text(info, "fit") + "." : "Versions for " + Shop.text(info, "fit"), versions.isEmpty() ? Rows.BAD : Rows.STAR, 0));
-            for (JsonElement e : versions) {
-                JsonObject v = e.getAsJsonObject();
-                String id = Shop.text(v, "id"), type = Shop.text(v, "type");
-                rows.add(new Rows.Row() {
-                    @Override int height(Font f, int w) { return 14; }
-                    @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
-                        boolean on = id.equals(version);
-                        Night.card(g, x + 1, y, w - 2, 14, on, over);
-                        int right = x + w - 4, end = ModScreen.write(g, f, Shop.text(v, "number"), x + 6, y + 3, Rows.TEXT, right);
-                        if (!type.equals("release")) end = ModScreen.write(g, f, type, end + 6, y + 3, Rows.STAR, right);
-                        if (Shop.flag(v, "installed")) end = ModScreen.write(g, f, "installed", end + 6, y + 3, Rows.GOOD, right);
-                        else if (Shop.flag(v, "best")) end = ModScreen.write(g, f, "recommended", end + 6, y + 3, Rows.GOOD, right);
-                        String about = Shop.text(v, "date") + ", " + Shop.size(Shop.number(v, "size"));
-                        if (right - f.width(about) > end + 6) g.text(f, about, right - f.width(about), y + 3, Rows.DIM);
-                    }
-                    @Override void activate() { version = id; }
-                    @Override void tick() { version = id; }
-                    @Override String narration() { return "Version " + Shop.text(v, "number") + ", " + type + (id.equals(version) ? ", chosen" : ""); }
-                });
+            List<String> needs = new ArrayList<>();
+            for (JsonElement e : Shop.list(info, "depends")) {
+                JsonObject d = e.getAsJsonObject();
+                if (Shop.text(d, "kind").equals("Needs")) needs.add(Shop.text(d, "title"));
+                else if (Shop.text(d, "kind").startsWith("Does")) rows.add(Rows.words("Does not run with " + Shop.text(d, "title"), Rows.BAD, 0));
             }
+            if (!needs.isEmpty()) rows.add(Rows.words("Also installs " + String.join(", ", needs) + ", if missing", Rows.SOFT, 0));
+            if (Shop.kind == 0) rows.add(Rows.words("Mods can run any code on your computer. Only install what you trust.", Rows.DIM, 0));
+            JsonArray versions = Shop.list(info, "versions");
+            rows.add(Rows.words(versions.isEmpty() ? "No version fits " + Shop.text(info, "fit") : "Versions", versions.isEmpty() ? Rows.BAD : Rows.STAR, 0));
+            for (JsonElement e : versions) rows.add(version(e.getAsJsonObject()));
         }
-        list.set(rows, 1, top);
-        boolean chosen = false;
-        for (JsonElement e : Shop.list(info, "versions")) chosen |= Shop.text(e.getAsJsonObject(), "id").equals(version);
-        take.active = chosen && Shop.online();
+        list.set(rows, 1, true);
         page.active = !Shop.text(info, "page").isEmpty();
     }
-    @Override public void tick() { Shop.tick(); if (take.active && (!Shop.online() || Shop.busy())) take.active = false; }
+    private Rows.Row version(JsonObject v) {
+        boolean added = false;
+        for (JsonElement e : Shop.pending("add")) added |= Shop.text(e.getAsJsonObject(), "project").equals(Shop.text(info, "project")) && Shop.text(e.getAsJsonObject(), "version").equals(Shop.text(v, "number"));
+        boolean have = added || Shop.flag(v, "installed");
+        String state = added ? "Added" : "Installed";
+        String type = Shop.text(v, "type");
+        return new Rows.Row() {
+            @Override int height(Font f, int w) { return 22; }
+            @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
+                Night.card(g, x, y, w, 22, false, over);
+                int r = x + w - 4 - ModScreen.BUTTON, end = ModScreen.write(g, f, Shop.text(v, "number"), x + 7, y + 7, Rows.TEXT, r - 6);
+                if (!type.equals("release")) end = ModScreen.write(g, f, type, end + 6, y + 7, Rows.STAR, r - 6);
+                ModScreen.write(g, f, Shop.text(v, "date"), end + 6, y + 7, Rows.DIM, r - 6);
+                if (have) g.centeredText(f, state, r + ModScreen.BUTTON / 2, y + 7, Rows.GOOD);
+                else if (Shop.online()) Night.button(g, f, "Install", r, y + 3, ModScreen.BUTTON, 16, Shop.flag(v, "best"), over && mx >= r);
+            }
+            @Override void click(int x, int y, int w) { if (x >= w - 4 - ModScreen.BUTTON) tick(); }
+            @Override void activate() { tick(); }
+            @Override void tick() { if (have || !Shop.online()) return; minecraft.gui.setScreen(parent); Shop.install(hit, Shop.text(v, "id")); }
+            @Override String narration() { return "Version " + Shop.text(v, "number") + ", " + type + (have ? ", " + state : ""); }
+        };
+    }
+    @Override public void tick() { Shop.tick(); }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Night.sky(g, width, height);
-        ModScreen.panel(g, 4, 4, width - 4, height - 28);
         super.extractRenderState(g, mouseX, mouseY, delta);
-        String url = Shop.text(info, "icon").isEmpty() ? Shop.text(hit, "icon") : Shop.text(info, "icon");
-        Night.picture(g, font, 10, 10, 32, url, Shop.text(hit, "title"));
-        ModScreen.write(g, font, Shop.text(hit, "title"), 48, 12, Rows.TEXT, width - 10);
-        String by = Shop.text(info, "author");
-        ModScreen.write(g, font, (by.isEmpty() ? "" : "by " + by + ", ") + "from Modrinth", 48, 23, Rows.DIM, width - 10);
-        if (info != null) ModScreen.write(g, font, Shop.text(info, "fit"), 48, 34, Rows.GOOD, width - 10);
+        Night.picture(g, font, left, 8, 32, Shop.text(info, "icon").isEmpty() ? Shop.text(hit, "icon") : Shop.text(info, "icon"), Shop.text(hit, "title"));
+        ModScreen.write(g, font, Shop.text(hit, "title"), left + 40, 14, Rows.TEXT, left + wide);
+        String by = Shop.text(info, "author").isEmpty() ? Shop.text(hit, "author") : Shop.text(info, "author");
+        ModScreen.write(g, font, (by.isEmpty() ? "" : "by " + by + ", ") + (info == null ? "" : Shop.count(Shop.number(info, "downloads")) + " downloads"), left + 40, 26, Rows.DIM, left + wide);
     }
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return parent.isPauseScreen(); }

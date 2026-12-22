@@ -2,6 +2,7 @@ package dev.northstar.companion;
 
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -16,6 +17,7 @@ public final class Cosmos {
 
     /** Draws in place of one of Minecraft's button pictures and returns true, or leaves it to Minecraft. */
     public static boolean draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int w, int h, int color) {
+        if (sprite.getNamespace().equals("minecraft") && Minecraft.getInstance().gui.screen() instanceof Night.Look) return Night.widget(g, sprite.getPath(), x, y, w, h);
         if (!Backdrop.shown() || !sprite.getNamespace().equals("minecraft") || !sprite.getPath().startsWith("widget/")) return false;
         double alpha = (color >>> 24) / 255.0;
         switch (sprite.getPath()) {
