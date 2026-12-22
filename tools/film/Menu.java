@@ -47,25 +47,6 @@ class Menu {
         }
         ImageIO.write(glare, "png", new File(a[1], "glare.png"));
 
-        // The same for small stars on the buttons: thicker, or its rays would vanish at that size.
-        BufferedImage spark = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
-            double i = (x + 0.5) / 32 - 1, j = (y + 0.5) / 32 - 1, r = Math.hypot(i, j), p1 = Math.max(0, 1 - Math.abs(i)), p2 = Math.max(0, 1 - Math.abs(j));
-            double k = 1.1 * Math.exp(-r * r / 0.022) + 0.40 * Math.exp(-r / 0.22) + 0.95 * (Math.pow(p1, 1.5) * Math.exp(-Math.pow(j / (0.02 + 0.075 * p1), 2)) + Math.pow(p2, 1.5) * Math.exp(-Math.pow(i / (0.02 + 0.075 * p2), 2)));
-            spark.setRGB(x, y, byteOf(255 * Math.min(1, k) * Math.min(1, 5 * Math.max(0, 1 - r))) << 24 | 0xFFFFFF);
-        }
-        ImageIO.write(spark, "png", new File(a[1], "spark.png"));
-
-        // The cloud inside the buttons: dark enough for white text, with a few faint stars.
-        BufferedImage cloud = new BufferedImage(1024, 256, BufferedImage.TYPE_INT_RGB);
-        for (int y = 0; y < 256; y++) for (int x = 0; x < 1024; x++) {
-            double warp = fbm(x / 170.0 + 40, y / 120.0), k = fbm(x / 110.0 + 2.2 * warp, y / 75.0 + 1.6 * warp + 9), hue = fbm(x / 210.0 + 90, y / 150.0 + 3), v = Math.pow(Math.max(0, (k - 0.28) / 0.5), 1.5);
-            double red = 44 + v * (44 + 84 * hue), green = 58 + v * (70 - 26 * hue), blue = 112 + v * (104 + 10 * hue);
-            cloud.setRGB(x, y, byteOf(red) << 16 | byteOf(green) << 8 | byteOf(blue));
-        }
-        java.util.Random random = new java.util.Random(7);
-        for (int i = 0; i < 420; i++) { int x = 1 + random.nextInt(1022), y = 1 + random.nextInt(254); double v = 0.25 + 0.75 * Math.pow(random.nextDouble(), 3); for (int[] o : new int[][]{{0, 0, 100}, {1, 0, 35}, {-1, 0, 35}, {0, 1, 35}, {0, -1, 35}}) { int c = cloud.getRGB(x + o[0], y + o[1]); double q = v * o[2] / 100; cloud.setRGB(x + o[0], y + o[1], byteOf((c >> 16 & 255) + 205 * q) << 16 | byteOf((c >> 8 & 255) + 220 * q) << 8 | byteOf((c & 255) + 200 * q)); } }
-        ImageIO.write(cloud, "png", new File(a[1], "nebula.png"));
     }
     static int byteOf(double v) { return (int) Math.max(0, Math.min(255, Math.round(v))); }
     static double hash(int x, int y) { int n = x * 374761393 + y * 668265263; n = (n ^ n >>> 13) * 1274126177; return ((n ^ n >>> 16) & 0xFFFF) / 65535.0; }

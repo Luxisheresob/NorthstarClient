@@ -26,8 +26,7 @@ import org.slf4j.LoggerFactory;
 public final class Backdrop implements ClientModInitializer {
     /** "northstar" or "minecraft": what the player chose last. Missing when the launcher's switch is off. */
     private static final String CHOICE = String.valueOf(System.getenv("NORTHSTAR_MENU"));
-    private static final Identifier FULL = id("menu"), HALF = id("menu_half"), GLARE = id("glare"), SPARK = id("spark");
-    static final Identifier NEBULA = id("nebula");
+    private static final Identifier FULL = id("menu"), HALF = id("menu_half"), GLARE = id("glare");
     /** How far the picture moves from one side to the other, in its own pixels. It is 4K high. */
     private static final int SWAY = 380;
     private static final long START = System.nanoTime();
@@ -35,7 +34,7 @@ public final class Backdrop implements ClientModInitializer {
     /** @param kind 0 a small star, 1 a star of the path, 2 the Northstar */
     private record Star(int x, int y, int size, int kind, int color) { }
     private static List<Star> stars = List.of();
-    private static NativeImage full, half, glare, nebula, spark;
+    private static NativeImage full, half, glare;
     private static boolean started, visible;
     private static volatile boolean ready, failed;
     private static boolean on = CHOICE.equals("northstar");
@@ -43,6 +42,8 @@ public final class Backdrop implements ClientModInitializer {
 
     private static Identifier id(String name) { return Identifier.fromNamespaceAndPath("northstar_companion", name); }
 
+    /** False while the menus look like Minecraft made them. */
+    public static boolean on() { return on; }
     public static boolean offered() { return CHOICE.equals("northstar") || CHOICE.equals("minecraft"); }
 
     /** Reads the pictures ahead, so that they are there when the title screen opens. */
@@ -76,8 +77,6 @@ public final class Backdrop implements ClientModInitializer {
             for (int x = 0; x + 1 < width; x += 2) half.setPixelABGR(x / 2, y / 2, turned(mean(a[x], a[x + 1], b[x], b[x + 1])));
         }
         try (InputStream in = open("glare.png")) { glare = NativeImage.read(in); }
-        try (InputStream in = open("nebula.png")) { nebula = NativeImage.read(in); }
-        try (InputStream in = open("spark.png")) { spark = NativeImage.read(in); }
         List<Star> found = new ArrayList<>();
         try (InputStream in = open("stars.txt")) {
             for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
@@ -111,12 +110,14 @@ public final class Backdrop implements ClientModInitializer {
         g.blit(RenderPipelines.GUI_TEXTURED, small ? HALF : FULL, 0, 0, u / d, v / d, w, h, partW / d, partH / d, width / d, height / d);
         lit();
         for (int i = 0; i < stars.size(); i++) shine(g, stars.get(i), i, t, moves, u, v, scale);
+        // Calm enough to read on: the sky steps back behind the buttons.
+        g.fillGradient(0, 0, w, h, 0x700B1024, 0xA00B1024);
         return true;
     }
 
     /** Someone who stopped Minecraft's panorama does not want this to move either. */
     private static boolean moves() { return Minecraft.getInstance().options.panoramaSpeed().get() > 0; }
-    static double time() { return moves() ? (System.nanoTime() - START) / 1e9 : 0; }
+    private static double time() { return moves() ? (System.nanoTime() - START) / 1e9 : 0; }
     /** True while buttons get the night look: in the menus, and in the pause menu and what it opens. Chests and the like stay Minecraft's. */
     static boolean shown() {
         if (!lit()) return false;
@@ -127,7 +128,7 @@ public final class Backdrop implements ClientModInitializer {
     /** True once the pictures can be drawn with. A game that starts inside a world never shows the title screen, so they are handed over here. */
     static boolean lit() {
         if (!on || failed || !ready) return false;
-        if (!visible) { Pictures.keep(GLARE, glare, true); Pictures.keep(NEBULA, nebula, true); Pictures.keep(SPARK, spark, true); glare = nebula = spark = null; visible = true; }
+        if (!visible) { Pictures.keep(GLARE, glare, true); glare = null; visible = true; }
         return true;
     }
 
@@ -139,30 +140,25 @@ public final class Backdrop implements ClientModInitializer {
         ray(g, s, x, y, s.size / scale * (0.65 + 0.35 * k), 0, k);
         if (s.kind == 2) ray(g, s, x, y, s.size / scale * (0.45 + 0.20 * (1 - wave)), t * 0.07 + 0.4, 0.55 * (1 - 0.6 * wave));
     }
-    private static void ray(GuiGraphicsExtractor g, Star s, double x, double y, double size, double turn, double k) { flare(g, GLARE, 512, x, y, size, size, turn, s.color, k); }
-    /** A small star for the buttons, around the given middle. */
-    static void spark(GuiGraphicsExtractor g, double x, double y, double w, double h, double turn, int color, double k) { flare(g, SPARK, 64, x, y, w, h, turn, color, k); }
-    private static void flare(GuiGraphicsExtractor g, Identifier picture, int size, double x, double y, double w, double h, double turn, int color, double k) {
+    private static void ray(GuiGraphicsExtractor g, Star s, double x, double y, double size, double turn, double k) {
         int alpha = (int) (255 * Math.max(0, Math.min(1, k)));
         if (alpha < 3) return;
         g.pose().pushMatrix();
         g.pose().translate((float) x, (float) y);
         g.pose().rotate((float) turn);
-        g.pose().scale((float) (w / 2), (float) (h / 2));
-        g.blit(RenderPipelines.GUI_TEXTURED, picture, -1, -1, 0, 0, 2, 2, size, size, size, size, alpha << 24 | color);
+        g.pose().scale((float) (size / 2), (float) (size / 2));
+        g.blit(RenderPipelines.GUI_TEXTURED, GLARE, -1, -1, 0, 0, 2, 2, 512, 512, 512, 512, alpha << 24 | s.color);
         g.pose().popMatrix();
     }
-    /** The button on the title screen, left of the Mods button if that is there. */
+    /** The small button on the title screen, left of the Mods button if that is there. */
     public static Button button(Screen from) {
         int right = from.width - 6 - (ModScreen.offered() ? 64 : 0);
-        return Button.builder(label(), b -> {
+        return Button.builder(Component.literal("\u2726"), b -> {
             on = !on;
-            b.setMessage(label());
             JsonObject q = Shop.op("menu");
             q.addProperty("plain", !on);
             Link.MAIN.ask(q).whenComplete((a, e) -> b.setTooltip(tip(e == null && Shop.flag(a, "ok") ? "Saved for this profile." : "The launcher is closed, so this lasts until you close Minecraft.")));
-        }).bounds(right - 130, 6, 130, 20).tooltip(tip("")).build();
+        }).bounds(right - 20, 6, 20, 20).tooltip(tip("")).build();
     }
-    private static Component label() { return Component.literal(on ? "Menu: NorthstarClient" : "Menu: Minecraft"); }
-    private static Tooltip tip(String more) { return Tooltip.create(Component.literal(("Swaps the look of the menus between NorthstarClient's night sky and Minecraft's own. " + more).trim())); }
+    private static Tooltip tip(String more) { return Tooltip.create(Component.literal(("Menu look: " + (on ? "NorthstarClient" : "Minecraft") + ". Press to swap. " + more).trim())); }
 }

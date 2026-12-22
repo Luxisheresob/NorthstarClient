@@ -69,7 +69,7 @@ This has limits. New or disguised clients can be missed, a program that runs as 
 
 Profiles with **Fabric on Minecraft 26.4, 26.3 or 1.21.11** start with NorthstarClient's own night sky behind the menus instead of Minecraft's moving panorama. It is a 4K picture that sways slowly from side to side while its stars flare. Buttons and sliders in the menus get a nebula look with small stars, and light up in gold under the mouse. Minecraft's logo, texts and the places of the buttons stay as they are.
 
-- **Menu: NorthstarClient** at the top right of the title screen swaps to Minecraft's own background and buttons and back. The choice is saved for that profile. If the launcher is closed, it lasts until you close the game.
+- The small **star button** at the top right of the title screen swaps to Minecraft's own background and buttons and back. The choice is saved for that profile. If the launcher is closed, it lasts until you close the game.
 - To start the game without it, switch off **NorthstarClient menu background** in the profile's settings. If the in-game mod screen and "See the stars" are off too, the game starts without any NorthstarClient mod.
 - If you set the panorama speed to 0 in Minecraft's accessibility options, the picture and its stars stand still.
 - Worlds, servers and everything you see while playing stay unchanged. Safe Mode and other versions show Minecraft's normal menus.

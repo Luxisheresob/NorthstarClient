@@ -11,4 +11,4 @@ $still = "$work\$At.png"
 # A trace of grain hides steps in the dark gradients.
 & ffmpeg -v error -y -i "$work\menu.png" -vf 'noise=alls=2' -pix_fmt yuvj444p -qmin 1 -q:v 1 "$out\menu.jpg"
 & "$Jdk\bin\java.exe" "$root\tools\film\Menu.java" "$work\menu.png" $out
-Get-Item "$out\menu.jpg", "$out\glare.png", "$out\spark.png", "$out\nebula.png", "$out\stars.txt" | ForEach-Object { "$($_.Name) $($_.Length) bytes" }
+Get-Item "$out\menu.jpg", "$out\glare.png", "$out\stars.txt" | ForEach-Object { "$($_.Name) $($_.Length) bytes" }

@@ -364,13 +364,14 @@ public final class Driver implements ClientModInitializer {
         say(loaded.toString());
         if ("menu".equals(System.getenv("NORTHSTAR_DRIVER"))) {
             // Starts with our picture, goes to Minecraft's, shows another menu, and comes back.
-            boolean ours = widget("Menu: NorthstarClient") != null;
+            BooleanSupplier night = () -> { try { return (Boolean) Class.forName("dev.northstar.companion.Backdrop").getMethod("on").invoke(null); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } };
+            boolean ours = night.getAsBoolean();
             if (ours) wait("picture read", 20, () -> { try { var f = Class.forName("dev.northstar.companion.Backdrop").getDeclaredField("ready"); f.setAccessible(true); return f.getBoolean(null); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
             say("mods button " + (widget("Mods") != null));
             shot(ours ? "40-ours" : "43-remembered");
-            if (ours) { for (int i = 1; i <= 4; i++) { String l = new String[]{"Options", "Quit Game", "Play Demo", "Menu"}[i - 1]; on(() -> { mc().setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB); screen().setFocused(widget(l)); return null; }); Thread.sleep(900 + 350 * i); shot("5" + i + "-sway"); } on(() -> { mc().setLastInputType(net.minecraft.client.InputType.MOUSE); screen().setFocused(null); return null; }); press("Options"); Thread.sleep(500); shot("41-ours-options"); on(() -> { screen().onClose(); return null; }); Thread.sleep(300); }
-            press(ours ? "Menu: NorthstarClient" : "Menu: Minecraft");
-            wait("swapped", 5, () -> widget(ours ? "Menu: Minecraft" : "Menu: NorthstarClient") != null);
+            if (ours) { for (int i = 1; i <= 4; i++) { String l = new String[]{"Options", "Quit Game", "Play Demo", "\u2726"}[i - 1]; on(() -> { mc().setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB); screen().setFocused(widget(l)); return null; }); Thread.sleep(900 + 350 * i); shot("5" + i + "-sway"); } on(() -> { mc().setLastInputType(net.minecraft.client.InputType.MOUSE); screen().setFocused(null); return null; }); press("Options"); Thread.sleep(500); shot("41-ours-options"); on(() -> { screen().onClose(); return null; }); Thread.sleep(300); }
+            press("\u2726");
+            wait("swapped", 5, () -> night.getAsBoolean() != ours);
             Thread.sleep(500);
             shot(ours ? "42-minecraft" : "44-ours-again");
             return;

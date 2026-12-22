@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -50,7 +51,8 @@ public final class ModScreen extends Screen implements Night.Look {
     public static boolean offered() { return !"off".equals(System.getenv("NORTHSTAR_MODS")); }
     /** The button in the pause menu and on the title screen. */
     public static Button opener(Screen from) {
-        return Button.builder(Component.literal("Mods"), b -> Minecraft.getInstance().gui.setScreen(new ModScreen(from))).bounds(from.width - 66, 6, 60, 20).tooltip(Tooltip.create(Component.literal("NorthstarClient: find mods and manage this profile"))).build();
+        // Another mod's list of mods is often called the same.
+        return Button.builder(Component.literal(FabricLoader.getInstance().isModLoaded("modmenu") ? "Get mods" : "Mods"), b -> Minecraft.getInstance().gui.setScreen(new ModScreen(from))).bounds(from.width - 66, 6, 60, 20).tooltip(Tooltip.create(Component.literal("NorthstarClient: find mods and manage this profile"))).build();
     }
 
     @Override protected void init() {
