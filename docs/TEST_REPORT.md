@@ -11,11 +11,11 @@
 | Website at 1440, 1100 and 375 pixels: no errors, no sideways scrolling; every link inside the site has its target | Passed |
 
 Not tried: starting straight into a world or server from the new cards with a signed-in account (tests go up to the sign-in), and the Discord status on a real Discord profile.
-# Test report: NorthstarClient 0.5.0
-
 ### The look inside Minecraft, 22 December 2026
 
 Real Minecraft 26.4, 26.3 and 1.21.11 with Fabric, in demo mode on a hidden desktop (`core/examples/live_companion.rs`), against a fake Modrinth on the same computer. After the mod screen and the pause menu got the night look, the whole mod screen check was run in all three versions and passed: search, choose across pages, download, review, remove, a resource pack used at once, inside a world, with the launcher closed and open again, and the mods in place after a restart. After the last change, which only coloured the label of the open tab, the whole check was run again in 26.4, a short one in 26.3 and 1.21.11 (640 x 480 in 26.4 and 1.21.11), and the swap to Minecraft's own menus in 1.21.11. All passed. No game window appeared on the user's desktop. Not checked: other mods' screens inside a world, whose buttons now get the night look too.
+
+# Test report: NorthstarClient 0.5.0
 
 ## Keep visited land in view, 19 December 2026
 
