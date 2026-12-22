@@ -8,6 +8,10 @@
 | A window of 640 x 480 | Passed in 26.3 |
 | "Restart now" back into the same world with the new mods, and onto a server address | Passed in 26.4 |
 
+The flat look of the title screen, options and pause menu came afterwards. The table's first row was run again in 26.3 and 1.21.11, and the swap to Minecraft's own look and back, remembered after a restart, in 26.4 and 1.21.11. All passed. Not checked: the menus together with Mod Menu or Essential. The two switches in Options then moved from the corners into a row of the page. The swap check was run once more in all three versions and passed, and the row is in place in each.
+
+**Updating inside the launcher:** two test builds, 0.5.2 and a made-up 9.9.9, that differ from the real ones only in the address of the server and the key, on a hidden desktop. The old one found the update, downloaded and checked it, replaced itself, closed, and the new one opened after 5 seconds and removed the old file. Passed. Automatic tests cover a damaged download, a program that does not start, a program with another version, and files of somebody else in the same folder: each time the old version stayed as it was. Not checked: an update from the real website, because there is no newer version yet, and an antivirus program that stops the new file.
+
 In one run in 1.21.11, while two other games ran, the test pressed Install before the new search results had arrived, so it installed the mod that was still listed there. Run alone, it passed. Not checked: the new screen with the real Modrinth, and replacing an installed version from inside the game.
 
 # Test report: NorthstarClient 0.5.1

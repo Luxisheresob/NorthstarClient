@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ChunkTaskPriorityQueue;
 
@@ -40,7 +39,7 @@ public final class Stars {
     public static int seen(int own) { int f = far(own); return server > 0 && !Land.active() ? Math.min(f, server) : f; }
     public static void server(int distance) { server = distance; }
 
-    public static Button button(Screen from) {
+    public static Button button() {
         return Button.builder(label(), b -> {
             on = !on;
             b.setMessage(label());
@@ -50,7 +49,7 @@ public final class Stars {
             JsonObject q = Shop.op("stars");
             q.addProperty("on", on);
             Link.MAIN.ask(q).whenComplete((a, e) -> b.setTooltip(tip(e == null && Shop.flag(a, "ok") ? "Saved for this profile." : "The launcher is closed, so this lasts until you close Minecraft.")));
-        }).bounds(from.width - 6 - 130, 6, 130, 20).tooltip(tip("")).build();
+        }).bounds(6, 6, 150, 20).tooltip(tip("")).build();
     }
     private static Component label() { return Component.literal("See the stars: " + (on ? "On" : "Off")); }
     private static Tooltip tip(String more) { return Tooltip.create(Component.literal(("Shows your worlds up to " + REACH + " chunks away. " + (REACH < FAR ? "With a higher memory limit in the launcher it is " + FAR + ". " : "") + "Servers decide themselves how far they send. " + more).trim())); }

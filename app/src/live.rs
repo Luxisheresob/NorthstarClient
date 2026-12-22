@@ -192,18 +192,38 @@ impl App {
         if let Some(c) = act { self.be.change_queue(p.clone(), c); }
         if restart { self.be.restart(p.id); }
     }
+    /// An update of the launcher that is being installed, or that waits for a restart.
+    pub(crate) fn update_progress(&mut self, ui: &mut Ui) {
+        let pal = self.pal;
+        if let Some(j) = self.update_job().cloned() {
+            ui.label(RichText::new(format!("Updating to {}", j.title)).font(theme::strong(15.0)));
+            ui.label(muted(&pal, &j.stage));
+            crate::downloads::progress(ui, &pal, &j, ui.available_width().min(520.0));
+            if ui.add_enabled(!j.cancelling, egui::Button::new("Cancel update")).clicked() { self.be.jobs.cancel(j.id); }
+        } else if let Some(v) = self.updated.clone() {
+            ui.label(RichText::new(format!("NorthstarClient {v} is installed")).font(theme::strong(15.0)));
+            let free = self.can_restart();
+            ui.add(egui::Label::new(muted(&pal, if free { "It is used the next time NorthstarClient starts. A running game stays open." } else { "It is used the next time NorthstarClient starts. You can restart once the other downloads are finished." })).wrap());
+            if ui.add_enabled(free, egui::Button::new("Restart now")).clicked() { let c = ui.ctx().clone(); self.restart_launcher(&c); }
+        }
+    }
     /// A newer version, or once the question whether to look for them. True while it shows something.
     pub(crate) fn update_card(&mut self, ui: &mut Ui) -> bool {
         if !northstar_core::updates::configured(&self.be.http) { return false; }
         let pal = self.pal;
+        if self.updated.is_some() || self.update_job().is_some() {
+            card(&pal).stroke(egui::Stroke::new(1.0, pal.star)).show(ui, |ui| { ui.set_width(ui.available_width()); self.update_progress(ui); });
+            ui.add_space(12.0);
+            return true;
+        }
         let found = match &self.release { Some(Ok(Some(r))) if self.settings.deferred_update.as_ref() != Some(&r.version) => Some(r.clone()), _ => None };
         if found.is_none() && (self.settings.update_asked || self.settings.privacy.update_checks) { return false; }
         let mut answer = None;
         card(&pal).stroke(egui::Stroke::new(1.0, if found.is_some() { pal.star } else { pal.line })).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let (title, text, yes, no) = match &found {
-                Some(r) => (format!("NorthstarClient {} is available", r.version), r.notes.as_str(), "Download and verify", "Not now"),
-                None => ("Tell you about new versions?".into(), "New versions fix problems and follow changes in Minecraft. If you say yes, NorthstarClient looks for one when it starts, and shows it here. It sends nothing about you, and it never installs anything by itself. You can change this at any time in Settings › Privacy.", "Yes, tell me", "No thanks"),
+                Some(r) => (format!("NorthstarClient {} is available", r.version), r.notes.as_str(), "Update now", "Not now"),
+                None => ("Tell you about new versions?".into(), "New versions fix problems and follow changes in Minecraft. If you say yes, NorthstarClient looks for one when it starts, and shows it here. It sends nothing about you, and installs an update only when you press the button. You can change this at any time in Settings › Privacy.", "Yes, tell me", "No thanks"),
             };
             ui.label(RichText::new(title).font(theme::strong(15.0)));
             egui::ScrollArea::vertical().id_salt("release").max_height(140.0).show(ui, |ui| ui.add(egui::Label::new(muted(&pal, text)).wrap()));

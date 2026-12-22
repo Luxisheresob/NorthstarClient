@@ -120,6 +120,8 @@ pub struct App {
     pub sign_in_job: Option<u64>,
     pub sign_in_error: Option<Error>,
     pub release: Option<Result<Option<Release>, Error>>,
+    /// A version of the launcher that was installed while this one runs.
+    pub updated: Option<String>,
     pub images: HashMap<String, Option<TextureHandle>>,
     toasts: Vec<Toast>,
     pub jobs: Vec<JobView>,
@@ -138,7 +140,7 @@ impl App {
             be, rx, pal: theme::NIGHT, styled: None, system: (sys::high_contrast(), sys::reduced_motion(), Instant::now()), settings, accounts, profiles,
             screen: Screen::Library, tab: Tab::Overview, dialog: None, manifest: Load::Busy, loaders: HashMap::new(), javas: None, java_reqs: HashMap::new(), content: HashMap::new(), pending: HashMap::new(),
             rescue: HashMap::new(), allowed_mods: vec![], spots: HashMap::new(), find_profile: String::new(), details: Details::default(), discover: Default::default(), settings_view: Default::default(), performance: Default::default(), access: Default::default(), renderers: HashMap::new(), usage: None, backups: None, running: HashMap::new(), last_poll: None, crash: None, crash_report: None, code: None, sign_in_job: None, sign_in_error: None,
-            release: None, images: HashMap::new(), toasts: vec![], jobs: vec![], known_jobs: HashSet::new(), focus_search: false,
+            release: None, updated: None, images: HashMap::new(), toasts: vec![], jobs: vec![], known_jobs: HashSet::new(), focus_search: false,
         };
         for w in warning.into_iter().chain(w2).chain(bad) { a.toast(false, w); }
         // Versions up to 0.2.0 could store a CurseForge key. It has no use any more.
@@ -166,6 +168,15 @@ impl App {
         *self.be.privacy.write().unwrap_or_else(|e| e.into_inner()) = self.settings.privacy.clone();
         let r = paths::write_json(&self.be.paths.settings(), &self.settings);
         self.report(r);
+    }
+    pub fn update_job(&self) -> Option<&JobView> { self.jobs.iter().find(|j| j.kind == northstar_core::jobs::JobKind::Update && j.running()) }
+    /// Nothing else is being downloaded or installed.
+    pub fn can_restart(&self) -> bool { !self.be.jobs.snapshot().iter().any(|j| j.running() && j.kind != northstar_core::jobs::JobKind::Update) }
+    /// Close, and open the version that was just installed.
+    pub fn restart_launcher(&mut self, ctx: &Context) {
+        self.save_settings();
+        let r = self.be.program().ok_or_else(|| Error::invalid("NorthstarClient does not know where its own program is")).and_then(|p| northstar_core::updates::restart(&p));
+        if self.report(r).is_some() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
     }
     pub fn threads(&self) -> usize { self.settings.parallel_downloads as usize }
     pub fn selected(&self) -> Option<&Profile> { self.settings.selected_profile.and_then(|id| self.profile(id)).or(self.profiles.first()) }
@@ -300,6 +311,11 @@ impl App {
                 Msg::Image(k, i) => { let t = i.map(|i| ctx.load_texture(&k, i, Default::default())); self.images.insert(k, t); }
                 Msg::Access(r, saved) => self.access.receive(r, saved),
                 Msg::Release(r) => self.release = Some(r),
+                Msg::Updated(v) => {
+                    (self.release, self.updated) = (None, Some(v));
+                    // Straight away if that interrupts nothing. Otherwise a card offers it.
+                    if self.can_restart() && self.running.is_empty() && self.dialog.is_none() && matches!(self.screen, Screen::Library | Screen::Settings | Screen::Downloads) { self.restart_launcher(ctx); }
+                }
                 Msg::Toast(g, t) => if !t.is_empty() { self.toast(g, t) },
             }
         }

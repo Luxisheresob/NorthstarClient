@@ -3,6 +3,7 @@ use northstar_core::net::Http;
 use northstar_core::paths::{Paths, read_json_or_recover};
 use northstar_core::settings::Settings;
 use northstar_core::sys::WindowsCredentials;
+use northstar_core::updates;
 use northstar_ui::{App, art, backend::Backend};
 use std::sync::{Arc, RwLock};
 
@@ -17,6 +18,12 @@ fn main() {
         let _ = std::io::stdout().write_all(&serde_json::to_vec(&northstar_core::gpu::probe_here()).unwrap_or_default());
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some(updates::VERSION_ARG) {
+        use std::io::Write;
+        let _ = std::io::stdout().write_all(northstar_core::VERSION.as_bytes());
+        return;
+    }
+    let updated = std::env::args().nth(1).as_deref() == Some(updates::UPDATED_ARG);
     let paths = match Paths::discover() {
         Ok(p) => p,
         Err(e) => return fatal(&format!("{e}\n\n{}", e.hint())),
@@ -24,7 +31,8 @@ fn main() {
     // One window per data folder: two launchers writing the same files would lose changes.
     let lock = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(paths.root.join("northstar.lock"));
     let _lock = match lock {
-        Ok(f) if f.try_lock().is_ok() => f,
+        // After an update, the old version may still be closing.
+        Ok(f) if (0..if updated { 80 } else { 1 }).any(|n| { if n > 0 { std::thread::sleep(std::time::Duration::from_millis(250)); } f.try_lock().is_ok() }) => f,
         Ok(_) => return fatal("NorthstarClient is already running. Look for its window in the taskbar."),
         Err(e) => return fatal(&format!("The data folder {} can't be written to: {e}", paths.root.display())),
     };
@@ -34,7 +42,10 @@ fn main() {
     settings.sanitize();
     let privacy = Arc::new(RwLock::new(settings.privacy.clone()));
     let (backend, rx) = Backend::new(paths, Http::new(privacy.clone()), privacy, Arc::new(WindowsCredentials));
-    if let Ok(exe) = std::env::current_exe() { backend.set_prober(exe); }
+    if let Ok(exe) = std::env::current_exe() {
+        backend.set_prober(exe.clone());
+        std::thread::spawn(move || updates::tidy(&exe));
+    }
     let b = backend.clone();
     std::thread::spawn(move || northstar_core::cache::trim_images(&b.paths));
     let mut viewport = egui::ViewportBuilder::default()

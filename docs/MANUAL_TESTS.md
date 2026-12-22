@@ -10,7 +10,7 @@ Run this before each release, with an unpacked release zip. Set `NORTHSTAR_DATA_
 6. **Import a resource pack.** Add a local zip with the file picker and by dropping it on the window. The file name and destination are shown first. Try a zip without `pack.mcmeta`: it is refused. Change the pack order.
 7. **Launch.** The account is named before launch. Start the game, join a world, open a server, and quit. "Last played" changes. Start a version that needs a Java you don't have.
 8. **Crash log.** End the game with an error (for example, remove a required dependency). The crash page explains it, and the copied text contains no user name or token.
-9. **Updates.** Install an older version of a mod and update it. Say yes to "Tell you about new versions?" on the Library page. Check that Settings > Updates finds no newer version, and that an older launcher offers this one.
+9. **Updates.** Install an older version of a mod and update it. Say yes to "Tell you about new versions?" on the Library page. Check that Settings > Updates finds no newer version, and that an older launcher (0.5.2 or later) offers this one and installs it with Update now.
 10. **Privacy.** Switch off all optional services. Discover says it is off, and profiles and launching still work. Restart and check that the choice was kept.
 11. **Accessibility.** Use the app with only the keyboard, then with Narrator, a Windows contrast theme, animations off, and 160% text.
 12. **Files.** Export a profile, import it again, delete it, and restore it from the recycle bin.

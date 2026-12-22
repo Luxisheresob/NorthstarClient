@@ -93,7 +93,7 @@ public final class Backdrop implements ClientModInitializer {
     }
 
     /** Fills the screen and returns true, or leaves it to Minecraft. */
-    public static boolean draw(GuiGraphicsExtractor g, int w, int h) {
+    public static boolean draw(GuiGraphicsExtractor g, int w, int h, boolean title) {
         if (!on || failed || w < 1 || h < 1) return false;
         prepare();
         if (!ready) { g.fill(0, 0, w, h, 0xFF14203F); return true; }
@@ -110,8 +110,8 @@ public final class Backdrop implements ClientModInitializer {
         g.blit(RenderPipelines.GUI_TEXTURED, small ? HALF : FULL, 0, 0, u / d, v / d, w, h, partW / d, partH / d, width / d, height / d);
         lit();
         for (int i = 0; i < stars.size(); i++) shine(g, stars.get(i), i, t, moves, u, v, scale);
-        // Calm enough to read on: the sky steps back behind the buttons.
-        g.fillGradient(0, 0, w, h, 0x700B1024, 0xA00B1024);
+        // Calm enough to read on: the sky steps back behind the buttons, and further back on pages full of them.
+        if (title) g.fillGradient(0, 0, w, h, 0x700B1024, 0xA00B1024); else g.fillGradient(0, 0, w, h, 0xC80B1024, 0xE00B1024);
         return true;
     }
 

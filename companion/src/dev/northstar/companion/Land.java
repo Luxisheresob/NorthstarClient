@@ -94,7 +94,7 @@ public final class Land {
             JsonObject q = Shop.op("land");
             q.addProperty("on", on);
             Link.MAIN.ask(q).whenComplete((a, e) -> b.setTooltip(tip(e == null && Shop.flag(a, "ok") ? "Saved for this profile." : "The launcher is closed, so this lasts until you close Minecraft.")));
-        }).bounds(6, 6, 130, 20).tooltip(tip("")).build();
+        }).bounds(6, 6, 150, 20).tooltip(tip("")).build();
         shown.active = Stars.on();
         return shown;
     }

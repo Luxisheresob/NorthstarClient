@@ -325,7 +325,7 @@ mod tests {
             let m: Value = serde_json::from_reader(z.by_name("fabric.mod.json").unwrap()).unwrap();
             assert_eq!((m["depends"]["minecraft"].as_str(), m["version"].as_str()), (Some(game), Some(crate::VERSION)), "run tools/companion.ps1");
             assert!(z.by_name("dev/northstar/companion/ModScreen.class").is_ok() && z.by_name("dev/northstar/driver/Driver.class").is_err());
-            assert!(z.by_name("dev/northstar/companion/Backdrop.class").is_ok() && ["menu.jpg", "glare.png", "nebula.png", "spark.png", "stars.txt", "font/badge.json", "textures/font/badge.png"].iter().all(|f| z.by_name(&format!("assets/northstar_companion/{f}")).is_ok()));
+            assert!(z.by_name("dev/northstar/companion/Backdrop.class").is_ok() && ["menu.jpg", "glare.png", "stars.txt", "font/badge.json", "textures/font/badge.png"].iter().all(|f| z.by_name(&format!("assets/northstar_companion/{f}")).is_ok()));
         }
     }
     #[test]

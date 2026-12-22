@@ -382,11 +382,12 @@ impl App {
             ui.label(format!("NorthstarClient {}", northstar_core::VERSION));
             ui.label(muted(&pal, "This concerns only the launcher. Minecraft, loader and mod updates are managed in each profile."));
             if !updates::configured(&self.be.http) { ui.label("This build has no release channel, so it can't look for updates. New versions have to be installed by hand."); } else {
+                if self.updated.is_some() || self.update_job().is_some() { self.update_progress(ui); return; }
                 match self.release.clone() {
                     Some(Ok(Some(r))) if self.settings.deferred_update.as_ref() != Some(&r.version) => {
                         ui.label(RichText::new(format!("Version {} is available", r.version)).font(theme::strong(15.0)));
                         ui.add(egui::Label::new(&r.notes).wrap());
-                        ui.horizontal(|ui| { if primary(ui, &pal, "Download and verify").clicked() { self.be.download_release(r.clone()); } if ui.button("Not now").clicked() { self.settings.deferred_update = Some(r.version.clone()); } });
+                        ui.horizontal(|ui| { if primary(ui, &pal, "Update now").clicked() { self.be.download_release(r.clone()); } if ui.button("Not now").clicked() { self.settings.deferred_update = Some(r.version.clone()); } });
                     }
                     Some(Ok(_)) => { ui.label("No newer version to install."); }
                     Some(Err(e)) => { ui.label(e.to_string()); }

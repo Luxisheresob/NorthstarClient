@@ -76,7 +76,7 @@ Profiles with **Fabric on Minecraft 26.4, 26.3 or 1.21.11** start with Northstar
 
 ### See the stars
 
-Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to **64**, in your own worlds, with **Fabric on Minecraft 26.4, 26.3 or 1.21.11**. It is off at first. Switch it on in the profile's settings, or with the button at the top right of Minecraft's Options, also while you play.
+Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to **64**, in your own worlds, with **Fabric on Minecraft 26.4, 26.3 or 1.21.11**. It is off at first. Switch it on in the profile's settings, or with the button in Minecraft's Options, also while you play.
 
 - **Memory.** Every chunk in sight stays in memory. 64 chunks need a memory limit of 8 GB, and the launcher raises the limit when you switch this on. With 6 GB it is 48 chunks, below that 32.
 - **Speed.** The game has about four times as much to draw as at 32 chunks, so it gets slower. Sodium helps a lot and works with this.
@@ -123,7 +123,7 @@ Experimental: it has not completed a run with a real game yet. It plays a tempor
 
 **Good to know**
 
-- NorthstarClient never updates itself. If you say yes to the question on the Library page, it tells you about a new version and can download it. You then unpack it yourself.
+- If you say yes to the question on the Library page, NorthstarClient tells you about a new version. It installs it only when you press **Update now**, and only if the project signed it. Then it starts again. If its folder can't be changed, it says so and leaves the old version as it is.
 - The Microsoft sign-in, a game start and playing on a server worked with one real account on one computer. See [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 - The benchmark has not been proven with a real game. It may fail to close the game by itself and then give no result. See the test report.
 - The access service was tested with a local preview mailbox. Sending through a real mail provider was not.
@@ -147,7 +147,7 @@ There are no analytics, crash uploads, presence messages or telemetry. Settings 
 | Modrinth images | Project icons | Yes, on |
 | OneClient curated list | Public files from GitHub, when you open that tab. Sends nothing about you | Yes, on |
 | Automatic mod update check | Checks when you open a mod list | Yes, off |
-| Launcher update check | Reads a signed file from the project's website at start-up, and downloads a new version from GitHub if you press the button. Sends nothing about you | Yes, off until you say yes |
+| Launcher update check | Reads a signed file from the project's website at start-up, and downloads a new version from GitHub and installs it if you press the button. Sends nothing about you | Yes, off until you say yes |
 | Discord status | Shows "Playing NorthstarClient" in your Discord profile while a game runs, through the Discord app on your computer. It gets the Minecraft version, the loader and the start time, not your profile's name, world, server or account | Yes, on |
 | Launcher access requests | Your email address and code, only when you press a button there | Yes, not active in this build |
 

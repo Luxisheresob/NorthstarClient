@@ -333,9 +333,87 @@ fn new_versions_are_offered_after_a_yes() {
         assert!(h.query_by_label(ask).is_none(), "it is asked once");
         if !yes { assert_eq!(m.hits(feed), 0); continue; }
         wait_for(&mut h, news);
+        // The download fails here. That is said, and the offer stays.
+        click(&mut h, Role::Button, "Update now");
+        wait_for(&mut h, "NorthstarClient 9.9.9:");
+        wait_for(&mut h, news);
         click(&mut h, Role::Button, "Not now");
         assert!(h.query_by_label(news).is_none() && saved(&t).deferred_update.as_deref() == Some("9.9.9"));
     }
+}
+/// With the real program: it takes the place of the old one, unless it is damaged or not what the project signed.
+#[test]
+fn an_update_replaces_the_program() {
+    use northstar_core::{error::Error, jobs::JobCtx, net::hash_file, updates::{self, Release}};
+    use std::io::Write;
+    let _turn = turn();
+    let t = Temp::new();
+    let program = std::fs::read(env!("CARGO_BIN_EXE_NorthstarClient")).unwrap();
+    let dir = t.0.join("My launcher \u{e4}");
+    std::fs::create_dir_all(dir.join("docs")).unwrap();
+    let (exe, old, new) = (dir.join("NorthstarClient.exe"), dir.join("NorthstarClient.old.exe"), dir.join("NorthstarClient.new.exe"));
+    let make = |version: &str, sep: &str, exe: &[u8]| {
+        let name = format!("NorthstarClient-{version}-windows-x64");
+        let f = t.0.join(format!("{name}.zip"));
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&f).unwrap());
+        for (n, b) in [("NorthstarClient.exe", exe), ("README.md", b"new".as_slice()), ("THIRD_PARTY_LICENSES.txt", b"NorthstarClient includes new"), ("docs/A.md", b"new")] {
+            z.start_file(format!("{name}{sep}{}", n.replace('/', sep)), zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b).unwrap();
+        }
+        z.finish().unwrap();
+        let (size, h) = hash_file(&f).unwrap();
+        (f, Release { version: version.into(), notes: String::new(), file_name: format!("{name}.zip"), url: String::new(), size, sha256: h.sha256 })
+    };
+    let go = |(f, r): &(std::path::PathBuf, Release)| updates::install(&t.paths(), f, r, &exe, &JobCtx::default());
+    let same = || std::fs::read(&exe).unwrap() == b"old" && !old.exists() && !new.exists() && std::fs::read(dir.join("README.md")).unwrap() == b"old";
+    for f in [exe.clone(), dir.join("README.md"), dir.join("docs/A.md")] { std::fs::write(f, "old").unwrap(); }
+    std::fs::write(dir.join("THIRD_PARTY_LICENSES.txt"), "NorthstarClient includes old").unwrap();
+
+    // A program that is no program, one with another version, and a file that changed after the download.
+    assert!(matches!(go(&make(northstar_core::VERSION, "/", b"junk")), Err(Error::Setup(_))) && same());
+    assert!(matches!(go(&make("9.9.9", "/", &program)), Err(Error::Integrity(_))) && same());
+    let good = make(northstar_core::VERSION, "\\", &program);
+    let mut bytes = std::fs::read(&good.0).unwrap();
+    bytes[100] ^= 1;
+    std::fs::write(&good.0, &bytes).unwrap();
+    assert!(matches!(go(&good), Err(Error::Integrity(_))) && same());
+
+    go(&make(northstar_core::VERSION, "\\", &program)).unwrap();
+    assert!(std::fs::read(&exe).unwrap() == program && std::fs::read(&old).unwrap() == b"old" && !new.exists() && !good.0.exists());
+    assert_eq!(std::fs::read(dir.join("docs/A.md")).unwrap(), b"new");
+    updates::tidy(&exe);
+    assert!(!old.exists());
+    // Next to files of somebody else, only the program is touched.
+    std::fs::write(dir.join("THIRD_PARTY_LICENSES.txt"), "mine").unwrap();
+    std::fs::write(dir.join("README.md"), "mine").unwrap();
+    go(&make(northstar_core::VERSION, "/", &program)).unwrap();
+    assert_eq!(std::fs::read(dir.join("README.md")).unwrap(), b"mine");
+}
+#[test]
+fn an_installed_update_waits_for_other_work() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    // Without a profile, too.
+    let mut h = start_with(&t, &m, [1180.0, 760.0], Settings::default(), |h| h.with_release_key("x"), Arc::new(MemorySecrets::default()));
+    wait_for(&mut h, "Create your first profile");
+    h.state().be.send(northstar_ui::backend::Msg::Updated("9.9.9".into()));
+    wait_for(&mut h, "NorthstarClient 9.9.9 is installed");
+    drop(h);
+    let id = furnish(&t);
+    let mut h = start_with(&t, &m, [1180.0, 760.0], Settings::default(), |h| h.with_release_key("x"), Arc::new(MemorySecrets::default()));
+    loaded(&mut h, id);
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let d = done.clone();
+    h.state().be.jobs.spawn(northstar_core::jobs::JobKind::Content, None, "A mod", false, move |_| { while !d.load(std::sync::atomic::Ordering::SeqCst) { std::thread::sleep(std::time::Duration::from_millis(20)); } Ok(()) });
+    h.state().be.send(northstar_ui::backend::Msg::Updated("9.9.9".into()));
+    wait_for(&mut h, "NorthstarClient 9.9.9 is installed");
+    wait_for(&mut h, "once the other downloads are finished");
+    done.store(true, std::sync::atomic::Ordering::SeqCst);
+    wait_for(&mut h, "A running game stays open");
+    shot(&mut h, "34-update-installed"); named(&h, "update installed"); in_bounds(&h, "update installed");
+    click(&mut h, Role::Button, "Restart now");
+    // There is no program to start in this test, and that is said.
+    wait_for(&mut h, "does not know where its own program is");
 }
 #[test]
 fn the_badge_is_asked_about_once() {

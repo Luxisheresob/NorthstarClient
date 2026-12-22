@@ -92,6 +92,8 @@ pub enum Msg {
     Picked(Pick, PathBuf),
     Image(String, Option<ColorImage>),
     Release(Result<Option<Release>>),
+    /// This version of the launcher was installed and is used from the next start on.
+    Updated(String),
     Toast(bool, String),
     /// Worlds and servers of a profile, and whether its version can start right in one.
     Spots(Uuid, Vec<northstar_core::spots::Spot>, bool),
@@ -128,6 +130,7 @@ impl Backend {
         (Arc::new(Backend { paths, http, privacy, jobs: Jobs::default(), secrets, tx: Mutex::new(tx), sessions: Mutex::default(), killed: Mutex::default(), prober: Mutex::default(), gpu: Mutex::default(), appdata: Mutex::default(), lines: Mutex::default(), places: Mutex::default(), again: Mutex::default() }), rx)
     }
     pub fn set_prober(&self, exe: PathBuf) { *self.prober.lock().unwrap_or_else(|e| e.into_inner()) = Some(exe); }
+    pub fn program(&self) -> Option<PathBuf> { self.prober.lock().unwrap_or_else(|e| e.into_inner()).clone() }
     pub fn send(&self, m: Msg) {
         let _ = self.tx.lock().unwrap_or_else(|e| e.into_inner()).send(m);
         self.jobs.wake();
@@ -165,7 +168,7 @@ impl Backend {
     pub fn clear_cache(self: &Arc<Self>) { self.bg(|b| { let r = cache::clear(&b.paths, &b.http); b.send(match r { Ok(()) => Msg::Toast(true, "The cache was cleared".into()), Err(e) => Msg::Toast(false, e.to_string()) }); Msg::Usage(cache::usage(&b.paths, &b.http)) }) }
     fn support(&self) -> Support {
         if let Some(s) = self.gpu.lock().unwrap_or_else(|e| e.into_inner()).clone() { return s; }
-        let exe = self.prober.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let exe = self.program();
         let s = match exe.ok_or_else(|| Error::invalid("The graphics check is not available here")).and_then(|e| gpu::probe(&e)) { Ok(p) => p.support(), Err(e) => return Support::Unknown(e.to_string()) };
         *self.gpu.lock().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
         s
@@ -432,8 +435,9 @@ impl Backend {
         let b = self.clone();
         self.jobs.spawn(JobKind::Update, None, format!("NorthstarClient {}", r.version), true, move |ctx| {
             let f = updates::download(&b.http, &b.paths, &r, ctx)?;
-            b.send(Msg::Toast(true, "The update was verified and saved. Close NorthstarClient, then unpack it over the old version.".into()));
-            reveal(&f);
+            let exe = b.program().ok_or_else(|| Error::invalid("NorthstarClient does not know where its own program is"))?;
+            updates::install(&b.paths, &f, &r, &exe, ctx)?;
+            b.send(Msg::Updated(r.version.clone()));
             Ok(())
         });
     }

@@ -18,6 +18,7 @@ impl App {
             let Some(p) = self.selected().cloned() else {
                 let pal = self.pal;
                 heading(ui, "Library");
+                self.update_card(ui);
                 if empty(ui, &pal, "Create your first profile", "A profile is a separate Minecraft installation with its own version, mods, worlds and settings. You can have as many as you like.", Some("New profile")) { self.new_profile(); }
                 ui.vertical_centered(|ui| if ui.button("Import from another launcher").clicked() { self.open_elsewhere(); });
                 return;

@@ -31,7 +31,9 @@ Both ways refuse a signature that Windows does not accept. If an antivirus progr
 
 ## Launcher updates
 
-When a player has agreed, the launcher reads `https://northstarclient.web.app/release.json` at start-up. The file says which version is the newest, and it is signed (Ed25519). The launcher knows only the public half of the key (`PUBLIC_KEY` in `core/src/updates.rs`). It refuses a file without a valid signature, a download from any host that is not in `RELEASE_HOSTS`, and a zip with the wrong size or checksum. It downloads the zip and opens its folder, but never runs it.
+When a player has agreed, the launcher reads `https://northstarclient.web.app/release.json` at start-up. The file says which version is the newest, and it is signed (Ed25519). The launcher knows only the public half of the key (`PUBLIC_KEY` in `core/src/updates.rs`). It refuses a file without a valid signature, a download from any host that is not in `RELEASE_HOSTS`, and a zip with the wrong size or checksum. When the player presses **Update now**, it downloads the zip, unpacks the program next to the running one, asks it for its version (`--version`), renames the running program to `NorthstarClient.old.exe`, puts the new one in its place and starts it. If any step fails, the old program stays. The new version removes the old file.
+
+The zip must keep its shape: one folder with the name of the zip, and `NorthstarClient.exe` in it.
 
 **The key.** The secret half is in Windows Credential Manager on the project's computer, never in this repository, at GitHub or on the website. Whoever has it can offer updates to every player. If it is lost, launchers that are already out there can't be told about new versions any more, so keep a copy somewhere else:
 
