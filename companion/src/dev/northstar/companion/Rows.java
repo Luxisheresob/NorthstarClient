@@ -15,7 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** A scrolling list or grid that works with mouse, keyboard and narrator. */
 final class Rows extends AbstractWidget {
-    static final int TEXT = 0xFFFFFFFF, SOFT = 0xFFB8BCC8, DIM = 0xFF8A8F9E, STAR = 0xFFFFD27A, GOOD = 0xFF8FE39B, BAD = 0xFFFF8F8F, SKY = 0xFF9CC4FF;
+    static final int TEXT = 0xFFF4F6FF, SOFT = 0xFFC3CCE4, DIM = 0xFF98A4C8, STAR = 0xFFFFD27A, GOOD = 0xFF8FE39B, BAD = 0xFFFF8F8F, SKY = 0xFF9CC4FF;
 
     abstract static class Row {
         abstract int height(Font font, int width);
@@ -61,7 +61,7 @@ final class Rows extends AbstractWidget {
         }
         g.disableScissor();
         int t = total();
-        if (t > height) { int size = Math.max(12, height * height / t), top = getY() + (height - size) * scroll / (t - height); g.fill(getRight() - 3, getY(), getRight(), getBottom(), 0x60000000); g.fill(getRight() - 3, top, getRight(), top + size, dragging ? TEXT : DIM); }
+        if (t > height) { int size = Math.max(12, height * height / t), top = getY() + (height - size) * scroll / (t - height); g.fill(getRight() - 3, getY(), getRight(), getBottom(), 0x80070B1A); g.fillGradient(getRight() - 3, top, getRight(), top + size, dragging ? STAR : 0xFF8FA6EC, dragging ? STAR : 0xFF5666AE); }
     }
 
     private int at(double mx, double my) {
@@ -121,11 +121,7 @@ final class Rows extends AbstractWidget {
 
     // ---- ready-made rows ----
     static String fit(Font f, String s, int w) { return f.width(s) <= w ? s : f.plainSubstrByWidth(s, Math.max(0, w - f.width("…"))).stripTrailing() + "…"; }
-    static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean hovered) {
-        g.fill(x, y, x + 10, y + 10, 0xFF101218);
-        g.outline(x, y, 10, 10, on ? STAR : hovered ? TEXT : DIM);
-        if (on) g.fill(x + 3, y + 3, x + 7, y + 7, STAR);
-    }
+    static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean hovered) { Night.checkbox(g, x, y, on, hovered); }
 
     /** A paragraph that wraps. */
     static Row words(String text, int color, int indent) {

@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -108,7 +109,7 @@ public final class Backdrop implements ClientModInitializer {
         if (small) { if (half != null) { Pictures.keep(HALF, half, true); half = null; } } else if (full != null) { Pictures.keep(FULL, full, true); full = null; }
         int d = small ? 2 : 1;
         g.blit(RenderPipelines.GUI_TEXTURED, small ? HALF : FULL, 0, 0, u / d, v / d, w, h, partW / d, partH / d, width / d, height / d);
-        if (glare != null) { Pictures.keep(GLARE, glare, true); Pictures.keep(NEBULA, nebula, true); Pictures.keep(SPARK, spark, true); glare = nebula = spark = null; visible = true; }
+        lit();
         for (int i = 0; i < stars.size(); i++) shine(g, stars.get(i), i, t, moves, u, v, scale);
         return true;
     }
@@ -116,8 +117,19 @@ public final class Backdrop implements ClientModInitializer {
     /** Someone who stopped Minecraft's panorama does not want this to move either. */
     private static boolean moves() { return Minecraft.getInstance().options.panoramaSpeed().get() > 0; }
     static double time() { return moves() ? (System.nanoTime() - START) / 1e9 : 0; }
-    /** True while the menus, and not a world, show the night sky. */
-    static boolean shown() { return on && visible && !failed && Minecraft.getInstance().level == null; }
+    /** True while buttons get the night look: in the menus, and in the pause menu and what it opens. Chests and the like stay Minecraft's. */
+    static boolean shown() {
+        if (!lit()) return false;
+        if (Minecraft.getInstance().level == null) return true;
+        Screen s = Minecraft.getInstance().gui.screen();
+        return s != null && !(s instanceof AbstractContainerScreen<?>);
+    }
+    /** True once the pictures can be drawn with. A game that starts inside a world never shows the title screen, so they are handed over here. */
+    static boolean lit() {
+        if (!on || failed || !ready) return false;
+        if (!visible) { Pictures.keep(GLARE, glare, true); Pictures.keep(NEBULA, nebula, true); Pictures.keep(SPARK, spark, true); glare = nebula = spark = null; visible = true; }
+        return true;
+    }
 
     private static void shine(GuiGraphicsExtractor g, Star s, int i, double t, boolean moves, float u, float v, double scale) {
         double x = (s.x - u) / scale, y = (s.y - v) / scale, own = i * 2.399963;

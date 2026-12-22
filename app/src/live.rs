@@ -250,7 +250,7 @@ impl App {
     pub(crate) fn menu_row(&mut self, ui: &mut Ui, d: &mut Profile) {
         let pal = self.pal;
         let why = companion::unsupported(d);
-        let about = why.clone().unwrap_or_else(|| format!("A night sky behind Minecraft's menus instead of its moving panorama, with buttons to match. A button on the title screen swaps between the two, and your choice is kept. Off leaves the menus as Minecraft made them.{}", if d.menu && d.menu_plain { " Right now you have swapped to Minecraft's own." } else { "" }));
+        let about = why.clone().unwrap_or_else(|| format!("A night sky behind Minecraft's menus instead of its moving panorama, with buttons to match there and in the pause menu. A button on the title screen swaps between the two, and your choice is kept. Off leaves the menus as Minecraft made them.{}", if d.menu && d.menu_plain { " Right now you have swapped to Minecraft's own." } else { "" }));
         // Shown as off where it can't work. The setting itself stays, for a later change of version.
         let mut none = false;
         ui.add_enabled_ui(why.is_none(), |ui| row(ui, &pal, "NorthstarClient menu background", &about, |ui| switch(ui, &pal, if why.is_none() { &mut d.menu } else { &mut none }, "NorthstarClient menu background")));

@@ -116,11 +116,13 @@ final class ReviewScreen extends Screen {
     }
     @Override public void tick() { Shop.tick(); }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Night.sky(g, width, height);
         ModScreen.panel(g, 4, 4, width - 4, height - 28);
         super.extractRenderState(g, mouseX, mouseY, delta);
-        ModScreen.write(g, font, title.getString(), 14, 10, Rows.TEXT, width - 14);
+        ModScreen.write(g, font, title.getString(), 30, 10, Rows.TEXT, width - 14);
+        Night.star(g, 18, 18);
         JsonObject p = Shop.object(Shop.state, "profile");
-        if (p != null) ModScreen.write(g, font, "For " + Shop.text(p, "name") + ", " + Shop.text(p, "loader") + ", Minecraft " + Shop.text(p, "game"), 14, 21, Rows.DIM, width - 14);
+        if (p != null) ModScreen.write(g, font, "For " + Shop.text(p, "name") + ", " + Shop.text(p, "loader") + ", Minecraft " + Shop.text(p, "game"), 30, 21, Rows.DIM, width - 14);
     }
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return parent.isPauseScreen(); }

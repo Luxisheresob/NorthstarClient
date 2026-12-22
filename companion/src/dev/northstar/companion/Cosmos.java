@@ -22,6 +22,8 @@ public final class Cosmos {
             case "widget/button" -> button(g, x, y, w, h, 1, false, alpha);
             case "widget/button_highlighted" -> button(g, x, y, w, h, 1, true, alpha);
             case "widget/button_disabled" -> button(g, x, y, w, h, 0.35, false, alpha);
+            case "widget/text_field" -> field(g, x, y, w, h, false, alpha);
+            case "widget/text_field_highlighted" -> field(g, x, y, w, h, true, alpha);
             case "widget/slider" -> button(g, x, y, w, h, 0.6, false, alpha);
             case "widget/slider_highlighted" -> button(g, x, y, w, h, 0.6, true, alpha);
             case "widget/slider_handle" -> handle(g, x, y, w, h, false, alpha);
@@ -74,6 +76,13 @@ public final class Cosmos {
             star(g, head, line, 11, 0, 0xFFFFFF, fade);
             g.disableScissor();
         }
+    }
+    /** Where text is typed: calm, so that it can be read. */
+    private static void field(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean over, double alpha) {
+        double lit = light(x, -y - 1, w, h, over);
+        g.fillGradient(x, y, x + w, y + h, color(0x070B1A, alpha * 0.90), color(0x111836, alpha * 0.90));
+        g.outline(x, y, w, h, color(mix(0x5A6FB0, GOLD, lit), alpha));
+        for (int i = 1; i <= 2 && lit > 0.02; i++) g.outline(x - i, y - i, w + 2 * i, h + 2 * i, color(GOLD, alpha * lit * 0.22 / i));
     }
     private static void handle(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean over, double alpha) {
         double lit = light(x, -y - 1, w, h, over), t = Backdrop.time();

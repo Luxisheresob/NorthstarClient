@@ -11,9 +11,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 /** One project: what it is, what it needs, and which version to take. */
 final class DetailScreen extends Screen {
@@ -66,8 +64,7 @@ final class DetailScreen extends Screen {
                     @Override int height(Font f, int w) { return 14; }
                     @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
                         boolean on = id.equals(version);
-                        g.fill(x, y, x + w, y + 14, on ? 0xC0343A4C : over ? 0xA0262A36 : 0x80161922);
-                        if (on) g.fill(x, y, x + 2, y + 14, Rows.STAR);
+                        Night.card(g, x + 1, y, w - 2, 14, on, over);
                         int right = x + w - 4, end = ModScreen.write(g, f, Shop.text(v, "number"), x + 6, y + 3, Rows.TEXT, right);
                         if (!type.equals("release")) end = ModScreen.write(g, f, type, end + 6, y + 3, Rows.STAR, right);
                         if (Shop.flag(v, "installed")) end = ModScreen.write(g, f, "installed", end + 6, y + 3, Rows.GOOD, right);
@@ -89,11 +86,11 @@ final class DetailScreen extends Screen {
     }
     @Override public void tick() { Shop.tick(); if (take.active && (!Shop.online() || Shop.busy())) take.active = false; }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Night.sky(g, width, height);
         ModScreen.panel(g, 4, 4, width - 4, height - 28);
         super.extractRenderState(g, mouseX, mouseY, delta);
         String url = Shop.text(info, "icon").isEmpty() ? Shop.text(hit, "icon") : Shop.text(info, "icon");
-        Identifier p = Shop.picture(url);
-        if (p != null) g.blit(RenderPipelines.GUI_TEXTURED, p, 10, 10, 0, 0, 32, 32, 32, 32); else g.fill(10, 10, 42, 42, 0xFF2A3040);
+        Night.picture(g, font, 10, 10, 32, url, Shop.text(hit, "title"));
         ModScreen.write(g, font, Shop.text(hit, "title"), 48, 12, Rows.TEXT, width - 10);
         String by = Shop.text(info, "author");
         ModScreen.write(g, font, (by.isEmpty() ? "" : "by " + by + ", ") + "from Modrinth", 48, 23, Rows.DIM, width - 10);

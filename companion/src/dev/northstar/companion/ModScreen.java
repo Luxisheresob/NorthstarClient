@@ -16,9 +16,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 /** Find mods, look at the installed ones, and see what waits for a restart. */
 public final class ModScreen extends Screen {
@@ -35,7 +33,7 @@ public final class ModScreen extends Screen {
 
     private final Screen parent;
     private Rows list, side;
-    private Button act, visible, clear, before, after, stop, cancelAll, restart;
+    private Button here, act, visible, clear, before, after, stop, cancelAll, restart;
     private EditBox search;
     private int sideX, typed = -1, request;
     private boolean loading, wide;
@@ -67,6 +65,7 @@ public final class ModScreen extends Screen {
             x -= w;
             Button b = button(tabs[i], x, 5, w, () -> { tab = n; rebuildWidgets(); });
             b.active = tab != i;
+            if (tab == i) here = b;
             addRenderableWidget(b);
             x -= 2;
         }
@@ -230,13 +229,10 @@ public final class ModScreen extends Screen {
     }
     private boolean idGone(String id) { for (JsonElement e : Shop.list(Shop.state, "installed")) { JsonObject o = e.getAsJsonObject(); if (Shop.text(o, "id").equals(id)) return !Shop.text(o, "queued").isEmpty(); } return true; }
 
-    static void panel(GuiGraphicsExtractor g, int x, int y, int right, int bottom) { g.fill(x, y, right, bottom, 0xC0161922); g.outline(x, y, right - x, bottom - y, 0xFF343947); }
-    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, boolean over) { g.fill(x, y, x + w, y + h, over ? 0xC0262A36 : 0xB0161922); g.outline(x, y, w, h, on ? Rows.STAR : over ? 0xFF6C7284 : 0xFF343947); }
+    static void panel(GuiGraphicsExtractor g, int x, int y, int right, int bottom) { Night.panel(g, x, y, right, bottom); }
+    private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, boolean over) { Night.card(g, x, y, w, h, on, over); }
     private static void picture(GuiGraphicsExtractor g, Font f, int x, int y, String url, String title) {
-        Identifier p = Shop.picture(url);
-        if (p != null) { g.blit(RenderPipelines.GUI_TEXTURED, p, x, y, 0, 0, 28, 28, 28, 28); return; }
-        g.fill(x, y, x + 28, y + 28, 0xFF2A3040);
-        if (!title.isEmpty()) g.centeredText(f, title.substring(0, title.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT), x + 14, y + 10, Rows.SKY);
+        Night.picture(g, f, x, y, 28, url, title);
     }
     static int write(GuiGraphicsExtractor g, Font f, String t, int x, int y, int color, int right) { if (t.isEmpty() || x + Math.min(18, f.width(t)) > right) return x; String s = Rows.fit(f, t, right - x); g.text(f, s, x, y, color); return x + f.width(s); }
 
@@ -255,7 +251,7 @@ public final class ModScreen extends Screen {
                 if (!by.isEmpty()) write(g, f, "by " + by, end + 5, y + 5, Rows.DIM, r);
                 if (state.isEmpty()) Rows.checkbox(g, x + w - 14, y + 4, on, over && mx >= x + w - 18 && my < y + 18);
                 end = write(g, f, Shop.text(h, "source"), tx, y + 16, Shop.source == 0 ? Rows.GOOD : Rows.SKY, x + w - 4);
-                if (!state.isEmpty()) end = write(g, f, state, end + 6, y + 16, Rows.STAR, x + w - 4);
+                if (!state.isEmpty()) end = Night.pill(g, f, state, end + 6, y + 16, status.equals("installed") ? Rows.GOOD : Rows.STAR, x + w - 4);
                 end = write(g, f, Shop.text(h, "fit").replace(" on Minecraft ", " "), end + 6, y + 16, Rows.SOFT, x + w - 4);
                 if (Shop.number(h, "downloads") > 0) write(g, f, Shop.count(Shop.number(h, "downloads")) + " downloads", end + 6, y + 16, Rows.DIM, x + w - 4);
                 write(g, f, Shop.text(h, "text"), tx, y + 27, Rows.SOFT, x + w - 4);
@@ -275,17 +271,18 @@ public final class ModScreen extends Screen {
             @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
                 boolean on = Shop.removals.contains(id);
                 card(g, x, y, w, 38, on, over);
-                int r = x + w - 18, tx = x + 6;
+                picture(g, f, x + 5, y + 5, Shop.text(o, "icon"), title);
+                int r = x + w - 18, tx = x + 38;
                 int end = write(g, f, title, tx, y + 5, Rows.TEXT, r);
                 write(g, f, Shop.text(o, "version"), end + 5, y + 5, Rows.DIM, r);
                 if (!id.isEmpty() && queued.isEmpty()) Rows.checkbox(g, x + w - 14, y + 4, on, over && mx >= x + w - 18 && my < y + 18);
-                if (id.isEmpty()) { write(g, f, "Running now", tx, y + 16, Rows.GOOD, x + w - 4); }
+                if (id.isEmpty()) { Night.pill(g, f, "Running now", tx, y + 16, Rows.GOOD, x + w - 4); }
                 else {
                     String fit = Shop.text(o, "fit");
                     end = tx - 6;
-                    if (!queued.isEmpty()) end = write(g, f, queued.equals("remove") ? "Removed after restart" : queued.equals("replace") ? "Replaced after restart" : "On after restart", tx, y + 16, Rows.STAR, x + w - 4);
+                    if (!queued.isEmpty()) end = Night.pill(g, f, queued.equals("remove") ? "Removed after restart" : queued.equals("replace") ? "Replaced after restart" : "On after restart", tx, y + 16, Rows.STAR, x + w - 4);
                     end = write(g, f, Shop.text(o, "source"), end + 6, y + 16, Rows.SKY, x + w - 4);
-                    end = write(g, f, fit.equals("yes") ? "Fits this profile" : fit.equals("no") ? "May not fit" : "Fit not stated", end + 6, y + 16, fit.equals("yes") ? Rows.GOOD : fit.equals("no") ? Rows.BAD : Rows.SOFT, x + w - 4);
+                    end = Night.pill(g, f, fit.equals("yes") ? "Fits this profile" : fit.equals("no") ? "May not fit" : "Fit not stated", end + 6, y + 16, fit.equals("yes") ? Rows.GOOD : fit.equals("no") ? Rows.BAD : Rows.SOFT, x + w - 4);
                     if (!Shop.flag(o, "enabled")) end = write(g, f, "Off", end + 6, y + 16, Rows.DIM, x + w - 4);
                 }
                 write(g, f, about, tx, y + 27, clash.isEmpty() ? Rows.DIM : Rows.BAD, x + w - 4);
@@ -314,9 +311,11 @@ public final class ModScreen extends Screen {
         boolean now = Shop.flag(o, "now");
         String about = now ? "Use now" : extra.isEmpty() ? "Pending restart" : extra;
         return new Rows.Row() {
-            @Override int height(Font f, int w) { return 22; }
+            @Override int height(Font f, int w) { return 25; }
             @Override void draw(GuiGraphicsExtractor g, Font f, int x, int y, int w, int mx, int my, boolean over) {
-                if (over) g.fill(x, y, x + w, y + 22, 0x30FFFFFF);
+                Night.card(g, x, y, w, 25, false, over);
+                g.fill(x + 1, y + 2, x + 3, y + 23, color);
+                x += 5; y += 2; w -= 7;
                 int end = write(g, f, sign, x + 2, y + 2, color, x + w - 14);
                 end = write(g, f, Shop.text(o, "title"), end, y + 2, Rows.TEXT, x + w - 14);
                 write(g, f, Shop.text(o, "version"), end + 4, y + 2, Rows.DIM, x + w - 14);
@@ -324,8 +323,7 @@ public final class ModScreen extends Screen {
                 write(g, f, about, x + 2, y + 12, now ? use ? Rows.TEXT : Rows.SKY : Rows.DIM, x + w - 14);
                 g.text(f, "x", x + w - 9, y + 2, over && mx >= x + w - 14 ? Rows.TEXT : Rows.DIM);
             }
-            private int draw2(GuiGraphicsExtractor g, Font f, String t, int x, int y, int c, int r) { return ModScreen.write(g, f, t, x, y, c, r); }
-            @Override void click(int x, int y, int w) { if (x >= w - 14) cancel(); else if (now && y >= 11) Shop.applyNow(o); }
+            @Override void click(int x, int y, int w) { if (x >= w - 18) cancel(); else if (now && y >= 13) Shop.applyNow(o); }
             private void cancel() {
                 JsonObject q = Shop.op("cancel");
                 JsonArray ids = new JsonArray();
@@ -369,12 +367,18 @@ public final class ModScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        Night.sky(g, width, height);
+        Night.head(g, width, 23);
         if (wide) panel(g, sideX, 46, width - 8, height - 4);
         else if (tab == 2) panel(g, 4, 23, width - 4, height - 28);
         super.extractRenderState(g, mouseX, mouseY, delta);
         JsonObject p = Shop.object(Shop.state, "profile");
         int limit = width - 8 - 44 - 6 - (wide ? 120 : 170);
-        int end = write(g, font, "Mods", 8, 9, Rows.TEXT, limit);
+        // The tab that is open: golden, not switched off.
+        Night.card(g, here.getX(), here.getY(), here.getWidth(), here.getHeight(), true, true);
+        g.centeredText(font, here.getMessage().getString(), here.getX() + here.getWidth() / 2, here.getY() + 4, Rows.STAR);
+        Night.star(g, 12, 12);
+        int end = write(g, font, "Mods", 22, 9, Rows.TEXT, limit);
         if (p != null) write(g, font, Shop.text(p, "name") + ", " + Shop.text(p, "loader") + ", " + Shop.text(p, "game"), end + 8, 9, Rows.DIM, limit);
         else if (Shop.asked) write(g, font, "Launcher closed, view only", end + 8, 9, Rows.STAR, limit);
         if (wide) {
@@ -389,7 +393,7 @@ public final class ModScreen extends Screen {
         String note = Shop.note();
         if (!note.isEmpty()) {
             List<net.minecraft.util.FormattedCharSequence> l = font.split(Component.literal(note), Math.max(40, right - 8));
-            if (l.size() > 2) { int h = l.size() * 10 + 6, w = list.getWidth(); l = font.split(Component.literal(note), w - 10); h = l.size() * 10 + 6; int y = height - 28 - h; g.nextStratum(); g.fill(8, y, 8 + w, y + h, 0xF0161922); g.outline(8, y, w, h, Shop.noteGood ? Rows.GOOD : Rows.BAD); for (var s : l) { g.text(font, s, 13, y + 4, Rows.TEXT); y += 10; } }
+            if (l.size() > 2) { int h = l.size() * 10 + 6, w = list.getWidth(); l = font.split(Component.literal(note), w - 10); h = l.size() * 10 + 6; int y = height - 28 - h; g.nextStratum(); g.fillGradient(8, y, 8 + w, y + h, 0xF81B264E, 0xF80E1430); g.outline(8, y, w, h, Shop.noteGood ? Rows.GOOD : Rows.BAD); for (var s : l) { g.text(font, s, 13, y + 4, Rows.TEXT); y += 10; } }
             else { int y = l.size() == 1 ? height - 18 : height - 23; for (var s : l) { g.text(font, s, 8, y, Shop.noteGood ? Rows.GOOD : Rows.BAD); y += 10; } }
         } else if (loading) write(g, font, "Searching", 8, height - 18, Rows.SOFT, right);
         else if (tab == 0 && results != null && Shop.online()) { String n = Shop.text(results, "note"); write(g, font, n.isEmpty() ? Shop.number(results, "total") + " found" : n, 8, height - 18, Rows.DIM, right); }
@@ -406,9 +410,8 @@ public final class ModScreen extends Screen {
         for (JsonElement e : parts) { String s = Shop.text(e.getAsJsonObject(), "state"); if (s.equals("checked") || s.equals("queued")) ready++; }
         write(g, font, Shop.text(j, "stage"), x, y, Rows.TEXT, right);
         write(g, font, ready + " of " + parts.size() + " files" + (total > 0 ? ", " + Shop.size(done) + " of " + Shop.size(total) : ""), x, y + 10, Rows.SOFT, right);
-        g.fill(x, y + 21, right, y + 25, 0xFF2A3040);
         double f = j.has("fraction") && j.get("fraction").isJsonPrimitive() ? Math.min(1, j.get("fraction").getAsDouble()) : 0;
-        g.fill(x, y + 21, x + (int) ((right - x) * f), y + 25, Rows.STAR);
+        Night.progress(g, x, y + 21, right, f);
     }
 
     @Override protected void setInitialFocus() { if (search != null) setInitialFocus(search); }
