@@ -1,6 +1,6 @@
 // The NorthstarClient mark, drawn in code. Also included by build.rs to make the .ico file.
 
-/// RGBA pixels: an ink-coloured tile with a four-pointed amber star and one small companion star.
+/// RGBA pixels: a midnight tile with a four-pointed amber star and one small companion star.
 pub fn icon_rgba(size: usize) -> Vec<u8> {
     const SS: usize = 4;
     let mut out = Vec::with_capacity(size * size * 4);
@@ -43,5 +43,10 @@ fn sample(x: f32, y: f32) -> [f32; 4] {
     if star(0.56, -0.56, 0.26) {
         return [159.0, 211.0, 222.0, 1.0];
     }
-    [19.0, 35.0, 42.0, 1.0]
+    // Night, lighter above, with the star's light in it.
+    let v = (y + 1.0) / 2.0;
+    let d = ((x + 0.08).powi(2) + (y - 0.08).powi(2)).sqrt();
+    let g = (1.0 - d / 0.95).max(0.0).powi(2) * 0.42;
+    let night = |a: f32, b: f32, glow: f32| { let c = a + (b - a) * v; c + (glow - c) * g };
+    [night(44.0, 12.0, 214.0), night(58.0, 17.0, 160.0), night(128.0, 42.0, 110.0), 1.0]
 }

@@ -116,25 +116,16 @@ fn named(h: &Ui, at: &str) { let u = h.unnamed_widgets(); assert!(u.is_empty(), 
 
 fn new(name: &str, v: &str, kind: LoaderKind) -> NewProfile { NewProfile { name: name.into(), game_version: v.into(), snapshot: false, loader: Loader { kind, version: if kind == LoaderKind::Vanilla { String::new() } else { "0.16.9".into() } }, custom_dir: None, memory_mb: 4096, jvm_args: String::new(), window: (1280, 720), fullscreen: false } }
 
-/// A made-up blocky landscape, for worlds, servers and screenshots.
+/// A made-up blocky landscape, for worlds, servers and screenshots. Painted by the launcher's own brush.
 fn land(w: u32, h: u32, seed: u32) -> image::RgbImage {
-    let u = h / 32;
-    let sky = [([32, 40, 96], [214, 132, 108]), ([104, 164, 226], [204, 228, 244]), ([16, 20, 54], [60, 74, 140]), ([120, 150, 190], [246, 214, 160])][seed as usize % 4];
-    let hill = |x: u32, k: f32, a: f32| (a * ((x as f32 * k + seed as f32 * 2.1).sin() + 0.5 * (x as f32 * k * 2.7 + seed as f32).sin())).round() as i32;
-    image::RgbImage::from_fn(w, h, |px, py| {
-        let (x, y) = (px / u, (py / u) as i32);
-        let (far, near) = (17 + hill(x, 0.11, 3.0), 23 + hill(x, 0.17, 2.4));
-        let grain = (x * 7 + y as u32 * 13 + (x * y as u32) % 5) % 4 * 4;
-        let c = if y >= near + 3 { [92, 68, 50] } else if y >= near { [74, 124, 62] } else if y >= far { [58, 92, 92] } else {
-            let (sx, sy) = ((x as i32 - 6 - seed as i32 * 5 % 30).abs(), (y - 6).abs());
-            if sx < 2 && sy < 2 { return image::Rgb([255, 240, 196]); }
-            let t = y as f32 / 20.0;
-            return image::Rgb([0, 1, 2].map(|i| (sky.0[i] as f32 + (sky.1[i] as f32 - sky.0[i] as f32) * t.min(1.0)) as u8));
-        };
-        image::Rgb(c.map(|v: u32| (v + grain) as u8))
-    })
-}
-fn png(i: &image::RgbImage) -> Vec<u8> { let mut b = std::io::Cursor::new(vec![]); i.write_to(&mut b, image::ImageFormat::Png).unwrap(); b.into_inner() }
+    use northstar_ui::scene::{Kind, paint};
+    let p = paint(seed as u64 * 7919, if w == h { Kind::Tile } else { Kind::Wide });
+    let (pw, ph) = (p.width() as u32, p.height() as u32);
+    let bytes: Vec<u8> = p.as_raw().chunks(4).flat_map(|c| c[..3].to_vec()).collect();
+    let whole = image::RgbImage::from_raw(pw, ph, bytes).unwrap();
+    let cut = (ph * w / h).min(pw);
+    image::imageops::resize(&image::imageops::crop_imm(&whole, pw - cut, 0, cut, ph).to_image(), w, h, image::imageops::FilterType::Lanczos3)
+}fn png(i: &image::RgbImage) -> Vec<u8> { let mut b = std::io::Cursor::new(vec![]); i.write_to(&mut b, image::ImageFormat::Png).unwrap(); b.into_inner() }
 /// Minecraft's NBT: a name or text, and an entry.
 fn text(t: &str) -> Vec<u8> { [&(t.len() as u16).to_be_bytes()[..], t.as_bytes()].concat() }
 fn entry(kind: u8, name: &str, body: &[u8]) -> Vec<u8> { [&[kind][..], &text(name), body].concat() }

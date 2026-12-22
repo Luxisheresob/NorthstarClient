@@ -11,6 +11,7 @@ pub mod live;
 mod performance;
 mod profile_view;
 pub mod rescue_view;
+pub mod scene;
 mod settings_view;
 pub mod theme;
 pub mod widgets;
@@ -374,6 +375,7 @@ impl App {
     fn rail(&mut self, ui: &mut Ui) {
         let p = self.pal;
         let wide = ui.available_width() > 120.0;
+        rail_sky(ui.painter(), ui.max_rect().expand2(egui::vec2(12.0, 0.0)), &p);
         ui.add_space(14.0);
         if wide { wordmark(ui, &p); } else { let (r, _) = ui.allocate_exact_size(egui::vec2(48.0, 40.0), egui::Sense::hover()); star(ui.painter(), r.center(), 14.0, p.star); }
         ui.add_space(18.0);
@@ -384,10 +386,13 @@ impl App {
             let name = if s == Screen::Downloads && active > 0 { format!("{label}, {active} active") } else { label.to_owned() };
             resp.widget_info(|| egui::WidgetInfo::selected(egui::accesskit::Role::Tab, true, on, &name));
             let pt = ui.painter();
-            if on { pt.rect_filled(r, 8, p.panel); pt.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(0.0, 9.0), egui::vec2(3.0, 24.0)), 2, p.star); } else if resp.hovered() { pt.rect_filled(r, 8, p.panel.gamma_multiply(0.7)); }
+            if on {
+                if p.high_contrast { pt.rect_filled(r, 8, p.raised); } else { let (warm, cool) = (p.panel.lerp_to_gamma(p.star, 0.24), p.panel.lerp_to_gamma(p.raised, 0.3)); pt.add(shade_shape(r, 9, [warm, cool, cool, warm])); }
+                pt.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(0.0, 9.0), egui::vec2(3.0, 24.0)), 2, p.star);
+            } else if resp.hovered() { pt.rect_filled(r, 8, p.panel.gamma_multiply(0.7)); }
             if resp.has_focus() { pt.rect_stroke(r, 8, egui::Stroke::new(2.0, p.star), egui::StrokeKind::Inside); }
             let col = if on { p.text } else { p.muted };
-            icon(pt, egui::Rect::from_center_size(egui::pos2(if wide { r.left() + 24.0 } else { r.center().x }, r.center().y), egui::Vec2::splat(19.0)), i, col);
+            icon(pt, egui::Rect::from_center_size(egui::pos2(if wide { r.left() + 24.0 } else { r.center().x }, r.center().y), egui::Vec2::splat(19.0)), i, if on { p.star } else { p.muted });
             if wide { pt.text(egui::pos2(r.left() + 46.0, r.center().y), egui::Align2::LEFT_CENTER, label, if on { theme::strong(15.0) } else { egui::FontId::proportional(15.0) }, col); }
             if s == Screen::Downloads && active > 0 { let c = egui::pos2(r.right() - 18.0, r.center().y); pt.circle_filled(c, 10.0, p.star); pt.text(c, egui::Align2::CENTER_CENTER, active.to_string(), theme::strong(13.0), p.on_star); }
             if !wide { resp.clone().on_hover_text(label); }
@@ -402,10 +407,19 @@ impl App {
             let pt = ui.painter().with_clip_rect(r);
             if resp.hovered() { pt.rect_filled(r, 8, p.panel); }
             if resp.has_focus() { pt.rect_stroke(r, 8, egui::Stroke::new(2.0, p.star), egui::StrokeKind::Inside); }
-            icon(&pt, egui::Rect::from_center_size(egui::pos2(if wide { r.left() + 24.0 } else { r.center().x }, r.center().y), egui::Vec2::splat(22.0)), Icon::Person, if name.is_some() { p.good } else { p.muted });
+            // A small sky of the player's own, with the first letter of the name.
+            let face = egui::Rect::from_center_size(egui::pos2(if wide { r.left() + 24.0 } else { r.center().x }, r.center().y), egui::Vec2::splat(32.0));
+            match &name {
+                Some(n) => {
+                    if p.high_contrast { pt.rect_stroke(face, 8, egui::Stroke::new(1.0, p.line), egui::StrokeKind::Inside); } else { scene::show(ui, face, 8, scene::seed(n), scene::Kind::Sky); }
+                    pt.text(face.center(), egui::Align2::CENTER_CENTER, n.chars().next().unwrap_or('?').to_uppercase(), theme::strong(16.0), p.text);
+                    pt.circle(face.right_bottom() - egui::vec2(3.0, 3.0), 4.5, p.good, egui::Stroke::new(2.0, p.rail));
+                }
+                None => icon(&pt, face.shrink(5.0), Icon::Person, p.muted),
+            }
             if wide {
-                pt.text(r.min + egui::vec2(46.0, 8.0), egui::Align2::LEFT_TOP, text, egui::FontId::proportional(15.0), p.text);
-                pt.text(r.min + egui::vec2(46.0, 28.0), egui::Align2::LEFT_TOP, if name.is_some() { "Signed in" } else { "Sign in to play" }, egui::FontId::proportional(13.0), p.muted);
+                pt.text(r.min + egui::vec2(50.0, 8.0), egui::Align2::LEFT_TOP, text, egui::FontId::proportional(15.0), p.text);
+                pt.text(r.min + egui::vec2(50.0, 28.0), egui::Align2::LEFT_TOP, if name.is_some() { "Signed in" } else { "Sign in to play" }, egui::FontId::proportional(13.0), p.muted);
             }
             if resp.on_hover_text("Manage accounts").clicked() { self.settings_view.category = settings_view::Category::Accounts; self.settings_view.search.clear(); self.go(Screen::Settings); }
         });

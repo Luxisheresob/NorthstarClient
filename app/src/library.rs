@@ -51,15 +51,17 @@ impl App {
 
     fn hero(&mut self, ui: &mut Ui, p: &Profile) {
         let pal = self.pal;
-        let mut f = card(&pal).inner_margin(24);
-        if !pal.high_contrast { f = f.fill(egui::Color32::TRANSPARENT); }
+        let mut f = card(&pal).inner_margin(28);
+        if !pal.high_contrast { f = f.fill(egui::Color32::TRANSPARENT).corner_radius(14); }
         let back = ui.painter().add(egui::Shape::Noop);
         let resp = f.show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.set_min_height(176.0);
+            ui.set_min_height(204.0);
             let full = ui.max_rect();
-            let art = egui::Rect::from_min_max(egui::pos2(full.right() - (full.width() * 0.42).min(380.0), full.top() - 12.0), egui::pos2(full.right() + 12.0, full.top() + 190.0));
-            emblem(ui.painter(), art, p.id, &pal, 0.9);
+            let (from, to) = if pal.high_contrast { ((full.width() * 0.42).min(380.0), -12.0) } else { (full.width() * 0.40, full.width() * 0.13) };
+            let art = egui::Rect::from_min_max(egui::pos2(full.right() - from, full.top() - 12.0), egui::pos2(full.right() - to, full.top() + if pal.high_contrast { 190.0 } else { 104.0 }));
+            // In the landscape's sky.
+            if pal.high_contrast || full.width() > 760.0 { emblem(ui.painter(), art, p.id, &pal, 0.95); }
             ui.set_max_width((full.width() * 0.62).max(360.0));
             ui.add(egui::Label::new(RichText::new(&p.name).text_style(theme::display())).truncate());
             ui.horizontal_wrapped(|ui| {
@@ -82,7 +84,14 @@ impl App {
                 if ui.button("Open profile").clicked() { self.open_profile(p.id, Tab::Overview); }
             });
         });
-        if !pal.high_contrast { let r = resp.response.rect.shrink(1.0); let (a, b) = (egui::Color32::from_rgb(0x26, 0x2B, 0x66), egui::Color32::from_rgb(0x14, 0x3A, 0x5E)); ui.painter().set(back, shade_shape(r, 9, [pal.panel, pal.panel.lerp_to_gamma(a, 0.75), pal.panel.lerp_to_gamma(b, 0.6), pal.panel])); }
+        if !pal.high_contrast {
+            let r = resp.response.rect.shrink(1.0);
+            // Dark where the text stands, open to the landscape on the right.
+            let (dark, half) = (pal.panel.gamma_multiply(0.95), if r.width() > 800.0 { r.width() * 0.62 } else { r.width() * 0.95 });
+            let left = egui::Rect::from_min_size(r.min, vec2(half, r.height()));
+            let shapes = vec![crate::scene::shape(ui, r, 13, scene_of(p.id), crate::scene::Kind::Wide), shade_side(left, 13, dark)];
+            ui.painter().set(back, egui::Shape::Vec(shapes));
+        }
         resp.response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Group, true, format!("Selected profile {}", p.name)));
     }
 
@@ -108,8 +117,8 @@ impl App {
         let busy = self.running.contains_key(&p.id) || self.job_for(p.id).is_some();
         let gap = ui.spacing().item_spacing.x;
         let w = ui.available_width();
-        let cols = ((w + gap) / (290.0 + gap)).floor().clamp(1.0, 3.0);
-        let each = vec2((w - gap * (cols - 1.0)) / cols - 0.5, 66.0);
+        let cols = ((w + gap) / (280.0 + gap)).floor().clamp(1.0, 3.0);
+        let each = vec2((w - gap * (cols - 1.0)) / cols - 0.5, 76.0);
         let n = if self.details.all_spots { list.len() } else { FEW };
         for line in list[..n.min(list.len())].chunks(cols as usize) { ui.horizontal(|ui| for s in line { self.spot(ui, p, s, each, busy); }); }
         ui.add_space(6.0);
@@ -124,14 +133,14 @@ impl App {
         let hot = !busy && (resp.hovered() || resp.has_focus());
         let pt = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
         pt.rect(r, 8, if hot { pal.raised } else { pal.panel }, if resp.has_focus() { egui::Stroke::new(2.0, pal.star) } else { egui::Stroke::new(1.0, pal.line.gamma_multiply(if pal.high_contrast { 1.0 } else if hot { 0.9 } else { 0.5 })) }, egui::StrokeKind::Inside);
-        let pic = egui::Rect::from_min_size(r.min + vec2(11.0, 11.0), vec2(44.0, 44.0));
+        let pic = egui::Rect::from_min_size(r.min + vec2(10.0, 10.0), vec2(56.0, 56.0));
         pt.rect_filled(pic, 6, pal.rail);
-        match img { Some(t) => egui::Image::new(&t).corner_radius(6).paint_at(ui, pic), None => icon(&pt, pic.shrink(11.0), if world { Icon::World } else { Icon::Server }, pal.ice) }
-        let room = r.width() - 66.0 - 40.0;
+        match img { Some(t) => egui::Image::new(&t).corner_radius(6).paint_at(ui, pic), None => { if !pal.high_contrast { crate::scene::show(ui, pic, 6, crate::scene::seed(&s.name), if world { crate::scene::Kind::Tile } else { crate::scene::Kind::Sky }); } if !world || pal.high_contrast { icon(&pt, pic.shrink(16.0), if world { Icon::World } else { Icon::Server }, pal.text); } } }
+        let room = r.width() - 78.0 - 40.0;
         let line = |t: String, f: egui::FontId, c| { let mut j = egui::text::LayoutJob::simple_singleline(t, f, c); j.wrap = egui::text::TextWrapping::truncate_at_width(room); pt.layout_job(j) };
         let when = match s.played { Some(t) => format!("{what}, {}", ago(t)), None => what.into() };
-        pt.galley(r.min + vec2(66.0, 12.0), line(s.name.clone(), theme::strong(15.0), pal.text), pal.text);
-        pt.galley(r.min + vec2(66.0, 34.0), line(when, egui::FontId::proportional(13.0), pal.muted), pal.muted);
+        pt.galley(r.min + vec2(78.0, 17.0), line(s.name.clone(), theme::strong(15.0), pal.text), pal.text);
+        pt.galley(r.min + vec2(78.0, 39.0), line(when, egui::FontId::proportional(13.0), pal.muted), pal.muted);
         icon(&pt, egui::Rect::from_center_size(egui::pos2(r.right() - 22.0, r.center().y), vec2(15.0, 15.0)), Icon::Play, if busy { pal.line } else if hot { pal.star } else { pal.muted });
         let resp = resp.on_hover_text(if busy { format!("{}. The profile is busy or running.", s.name) } else if world { format!("Start Minecraft and open “{}”", s.name) } else { format!("Start Minecraft and join “{}”", s.name) });
         if resp.clicked() { self.start_in(p.id, false, false, Some(s.place.clone())); }
@@ -157,7 +166,7 @@ impl App {
             if big { crate::downloads::progress(ui, &pal, &j, 200.0); }
             if ui.add_enabled(!j.cancelling, egui::Button::new(if j.cancelling { "Cancelling" } else { "Cancel" })).clicked() { self.be.jobs.cancel(j.id); }
         } else if big {
-            if primary(ui, &pal, "      Play      ").accessible_name("Play").clicked() { self.launch(p.id); }
+            if play(ui, &pal).clicked() { self.launch(p.id); }
         } else if icon_button(ui, &pal, Icon::Play, &format!("Play {}", p.name)).clicked() { self.launch(p.id); }
     }
 
@@ -166,8 +175,8 @@ impl App {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 66.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::selected(egui::accesskit::Role::ListItem, true, on, format!("{}, Minecraft {}, {}", p.name, p.game_version, p.loader.label())));
         let stroke = if resp.has_focus() { egui::Stroke::new(2.0, pal.star) } else if on { egui::Stroke::new(1.0, pal.star.gamma_multiply(0.7)) } else { egui::Stroke::new(1.0, pal.line.gamma_multiply(if pal.high_contrast { 1.0 } else { 0.5 })) };
-        ui.painter().rect(r, 8, if resp.hovered() { pal.raised.gamma_multiply(0.7) } else if on { pal.panel } else { egui::Color32::TRANSPARENT }, stroke, egui::StrokeKind::Inside);
-        emblem(ui.painter(), egui::Rect::from_min_size(r.min + vec2(12.0, 9.0), vec2(56.0, 48.0)), p.id, &pal, if on { 1.0 } else { 0.7 });
+        ui.painter().rect(r, 8, if resp.hovered() { pal.raised.gamma_multiply(0.7) } else if on { pal.panel } else { pal.panel.gamma_multiply(if pal.high_contrast { 0.0 } else { 0.5 }) }, stroke, egui::StrokeKind::Inside);
+        portrait(ui, egui::Rect::from_min_size(r.min + vec2(12.0, 9.0), vec2(56.0, 48.0)), p.id, &pal);
         let inner = egui::Rect::from_min_max(r.min + vec2(84.0, 10.0), r.max - vec2(10.0, 8.0));
         ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(Layout::right_to_left(Align::Center)), |ui| {
             self.profile_menu(ui, p);

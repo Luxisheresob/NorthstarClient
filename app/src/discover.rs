@@ -293,7 +293,10 @@ impl App {
         ui.painter().rect_filled(r, 8, self.pal.raised);
         match tex {
             Some(t) => egui::Image::new(&t).corner_radius(8).paint_at(ui, r),
-            None => { ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, title.chars().next().unwrap_or('?').to_uppercase(), theme::strong(r.height() * 0.45), self.pal.muted); }
+            None => {
+                if !self.pal.high_contrast { crate::scene::show(ui, r, 8, crate::scene::seed(title), crate::scene::Kind::Sky); }
+                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, title.chars().next().unwrap_or('?').to_uppercase(), theme::strong(r.height() * 0.45), self.pal.text);
+            }
         }
     }
 

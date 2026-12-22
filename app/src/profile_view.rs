@@ -21,8 +21,8 @@ impl App {
         let Some(p) = self.details.id.and_then(|i| self.profile(i)).cloned() else { self.screen = Screen::Library; return };
         ui.horizontal(|ui| {
             if icon_button(ui, &pal, Icon::Back, "Back to library").clicked() { self.screen = Screen::Library; }
-            let (r, _) = ui.allocate_exact_size(vec2(52.0, 46.0), Sense::hover());
-            emblem(ui.painter(), r, p.id, &pal, 1.0);
+            let (r, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
+            portrait(ui, r, p.id, &pal);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 self.profile_menu(ui, &p);
                 self.play_controls(ui, &p, true);
@@ -72,11 +72,12 @@ impl App {
             };
             card(&pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.spacing_mut().interact_size.y = 20.0;
                 let played = p.last_played.map(|t| format!("{}, {} in total", ago(t), span(p.play_seconds))).unwrap_or_else(|| "Not yet".into());
                 let kind = if p.snapshot { " (snapshot)" } else { "" };
                 let all = [("Last played", played), ("Minecraft", format!("{}{kind}", p.game_version)), ("Loader", p.loader.label()), ("Renderer", self.renderer_of(p.id)), ("Account", self.accounts.current().map(|a| a.name.clone()).unwrap_or_else(|| "Not signed in".into())), ("Mods", mods), ("Resource packs", packs), ("Shaders", shaders), ("Memory limit", format!("{:.2} GB", p.memory_mb as f32 / 1024.0)), ("Java", java)];
                 // Side by side where there is room, so that everything is seen at once.
-                let part = |ui: &mut Ui, id: &str, v: &[(&str, String)]| { egui::Grid::new(id).num_columns(2).spacing([22.0, 10.0]).show(ui, |ui| for (k, v) in v { ui.label(muted(&pal, *k)); ui.add(egui::Label::new(v).wrap()); ui.end_row(); }); };
+                let part = |ui: &mut Ui, id: &str, v: &[(&str, String)]| { egui::Grid::new(id).num_columns(2).spacing([22.0, 9.0]).min_row_height(20.0).show(ui, |ui| for (k, v) in v { ui.label(muted(&pal, *k)); ui.add(egui::Label::new(v).wrap()); ui.end_row(); }); };
                 if ui.available_width() > 720.0 * ui.text_style_height(&egui::TextStyle::Body) / 20.0 { ui.columns(2, |c| { part(&mut c[0], "facts-a", &all[..5]); part(&mut c[1], "facts-b", &all[5..]); }); } else { part(ui, "facts", &all); }
             });
             ui.add_space(10.0);
@@ -413,9 +414,10 @@ impl App {
                 let (r, resp) = ui.allocate_exact_size(vec2(192.0, 108.0), Sense::click());
                 let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, format!("Show screenshot {name}")));
-                ui.painter().rect_filled(r, 6, pal.raised);
-                if let Some(t) = t { let s = t.resolution_vec2(); let k = (r.width() / s.x).min(r.height() / s.y); egui::Image::new(&t).paint_at(ui, egui::Rect::from_center_size(r.center(), s * k)); }
-                if resp.has_focus() || resp.hovered() { ui.painter().rect_stroke(r, 6, egui::Stroke::new(2.0, pal.star), egui::StrokeKind::Inside); }
+                ui.painter().rect_filled(r, 8, pal.raised);
+                if let Some(t) = t { let s = t.resolution_vec2(); let k = (r.width() / s.x).max(r.height() / s.y); let part = r.size() / (s * k); egui::Image::new(&t).uv(egui::Rect::from_center_size(egui::pos2(0.5, 0.5), part)).corner_radius(8).paint_at(ui, r); }
+                ui.painter().rect_stroke(r, 8, egui::Stroke::new(1.0, egui::Color32::from_white_alpha(26)), egui::StrokeKind::Inside);
+                if resp.has_focus() || resp.hovered() { ui.painter().rect_stroke(r, 8, egui::Stroke::new(2.0, pal.star), egui::StrokeKind::Inside); }
                 if resp.on_hover_text(format!("{name}, {}", size(*n))).clicked() { reveal(f); }
             });
         }

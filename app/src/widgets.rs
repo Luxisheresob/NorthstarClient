@@ -1,4 +1,5 @@
 //! Shared building blocks: icons drawn as vectors, buttons, badges, rows and the profile emblem.
+use crate::scene::{self, Kind};
 use crate::theme::{self, Palette};
 use egui::accesskit::Role;
 use egui::{Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Margin, Painter, Pos2, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2};
@@ -46,8 +47,17 @@ pub fn primary_if(ui: &mut Ui, p: &Palette, on: bool, text: &str) -> Response {
     let before = ui.visuals().widgets.clone();
     ui.visuals_mut().widgets.active.bg_stroke = Stroke::new(2.0, p.text);
     ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
+    let light = ui.painter().add(egui::Shape::Noop);
     let r = ui.add_enabled(on, Button::new(RichText::new(text).font(theme::strong(15.0)).color(p.on_star)).fill(p.star).wrap_mode(egui::TextWrapMode::Extend));
     ui.visuals_mut().widgets = before;
+    // The one warm light on the page. It grows a little under the pointer.
+    if on && !p.high_contrast { ui.painter().set(light, egui::Shadow { offset: [0, 2], blur: if r.hovered() { 24 } else { 16 }, spread: 0, color: p.star.gamma_multiply(if r.hovered() { 0.42 } else { 0.24 }) }.as_shape(r.rect, CornerRadius::same(theme::RADIUS))); }
+    r
+}
+/// The large Play button, with its sign.
+pub fn play(ui: &mut Ui, p: &Palette) -> Response {
+    let r = primary(ui, p, "          Play      ").accessible_name("Play");
+    icon(ui.painter(), Rect::from_center_size(pos2(r.rect.left() + 32.0, r.rect.center().y), Vec2::splat(16.0)), Icon::Play, p.on_star);
     r
 }
 pub fn danger(ui: &mut Ui, p: &Palette, text: &str) -> Response { ui.add(Button::new(RichText::new(text).color(p.bad)).stroke(Stroke::new(1.0, p.bad))) }
@@ -82,7 +92,8 @@ pub fn switch(ui: &mut Ui, p: &Palette, on: &mut bool, label: &str) -> Response 
 pub fn badge(ui: &mut Ui, text: &str, color: Color32) -> Response {
     let g = ui.painter().layout_no_wrap(text.into(), FontId::proportional(13.0), color);
     let (r, resp) = ui.allocate_exact_size(g.size() + vec2(16.0, 6.0), Sense::hover());
-    ui.painter().rect_stroke(r, CornerRadius::same(5), Stroke::new(1.0, color.gamma_multiply(0.55)), StrokeKind::Inside);
+    ui.painter().rect_filled(r, CornerRadius::same(7), ui.visuals().extreme_bg_color.gamma_multiply(0.55));
+    ui.painter().rect(r, CornerRadius::same(7), color.gamma_multiply(if ui.visuals().panel_fill == Color32::BLACK { 0.0 } else { 0.10 }), Stroke::new(1.0, color.gamma_multiply(0.38)), StrokeKind::Inside);
     ui.painter().galley(r.min + vec2(8.0, 3.0), g, color);
     resp.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
     resp
@@ -106,8 +117,11 @@ pub fn empty(ui: &mut Ui, p: &Palette, title: &str, body: &str, action: Option<&
     let mut hit = false;
     ui.add_space(36.0);
     ui.vertical_centered(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(120.0, 64.0), Sense::hover());
+        let (r, _) = ui.allocate_exact_size(vec2(300.0, 132.0), Sense::hover());
+        if !p.high_contrast { scene::show(ui, r, 12, 11, Kind::Wide); }
+        let r = Rect::from_min_max(r.min + vec2(50.0, 8.0), r.max - vec2(100.0, 60.0));
         emblem(ui.painter(), r, Uuid::from_u128(0x5f3a_91c2_77de_4b01_a35c_9d10_44e2_8b67), p, 0.75);
+        ui.add_space(8.0);
         ui.label(RichText::new(title).text_style(theme::title()));
         ui.set_max_width(460.0);
         ui.label(muted(p, body));
@@ -168,6 +182,27 @@ pub fn tab(ui: &mut Ui, p: &Palette, on: bool, text: &str) -> Response {
 struct Rng(u64);
 impl Rng { fn next(&mut self) -> f32 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 40) as f32 / (1u64 << 24) as f32 } }
 
+/// A profile's picture: its own landscape with its constellation in the sky.
+pub fn portrait(ui: &Ui, r: Rect, id: Uuid, pal: &Palette) {
+    if pal.high_contrast { emblem(ui.painter(), r, id, pal, 1.0); return; }
+    scene::show(ui, r, 8, scene_of(id), Kind::Tile);
+    ui.painter().rect_stroke(r, CornerRadius::same(8), Stroke::new(1.0, Color32::from_white_alpha(26)), StrokeKind::Inside);
+}
+pub fn scene_of(id: Uuid) -> u64 { let b = id.as_u128(); b as u64 ^ (b >> 64) as u64 }
+/// The side bar's night: darker below, with the zigzag of the mark far down.
+pub fn rail_sky(p: &Painter, r: Rect, pal: &Palette) {
+    if pal.high_contrast { return; }
+    let (a, b) = (pal.rail.lerp_to_gamma(Color32::from_rgb(0x1A, 0x24, 0x55), 0.55), pal.rail);
+    p.add(shade_shape(r, 0, [a, pal.rail.lerp_to_gamma(a, 0.7), b, b]));
+    if r.width() < 120.0 || r.height() < 620.0 { return; }
+    let at = |x: f32, y: f32| pos2(r.left() + r.width() * x, r.bottom() - 250.0 + 160.0 * y);
+    let way = [at(0.18, 0.98), at(0.52, 0.86), at(0.30, 0.62), at(0.68, 0.52), at(0.44, 0.28), at(0.80, 0.06)];
+    for w in way.windows(2) { p.line_segment([w[0], w[1]], Stroke::new(1.0, pal.ice.gamma_multiply(0.16))); }
+    for (i, q) in way[..5].iter().enumerate() { p.circle_filled(*q, 1.4 + i as f32 * 0.2, pal.text.gamma_multiply(0.45)); }
+    star(p, way[5], 9.0, pal.star.gamma_multiply(0.75));
+    p.vline(r.right() - 0.5, r.y_range(), Stroke::new(1.0, pal.line.gamma_multiply(0.35)));
+}
+
 /// Every profile gets its own constellation, derived from its ID. The brightest star is amber.
 pub fn emblem(p: &Painter, r: Rect, id: Uuid, pal: &Palette, strength: f32) {
     let b = id.as_bytes();
@@ -227,13 +262,44 @@ pub fn shade_shape(r: Rect, radius: u8, c: [Color32; 4]) -> egui::Shape {
     for i in 0..n { m.add_triangle(0, 1 + i, 1 + (i + 1) % n); }
     m.into()
 }
+/// Solid on the left with round corners there, and clear on the right.
+pub fn shade_side(r: Rect, radius: u8, c: Color32) -> egui::Shape {
+    let k = radius as f32;
+    let mut m = egui::Mesh::default();
+    // Columns: the round corners, then the solid part, then the way out.
+    let mut xs: Vec<(f32, f32)> = (0..=6).map(|i| { let x = k * i as f32 / 6.0; (x, k - (k * k - (k - x) * (k - x)).max(0.0).sqrt()) }).collect();
+    xs.extend([0.42, 0.55, 0.68, 0.8, 0.9, 1.0].map(|f| (r.width() * f, 0.0)));
+    for (x, cut) in &xs {
+        let t = ((x / r.width() - 0.42) / 0.58).clamp(0.0, 1.0);
+        let col = c.gamma_multiply(1.0 - t * t * (3.0 - 2.0 * t));
+        m.colored_vertex(pos2(r.left() + x, r.top() + cut), col);
+        m.colored_vertex(pos2(r.left() + x, r.bottom() - cut), col);
+    }
+    for i in 0..xs.len() as u32 - 1 { m.add_triangle(2 * i, 2 * i + 1, 2 * i + 2); m.add_triangle(2 * i + 1, 2 * i + 3, 2 * i + 2); }
+    m.into()
+}
 /// The four-pointed north star, also used in the word mark.
 pub fn star(p: &Painter, c: Pos2, r: f32, color: Color32) {
-    let k = r * 0.2;
-    for (a, b) in [(vec2(0.0, -r), vec2(k, 0.0)), (vec2(r, 0.0), vec2(0.0, k)), (vec2(0.0, r), vec2(-k, 0.0)), (vec2(-r, 0.0), vec2(0.0, -k))] {
-        p.add(egui::Shape::convex_polygon(vec![c + a, c + b, c - b], color, Stroke::NONE));
+    // Its light, then eight facets, lit from the upper left like a compass rose.
+    let mut m = egui::Mesh::default();
+    m.colored_vertex(c, color.gamma_multiply(0.30));
+    for i in 0..=24 { let a = i as f32 * std::f32::consts::TAU / 24.0; m.colored_vertex(c + r * 1.35 * vec2(a.cos(), a.sin()), Color32::TRANSPARENT); }
+    for i in 1..=24 { m.add_triangle(0, i, i + 1); }
+    p.add(m);
+    let k = r * 0.17;
+    let (lit, shade) = (color.lerp_to_gamma(Color32::WHITE.gamma_multiply(color.a() as f32 / 255.0), 0.34), color.lerp_to_gamma(Color32::from_rgb(0x9A, 0x5B, 0x12).gamma_multiply(color.a() as f32 / 255.0), 0.30));
+    // One shape below all, so that no gaps show between the facets.
+    for i in 0..4 { let a = i as f32 * std::f32::consts::FRAC_PI_2; let (d, s) = (vec2(a.sin(), -a.cos()), vec2(a.cos(), a.sin())); p.add(egui::Shape::convex_polygon(vec![c + d * r, c + (d + s) * k, c, c + (d - s) * k], color, Stroke::NONE)); }
+    for i in 0..4 {
+        let a = i as f32 * std::f32::consts::FRAC_PI_2;
+        let (d, s) = (vec2(a.sin(), -a.cos()), vec2(a.cos(), a.sin()));
+        for (side, c1) in [(-1.0, if i == 0 || i == 1 { lit } else { shade }), (1.0, if i == 0 || i == 3 { shade } else { lit })] {
+            let mut t = egui::Mesh::default();
+            for q in [c, c + d * r, c + (d + s * side) * k] { t.colored_vertex(q, c1); }
+            t.add_triangle(0, 1, 2);
+            p.add(t);
+        }
     }
-    p.circle_filled(c, k, color);
 }
 pub fn wordmark(ui: &mut Ui, p: &Palette) {
     let (r, resp) = ui.allocate_exact_size(vec2(166.0, 40.0), Sense::hover());

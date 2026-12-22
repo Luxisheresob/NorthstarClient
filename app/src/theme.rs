@@ -75,7 +75,7 @@ pub fn apply(ctx: &Context, p: &Palette, reduced_motion: bool, scale: f32) {
     v.hyperlink_color = p.ice;
     v.warn_fg_color = p.warn;
     v.error_fg_color = p.bad;
-    v.selection.bg_fill = if p.high_contrast { c(0x6B5400) } else { c(0x4A4024) };
+    v.selection.bg_fill = if p.high_contrast { c(0x6B5400) } else { c(0x34407C) };
     v.selection.stroke = Stroke::new(1.0, p.star);
     v.slider_trailing_fill = true;
     v.disabled_alpha = 0.6;
