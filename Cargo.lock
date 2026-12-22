@@ -2251,7 +2251,7 @@ dependencies = [
 
 [[package]]
 name = "northstar"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -2270,7 +2270,7 @@ dependencies = [
 
 [[package]]
 name = "northstar-access"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "hex",
  "lettre",
@@ -2284,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "northstar-core"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",

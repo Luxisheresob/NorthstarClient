@@ -518,6 +518,48 @@ fn curated_mods_install_from_modrinth() {
 }
 
 #[test]
+fn speed_mods_and_costly_settings_have_one_button_each() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    // Two of the six exist for this version. The others can't be found, and that must not stop the two.
+    for s in &northstar_core::speed::MODS[..2] {
+        let (id, b) = (s.project, jar(s.mod_id, s.title, "1.0.0"));
+        m.on(&format!("api.modrinth.com/v2/project/{id}"), Canned::ok(json!({"id": id, "slug": s.mod_id, "title": s.title, "description": "", "project_type": "mod", "game_versions": [GAME], "loaders": ["fabric"], "license": {"id": "MIT", "name": "", "url": null}}).to_string()));
+        let v = json!({"id": format!("V{}", &id[1..]), "project_id": id, "name": "1.0.0", "version_number": "1.0.0", "version_type": "release", "game_versions": [GAME], "loaders": ["fabric"], "date_published": "2026-06-14T00:00:00Z", "dependencies": [], "files": [{"hashes": {"sha1": sha1(&b), "sha512": sha512(&b)}, "url": format!("https://cdn.modrinth.com/data/{id}/{}.jar", s.mod_id), "filename": format!("{}.jar", s.mod_id), "primary": true, "size": b.len()}]});
+        m.on(&format!("api.modrinth.com/v2/project/{id}/version"), Canned::ok(json!([v]).to_string()));
+        m.on(&format!("cdn.modrinth.com/data/{id}/{}.jar", s.mod_id), Canned::ok(b));
+    }
+    let id = furnish(&t);
+    let game = profile::load_all(&t.paths()).0.into_iter().find(|p| p.id == id).map(|mut p| { p.stars = true; profile::save(&t.paths(), &p).unwrap(); p.game_dir(&t.paths()) }).unwrap();
+    let options = std::fs::read_to_string(game.join("options.txt")).unwrap().replace("renderDistance:12", "renderDistance:32\nsimulationDistance:32");
+    std::fs::write(game.join("options.txt"), options).unwrap();
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings { selected_profile: Some(id), ..Default::default() });
+    loaded(&mut h, id);
+    click(&mut h, Role::Tab, "Performance");
+    wait_for(&mut h, "Sodium: Missing");
+    shot(&mut h, "15-speed");
+    named(&h, "speed");
+    for b in ["Set to 10. Simulation distance is 32", "Set to 16. View distance is 32", "Switch off. See the stars is on"] { click(&mut h, Role::Button, b); }
+    wait_for(&mut h, "Nothing here is set unusually high");
+    let now = std::fs::read_to_string(game.join("options.txt")).unwrap();
+    assert!(now.contains("simulationDistance:10\n") && now.contains("renderDistance:16\n") && now.contains("key_key.jump:key.keyboard.w"), "{now}");
+    assert!(!profile::load_all(&t.paths()).0.iter().find(|p| p.id == id).unwrap().stars);
+    // The list is shown first, and nothing is there before the player agrees.
+    click(&mut h, Role::Button, "Add the 6 missing mods");
+    wait_for(&mut h, "Needs attention, will not be installed");
+    shot(&mut h, "16-speed-review");
+    assert!(!game.join("mods/sodium.jar").exists());
+    h.query_all_by_label_contains("Install (").next().unwrap().click();
+    let there = game.join("mods/lithium.jar");
+    wait(&mut h, "the installation", move |h| there.is_file() && h.state().job_for(id).is_none());
+    click(&mut h, Role::Tab, "Performance");
+    wait_for(&mut h, "Sodium: In this profile");
+    assert!(game.join("mods/sodium.jar").is_file() && game.join("mods/lithium.jar").is_file() && game.join("mods/lantern.jar").is_file());
+    wait_for(&mut h, "Add the 4 missing mods");
+    shot(&mut h, "17-speed-after");
+}
+
+#[test]
 fn vulkanmod_is_reviewed_installed_and_undone() {
     let _turn = turn();
     let (t, m) = (Temp::new(), mock());
@@ -526,6 +568,7 @@ fn vulkanmod_is_reviewed_installed_and_undone() {
     loaded(&mut h, id);
     let dir = h.state().profile(id).unwrap().game_dir(&t.paths()).join("mods");
     click(&mut h, Role::Tab, "Performance");
+    click(&mut h, Role::Tab, "Renderer");
     wait_for(&mut h, "Not verified: Lanternlight");
     click(&mut h, Role::Button, "Review change");
     wait_for(&mut h, "Experimental. The game may run faster, slower");
@@ -662,6 +705,8 @@ fn pictures_for_the_website() {
     shot(&mut h, "site-import");
     click(&mut h, Role::Button, "Cancel");
     h.state_mut().go(Screen::Performance);
+    h.run_steps(3);
+    click(&mut h, Role::Tab, "Renderer");
     wait_for(&mut h, "Review change");
     settle(&mut h);
     shot(&mut h, "site-performance");
@@ -758,6 +803,9 @@ fn every_screen_renders_named_and_in_bounds() {
         look(&mut h, "discover-OneClient Curated");
         click(&mut h, Role::Button, "Modrinth");
         h.state_mut().go(Screen::Performance);
+        wait_for(&mut h, "Add the 6 missing mods");
+        look(&mut h, "performance-speed");
+        click(&mut h, Role::Tab, "Renderer");
         wait_for(&mut h, "Review change");
         look(&mut h, "performance");
         for c in ["Graphics", "Memory and start", "Benchmark"] { click(&mut h, Role::Tab, c); look(&mut h, &format!("performance-{c}")); }

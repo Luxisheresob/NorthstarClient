@@ -1,20 +1,23 @@
-//! Performance: renderer, graphics options, memory and an optional benchmark, always for one chosen profile.
+//! Performance: what slows a profile down, renderer, graphics options, memory and an optional benchmark, always for one chosen profile.
 use crate::backend::Pick;
 use crate::dialogs::{Dialog, memory_slider};
+use crate::discover::Ticked;
 use crate::widgets::*;
 use crate::{App, Load, Tab, page, theme};
 use egui::{Align, ComboBox, Layout, RichText, Sense, Ui, vec2};
 use northstar_core::bench::{self, Run, Setup};
+use northstar_core::content::ContentKind;
 use northstar_core::gpu::Support;
 use northstar_core::loaders::LoaderKind;
-use northstar_core::options::{PRESETS, VIDEO};
+use northstar_core::options::{self, PRESETS, VIDEO};
 use northstar_core::profile::Profile;
 use northstar_core::renderer::{self, Check, GraphicsApi};
 use northstar_core::settings::{AfterLaunch, default_memory_mb};
+use northstar_core::speed::{self, Costly, State};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Section { Renderer, Graphics, Memory, Benchmark }
+pub enum Section { Speed, Renderer, Graphics, Memory, Benchmark }
 pub struct View {
     pub section: Section,
     /// The profile, version and content state the check below belongs to.
@@ -26,7 +29,7 @@ pub struct View {
     setup: Setup,
     baseline: Option<Uuid>,
 }
-impl Default for View { fn default() -> Self { View { section: Section::Renderer, checked: None, vulkan: Load::Idle, memory: None, runs: None, asked: None, setup: Setup { world: String::new(), render_distance: 12, window: (1280, 720), seconds: 60 }, baseline: None } } }
+impl Default for View { fn default() -> Self { View { section: Section::Speed, checked: None, vulkan: Load::Idle, memory: None, runs: None, asked: None, setup: Setup { world: String::new(), render_distance: 12, window: (1280, 720), seconds: 60 }, baseline: None } } }
 impl View { pub fn forget(&mut self, id: Uuid) { if self.checked.as_ref().is_some_and(|c| c.0 == id) { self.checked = None; } } }
 
 impl App {
@@ -44,11 +47,12 @@ impl App {
                 ui.label(muted(&pal, "For profile"));
             });
         });
-        ui.horizontal_wrapped(|ui| for (s, t) in [(Section::Renderer, "Renderer"), (Section::Graphics, "Graphics"), (Section::Memory, "Memory and start"), (Section::Benchmark, "Benchmark")] { if tab(ui, &pal, self.performance.section == s, t).clicked() { self.performance.section = s; } });
+        ui.horizontal_wrapped(|ui| for (s, t) in [(Section::Speed, "Speed"), (Section::Renderer, "Renderer"), (Section::Graphics, "Graphics"), (Section::Memory, "Memory and start"), (Section::Benchmark, "Benchmark")] { if tab(ui, &pal, self.performance.section == s, t).clicked() { self.performance.section = s; } });
         ui.add_space(6.0);
         page(ui, "performance", |ui| {
             if self.running.contains_key(&p.id) { notice(ui, &pal, Icon::Warning, pal.warn, "Minecraft is running with this profile. Close it before you change something here."); ui.add_space(4.0); }
             match self.performance.section {
+                Section::Speed => self.perf_speed(ui, &p),
                 Section::Renderer => self.perf_renderer(ui, &p),
                 Section::Graphics => self.perf_graphics(ui, &p),
                 Section::Memory => self.perf_memory(ui, &p),
@@ -61,6 +65,52 @@ impl App {
     pub(crate) fn need_vulkan(&mut self, p: &Profile) {
         let key = (p.id, format!("{} {}", p.game_version, p.loader.kind.name()), self.items(p.id).iter().filter(|i| i.enabled).count());
         if self.performance.checked.as_ref() != Some(&key) { self.performance.checked = Some(key); self.performance.vulkan = Load::Busy; self.be.check_vulkan(p.clone()); }
+    }
+
+    /// The things that matter most, each with one button.
+    fn perf_speed(&mut self, ui: &mut Ui, p: &Profile) {
+        let pal = self.pal;
+        let running = self.running.contains_key(&p.id);
+        let idle = !running && self.job_for(p.id).is_none();
+        subheading(ui, "Speed mods");
+        let found = speed::mods(p, self.items(p.id));
+        let missing: Vec<_> = found.iter().filter(|m| m.1 == State::Missing).map(|m| Ticked::known(m.0.title, m.0.project)).collect();
+        if found.is_empty() { ui.add(egui::Label::new("Speed mods need a mod loader, and this profile has none. Create a profile with Fabric to use them.").wrap()); }
+        else if !matches!(self.content.get(&p.id), Some(Load::Ready(_))) { ui.spinner(); }
+        else {
+            for (m, s) in &found {
+                let (good, text) = match s { State::On => (Some(true), "In this profile".to_owned()), State::Off => (None, "In this profile, but switched off".into()), State::NotWithVulkan => (None, "Does not run together with VulkanMod, which is on".into()), State::Missing => (Some(false), format!("Missing. {}", m.about)) };
+                check_line(ui, &pal, good, m.title, &text);
+            }
+            ui.add_space(4.0);
+            if !missing.is_empty() {
+                if self.settings.privacy.modrinth {
+                    let t = if missing.len() == 1 { "Add the missing mod".to_owned() } else { format!("Add the {} missing mods", missing.len()) };
+                    if primary_if(ui, &pal, idle, &t).on_hover_text("Shows first what will be downloaded from Modrinth").clicked() { self.open_batch(p.id, ContentKind::Mod, missing); }
+                } else { notice(ui, &pal, Icon::Warning, pal.warn, "Modrinth is switched off in Settings › Privacy, so these mods can't be downloaded."); }
+            }
+            if found.iter().any(|m| m.1 == State::Off) && ui.button("Open mods").clicked() { self.open_profile(p.id, Tab::Mods); }
+        }
+        subheading(ui, "Settings that cost a lot");
+        let costly = speed::settings(p, &options::load(&self.be.paths, p), self.mod_count(p.id), northstar_core::sys::total_memory_mb());
+        if costly.is_empty() { check_line(ui, &pal, Some(true), "Settings", "Nothing here is set unusually high"); }
+        for c in costly {
+            let (label, about, button) = match c {
+                Costly::Simulation { now, to } => (format!("Simulation distance is {now}"), "Your own worlds keep mobs, crops and machines running that far away. This is hard work for the processor. What you see does not change. Farms that are far away stop while you are gone.", format!("Set to {to}")),
+                Costly::View { now, to } => (format!("View distance is {now}"), "The strongest influence on the frame rate. You will see less far.", format!("Set to {to}")),
+                Costly::Stars => ("See the stars is on".into(), "Your own worlds are shown up to 64 chunks away. That is beautiful, and heavy for the processor, the graphics card and the memory.", "Switch off".into()),
+                Costly::Memory { now, to } => (format!("Memory limit is {:.0} GB", now as f32 / 1024.0), "This can be tight for so many mods, and Minecraft then stutters while it makes room.", format!("Set to {:.0} GB", to as f32 / 1024.0)),
+            };
+            if !row(ui, &pal, &label, about, |ui| ui.add_enabled(idle, egui::Button::new(&button)).accessible_name(format!("{button}. {label}")).clicked()) { continue; }
+            match c {
+                Costly::Simulation { to, .. } => self.change_options(p.clone(), &[("simulationDistance".into(), Some(to.to_string()))]),
+                Costly::View { to, .. } => self.change_options(p.clone(), &[("renderDistance".into(), Some(to.to_string()))]),
+                Costly::Stars => { let mut q = p.clone(); q.stars = false; self.store(q); }
+                Costly::Memory { to, .. } => { let mut q = p.clone(); q.memory_mb = to; self.store(q); }
+            }
+        }
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(muted(&pal, "How much faster it gets depends on your computer. The Benchmark tab can measure it.")).wrap());
     }
 
     fn perf_renderer(&mut self, ui: &mut Ui, p: &Profile) {

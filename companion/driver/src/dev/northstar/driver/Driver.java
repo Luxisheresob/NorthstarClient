@@ -28,7 +28,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -59,7 +61,29 @@ public final class Driver implements ClientModInitializer {
     private <T> T on(Supplier<T> f) throws Exception { CompletableFuture<T> r = new CompletableFuture<>(); mc().execute(() -> { try { r.complete(f.get()); } catch (Throwable e) { r.completeExceptionally(e); } }); return r.get(60, TimeUnit.SECONDS); }
     private void wait(String what, int seconds, BooleanSupplier ready) throws Exception { long end = System.currentTimeMillis() + seconds * 1000L; while (!on(ready::getAsBoolean)) { if (System.currentTimeMillis() > end) throw new IllegalStateException("waited too long for " + what); Thread.sleep(100); } say("ok " + what); }
     private Screen screen() { return mc().gui.screen(); }
-    private AbstractWidget widget(String label) { for (GuiEventListener c : screen().children()) if (c instanceof AbstractWidget w && w.visible && w.getMessage().getString().startsWith(label)) return w; return null; }
+    private AbstractWidget widget(String label) { return find(screen(), label); }
+    /** Also inside lists. */
+    private static AbstractWidget find(ContainerEventHandler in, String label) {
+        for (GuiEventListener c : in.children()) {
+            if (c instanceof AbstractWidget w && w.visible && w.getMessage().getString().startsWith(label)) return w;
+            if (c instanceof ContainerEventHandler k) { AbstractWidget w = find(k, label); if (w != null) return w; }
+        }
+        return null;
+    }
+    /** The video settings, scrolled to one of their options. The page before them no longer has it. */
+    private void video(String label) throws Exception {
+        press("Options...");
+        wait("options", 5, () -> widget("Video Settings...") != null);
+        if (on(() -> widget("See the stars") != null || widget("Keep visited land") != null)) throw new IllegalStateException("the switches are still among the options");
+        press("Video Settings...");
+        wait("switch " + label, 5, () -> widget(label) != null);
+        // A widget has its place only once it was drawn: scroll on until it is in sight.
+        for (int i = 0; i < 40; i++) {
+            Thread.sleep(150);
+            if (on(() -> { for (GuiEventListener c : screen().children()) if (c instanceof AbstractScrollArea l) { AbstractWidget w = widget(label); if (w.getY() >= l.getY() && w.getY() + w.getHeight() <= l.getY() + l.getHeight()) return true; l.setScrollAmount(l.scrollAmount() + 40); } return false; })) return;
+        }
+        throw new IllegalStateException("not in sight: " + label);
+    }
     private void click(double x, double y) throws Exception { on(() -> { MouseButtonEvent e = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)); Screen s = screen(); s.mouseClicked(e, false); s.mouseReleased(e); return null; }); Thread.sleep(150); }
     private void press(String label) throws Exception { wait("button " + label, 10, () -> widget(label) != null && widget(label).active); double[] p = on(() -> { AbstractWidget w = widget(label); return new double[]{w.getX() + w.getWidth() / 2.0, w.getY() + w.getHeight() / 2.0}; }); click(p[0], p[1]); }
     /** Press somewhere inside a list, from its left or right edge. */
@@ -70,6 +94,23 @@ public final class Driver implements ClientModInitializer {
     private boolean waits(String part, String title) { var p = com.google.gson.JsonParser.parseString(String.valueOf(text())).getAsJsonObject().getAsJsonObject("pending"); for (var x : p.getAsJsonArray(part)) if (x.getAsJsonObject().get("title").getAsString().equals(title)) return true; return false; }
     private void results() throws Exception { wait("results", 20, () -> widget("Results") != null && has("\"profile\"")); Thread.sleep(1500); }
     private void type(String t) throws Exception { on(() -> { for (GuiEventListener c : screen().children()) if (c instanceof EditBox b) b.setValue(t); return null; }); }
+    private static Object backdrop(String field) { try { Field f = Class.forName("dev.northstar.companion.Backdrop").getDeclaredField(field); f.setAccessible(true); return f.get(null); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } }
+    /** Only the picture that the window needs is in memory. A large window gets the large one, without a gap. */
+    private void sizes() throws Exception {
+        if (!(Boolean) backdrop("halfKept") || (Boolean) backdrop("fullKept") || backdrop("full") != null || backdrop("half") != null) throw new IllegalStateException("a small window should keep the small picture only");
+        int w = mc().getWindow().getWidth(), h = mc().getWindow().getHeight();
+        on(() -> { mc().getWindow().setWindowed(2560, 1440); return null; });
+        Thread.sleep(60);
+        shot("45-larger-at-once");
+        say("window " + mc().getWindow().getWidth() + " x " + mc().getWindow().getHeight());
+        wait("the large picture", 20, () -> (Boolean) backdrop("fullKept"));
+        if (backdrop("full") != null || backdrop("half") != null) throw new IllegalStateException("a picture that nobody needs stayed in memory");
+        shot("46-larger");
+        on(() -> { mc().getWindow().setWindowed(w, h); return null; });
+        Thread.sleep(500);
+        shot("47-small-again");
+        say("sizes good");
+    }
     private void shot(String name) throws Exception { Thread.sleep(450); CompletableFuture<Void> done = new CompletableFuture<>(); mc().execute(() -> Screenshot.takeScreenshot(mc().gameRenderer.mainRenderTarget(), i -> { try { i.writeToFile(dir.resolve("shot-" + name + ".png")); done.complete(null); } catch (Exception e) { done.completeExceptionally(e); } finally { i.close(); } })); done.get(30, TimeUnit.SECONDS); say("shot " + name + " " + on(() -> screen() == null ? "none" : screen().getClass().getSimpleName() + " " + screen().width + "x" + screen().height)); }
     private boolean has(String s) { return String.valueOf(text()).contains(s); }
     /** The launcher's latest answer, read from the companion's own state. */
@@ -194,8 +235,7 @@ public final class Driver implements ClientModInitializer {
     private void walk(int from, int to, int z, float yaw) throws Exception { for (int x = from; x != to; ) { x += Integer.signum(to - x); ask("to " + (x * 16 + 8) + " 170 " + (z * 16 + 8) + " " + yaw + " 18"); Thread.sleep(330); } Thread.sleep(3500); }
     private void turn(String button, String now) throws Exception {
         on(() -> { mc().gui.setPauseScreen(false, false); return null; });
-        press("Options...");
-        wait("switch " + button + now, 5, () -> widget(button + now) != null);
+        video(button + now);
         shot("9" + (asked % 10) + "-options");
         press(button + now);
         wait("switched", 5, () -> widget(button + now) == null);
@@ -236,11 +276,11 @@ public final class Driver implements ClientModInitializer {
         ask("gold " + (x + 2) + " " + z);
         Thread.sleep(2000);
         must("it looks as it was last seen", there(x + 2, z) && !gold(x + 2, z));
-        turn("Keep visited land: ", "On");
+        turn("Keep visited land: ", "ON");
         int off = land("switched off");
         must("without the switch it is as the server sends it", !there(x, z) && on(Driver::kept) == 0 && off <= usual + 40 && on(() -> mc().options.getEffectiveRenderDistance()) == 8);
         shot("91-usual");
-        turn("Keep visited land: ", "Off");
+        turn("Keep visited land: ", "OFF");
         walk(x + 34, x, z, 270f);
         land("back at the start");
         must("the way back stayed, and the land here is up to date", there(x + 34, z) && gold(x + 2, z));
@@ -260,11 +300,34 @@ public final class Driver implements ClientModInitializer {
         Thread.sleep(6000);
         must("nothing old came back", land("back again") <= usual + 40 && on(Driver::kept) == 0 && !there(x + 20, z));
         shot("93-fresh");
-        turn("See the stars: ", "On");
+        turn("See the stars: ", "ON");
         must("without See the stars it does nothing", on(() -> mc().options.getEffectiveRenderDistance()) == 8 && on(() -> { mc().gui.setPauseScreen(false, false); return true; }));
         Files.writeString(pair.resolve("end"), "");
     }
 
+    /** Sodium's own page: opened as a player does, then clicked at the given places. */
+    private void sodium() throws Exception {
+        on(() -> { mc().gui.setPauseScreen(false, false); return null; });
+        press("Options...");
+        wait("options", 5, () -> widget("Video Settings...") != null);
+        Thread.sleep(500);
+        if (on(() -> widget("See the stars") != null)) throw new IllegalStateException("the switches are still among the options");
+        shot("84-options");
+        press("Video Settings...");
+        Thread.sleep(1500);
+        say("page " + on(() -> screen().getClass().getName() + " " + screen().width + " x " + screen().height));
+        shot("85-sodium-0");
+        int n = 0;
+        for (String c : System.getProperty("northstar.clicks").split("_")) {
+            String[] p = c.split("x");
+            if (p.length != 2) continue;
+            click(Integer.parseInt(p[0]), Integer.parseInt(p[1]));
+            Thread.sleep(600);
+            shot("85-sodium-" + ++n);
+            say("after click " + n + ": distance " + on(() -> mc().options.getEffectiveRenderDistance()));
+        }
+        Thread.sleep(1500);
+    }
     // ---- far view ----
     private void stars() throws Exception {
         int most = Integer.getInteger("northstar.seconds", 100);
@@ -276,6 +339,7 @@ public final class Driver implements ClientModInitializer {
         on(() -> { mc().gui.setScreen(null); return null; });
         var s = on(() -> mc().getSingleplayerServer());
         s.execute(() -> { var q = s.getPlayerList().getPlayers().get(0); q.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); q.connection.teleport(q.getX(), 190, q.getZ(), 150f, 14f); });
+        if (System.getProperty("northstar.clicks") != null) { Thread.sleep(6000); sodium(); return; }
         long start = System.currentTimeMillis();
         int before = -1, still = 0;
         while (System.currentTimeMillis() - start < most * 1000L && still < 3) {
@@ -291,25 +355,25 @@ public final class Driver implements ClientModInitializer {
         Thread.sleep(4000);
         Runtime r = Runtime.getRuntime();
         int f = 0; for (int i = 0; i < 6; i++) { Thread.sleep(1000); f += on(() -> mc().getFps()); }
-        say("far at rest: memory in use " + ((r.totalMemory() - r.freeMemory()) >> 20) + ", average fps " + f / 6);
+        say("far at rest: memory in use " + ((r.totalMemory() - r.freeMemory()) >> 20) + ", average fps " + f / 6 + String.format(java.util.Locale.ROOT, ", work per tick %.1f ms", s.getAverageTickTimeNanos() / 1e6));
+        if (Boolean.getBoolean("northstar.measure")) return;
         int far = on(() -> mc().options.getEffectiveRenderDistance());
         say("far: the own world is asked for " + on(() -> mc().options.buildPlayerInformation().viewDistance()));
         // The real switch, inside the world: off, and on again.
-        for (String now : new String[]{"On", "Off"}) {
+        for (String now : new String[]{"ON", "OFF"}) {
             on(() -> { mc().gui.setPauseScreen(false, false); return null; });
-            press("Options...");
-            wait("switch", 5, () -> widget("See the stars: " + now) != null);
-            if (now.equals("On")) shot("81-options");
+            video("See the stars: " + now);
+            if (now.equals("ON")) shot("81-video");
             press("See the stars: " + now);
             wait("switched", 5, () -> widget("See the stars: " + now) == null);
             on(() -> { mc().gui.setScreen(null); return null; });
-            int want = now.equals("On") ? mc().options.renderDistance().get() : far;
+            int want = now.equals("ON") ? mc().options.renderDistance().get() : far;
             wait("distance " + want, 20, () -> mc().options.getEffectiveRenderDistance() == want && s.getPlayerList().getViewDistance() == want);
             int last = -1;
             for (int i = 0; i < 24; i++) { Thread.sleep(2500); int n = on(() -> mc().level.getChunkSource().getLoadedChunksCount()); if (n == last) break; last = n; }
             Thread.sleep(3000);
             say("far after the switch: distance " + want + ", chunks " + last + ", fps " + on(() -> mc().getFps()));
-            shot(now.equals("On") ? "82-usual" : "83-far-again");
+            shot(now.equals("ON") ? "82-usual" : "83-far-again");
         }
         say("far closing " + System.currentTimeMillis() / 1000);
     }
@@ -369,7 +433,7 @@ public final class Driver implements ClientModInitializer {
             if (ours) wait("picture read", 20, () -> { try { var f = Class.forName("dev.northstar.companion.Backdrop").getDeclaredField("ready"); f.setAccessible(true); return f.getBoolean(null); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } });
             say("mods button " + (widget("Mods") != null));
             shot(ours ? "40-ours" : "43-remembered");
-            if (ours) { for (int i = 1; i <= 4; i++) { String l = new String[]{"Options", "Quit Game", "Play Demo", "\u2726"}[i - 1]; on(() -> { mc().setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB); screen().setFocused(widget(l)); return null; }); Thread.sleep(900 + 350 * i); shot("5" + i + "-sway"); } on(() -> { mc().setLastInputType(net.minecraft.client.InputType.MOUSE); screen().setFocused(null); return null; }); press("Options"); Thread.sleep(500); shot("41-ours-options"); on(() -> { screen().onClose(); return null; }); Thread.sleep(300); }
+            if (ours) { for (int i = 1; i <= 4; i++) { String l = new String[]{"Options", "Quit Game", "Play Demo", "\u2726"}[i - 1]; on(() -> { mc().setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB); screen().setFocused(widget(l)); return null; }); Thread.sleep(900 + 350 * i); shot("5" + i + "-sway"); } on(() -> { mc().setLastInputType(net.minecraft.client.InputType.MOUSE); screen().setFocused(null); return null; }); press("Options"); Thread.sleep(500); shot("41-ours-options"); on(() -> { screen().onClose(); return null; }); Thread.sleep(300); sizes(); }
             press("\u2726");
             wait("swapped", 5, () -> night.getAsBoolean() != ours);
             Thread.sleep(500);

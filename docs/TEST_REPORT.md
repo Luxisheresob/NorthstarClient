@@ -1,4 +1,17 @@
-# Test report: NorthstarClient 0.5.2
+# Test report: NorthstarClient 0.5.3
+
+22 December 2026, Windows 11. All automatic tests passed: the core, the launcher's own screens, and the code checker without warnings. The games below are real Minecraft with Fabric, in demo mode on a hidden desktop.
+
+| Check | Result |
+|---|---|
+| "See the stars" and "Keep visited land" are gone from the Options page and are in Video Settings, next to the render distance | Passed in 26.4, 26.3 and 1.21.11 |
+| See the stars switched off and on there, inside a world: the distance changes at once and the choice is saved | Passed in 26.4, 26.3 and 1.21.11 |
+| The same two switches on the video page of Sodium 0.8.15, switched on and applied | Passed in 1.21.11 |
+| Keep visited land with two connected games, switched in Video Settings | Passed in 1.21.11 |
+| The menus and the window in other sizes, with the picture that uses less memory | Passed in 26.4, 26.3 and 1.21.11 |
+
+Not checked: Sodium's page in 26.4 and 26.3. Its published source offers other mods the same interface.
+## NorthstarClient 0.5.2
 
 22 December 2026, Windows 11. The mod screen inside Minecraft was made much simpler. Real Minecraft 26.4, 26.3 and 1.21.11 with Fabric, in demo mode on a hidden desktop, against a fake Modrinth on the same computer (`core/examples/live_companion.rs`):
 

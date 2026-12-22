@@ -35,8 +35,9 @@ public final class Backdrop implements ClientModInitializer {
     private record Star(int x, int y, int size, int kind, int color) { }
     private static List<Star> stars = List.of();
     private static NativeImage full, half, glare;
-    private static boolean started, visible;
-    private static volatile boolean ready, failed;
+    private static boolean started, again, visible, fullKept, halfKept;
+    /** fresh: both sizes were read and wait here. Only the one that the window needs is handed to the game; the other is let go. */
+    private static volatile boolean ready, failed, fresh;
     private static boolean on = CHOICE.equals("northstar");
     private static int width, height;
 
@@ -52,7 +53,10 @@ public final class Backdrop implements ClientModInitializer {
     private static void prepare() {
         if (started) return;
         started = true;
-        Thread t = new Thread(() -> { try { read(); ready = true; } catch (IOException | RuntimeException | LinkageError e) { failed = true; LoggerFactory.getLogger("NorthstarClient").warn("The menu background could not be read, so Minecraft shows its own", e); } }, "NorthstarClient menu picture");
+        load();
+    }
+    private static void load() {
+        Thread t = new Thread(() -> { try { if (!ready) small(); pictures(); fresh = ready = true; } catch (IOException | RuntimeException | LinkageError e) { failed = !ready; LoggerFactory.getLogger("NorthstarClient").warn("The menu background could not be read, so Minecraft shows its own", e); } }, "NorthstarClient menu picture");
         t.setDaemon(true);
         t.start();
     }
@@ -62,7 +66,7 @@ public final class Backdrop implements ClientModInitializer {
         if (in == null) throw new IOException("Missing: " + name);
         return in;
     }
-    private static void read() throws IOException {
+    private static void pictures() throws IOException {
         BufferedImage p;
         try (InputStream in = open("menu.jpg")) { p = ImageIO.read(new MemoryCacheImageInputStream(in)); } // It closes the inner stream itself.
         width = p.getWidth();
@@ -76,6 +80,8 @@ public final class Backdrop implements ClientModInitializer {
             for (int x = 0; x < width; x++) { full.setPixelABGR(x, y, turned(a[x])); full.setPixelABGR(x, y + 1, turned(b[x])); }
             for (int x = 0; x + 1 < width; x += 2) half.setPixelABGR(x / 2, y / 2, turned(mean(a[x], a[x + 1], b[x], b[x + 1])));
         }
+    }
+    private static void small() throws IOException {
         try (InputStream in = open("glare.png")) { glare = NativeImage.read(in); }
         List<Star> found = new ArrayList<>();
         try (InputStream in = open("stars.txt")) {
@@ -105,7 +111,9 @@ public final class Backdrop implements ClientModInitializer {
         float u = (float) ((width - partW) / 2.0 + Math.sin(t * 2 * Math.PI / 24) * SWAY / 2), v = (height - partH) / 2f;
         // In a small window the half-size picture is the sharper one: the stars would flicker in the other.
         boolean small = partW > 1.6 * Minecraft.getInstance().getWindow().getWidth();
-        if (small) { if (half != null) { Pictures.keep(HALF, half, true); half = null; } } else if (full != null) { Pictures.keep(FULL, full, true); full = null; }
+        if (!(small ? halfKept : fullKept)) hand(small);
+        // After a change of the window size, the other picture is read again. Until then this one does.
+        small = small ? halfKept : !fullKept;
         int d = small ? 2 : 1;
         g.blit(RenderPipelines.GUI_TEXTURED, small ? HALF : FULL, 0, 0, u / d, v / d, w, h, partW / d, partH / d, width / d, height / d);
         lit();
@@ -113,6 +121,13 @@ public final class Backdrop implements ClientModInitializer {
         // Calm enough to read on: the sky steps back behind the buttons, and further back on pages full of them.
         if (title) g.fillGradient(0, 0, w, h, 0x700B1024, 0xA00B1024); else g.fillGradient(0, 0, w, h, 0xC80B1024, 0xE00B1024);
         return true;
+    }
+
+    private static void hand(boolean small) {
+        if (!fresh) { if (!again) { again = true; load(); } return; }
+        fresh = false;
+        if (small) { Pictures.keep(HALF, half, true); halfKept = true; full.close(); } else { Pictures.keep(FULL, full, true); fullKept = true; half.close(); }
+        full = half = null;
     }
 
     /** Someone who stopped Minecraft's panorama does not want this to move either. */

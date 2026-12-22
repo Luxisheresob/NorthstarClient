@@ -28,6 +28,8 @@ foreach ($g in $Game) {
     $work = "$root\target\companion\$g-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
     New-Item -ItemType Directory -Force "$work\classes" | Out-Null
     Copy-Item "$source\src" "$work\src" -Recurse
+    # Interfaces of other mods, only to compile against.
+    if (-not $Driver) { Copy-Item "$root\companion\stubs\*" "$work\src" -Recurse }
     # Versions before 26 ship with shortened names.
     $mapped = $g -like "1.*"
     if (-not $Driver -and (Test-Path "$root\companion\versions\$g")) { Copy-Item "$root\companion\versions\$g\*" "$work\src" -Recurse -Force }
@@ -42,6 +44,7 @@ foreach ($g in $Game) {
     foreach ($f in "$Jdk\bin\javac.exe", $client, "$Minecraft\libraries") { if (-not (Test-Path $f)) { throw "Missing: $f" } }
     $cp = @($client) + @(Get-ChildItem $Loader, "$Minecraft\libraries" -Recurse -Filter *.jar | Where-Object { $_.Name -notmatch 'natives' -and $_.Name -notmatch '^intermediary' } | ForEach-Object FullName)
     Invoke-Tool 'javac.exe' "$work\javac.txt" (@('--release', '21', '-encoding', 'UTF-8', '-proc:none', '-nowarn', '-d', "$work\classes", '-cp', (($cp | Select-Object -Unique) -join ';')) + @(Get-ChildItem "$work\src" -Recurse -Filter *.java | ForEach-Object FullName))
+    if (-not $Driver) { Remove-Item -LiteralPath "$work\classes\net" -Recurse }
     Copy-Item "$source\resources\*" "$work\classes" -Recurse
     $meta = "$work\classes\fabric.mod.json"
     [IO.File]::WriteAllText($meta, [IO.File]::ReadAllText($meta).Replace('@VERSION@', $version).Replace('@GAME@', $g))

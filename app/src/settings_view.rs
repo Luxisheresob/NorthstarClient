@@ -205,7 +205,7 @@ impl App {
         if hit(&["Activity bar"]) { row(ui, &pal, "Activity bar", "Shows the current download at the bottom of every page.", |ui| switch(ui, &pal, &mut s.show_activity, "Activity bar")); }
         if hit(&["Memory and processor monitor", "HUD"]) {
             row(ui, &pal, "Memory and processor monitor", "Shows what Minecraft uses while it runs, on the profile page. Measured by Windows from outside the game.", |ui| switch(ui, &pal, &mut s.show_monitor, "Memory and processor monitor"));
-            ui.label(muted(&pal, "Apart from the menu background and its buttons, two buttons in Minecraft's Options and the in-game mod screen, NorthstarClient draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
+            ui.label(muted(&pal, "Apart from the menu background and its buttons, two switches in Minecraft's Video Settings and the in-game mod screen, NorthstarClient draws nothing inside the game. For frames per second, press F3 in Minecraft, or add a display mod to the profile from Discover."));
         }
     }
 

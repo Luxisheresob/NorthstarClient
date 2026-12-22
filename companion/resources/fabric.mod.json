@@ -8,7 +8,7 @@
   "license": "MIT",
   "icon": "assets/northstar_companion/icon.png",
   "environment": "client",
-  "entrypoints": { "client": ["dev.northstar.companion.Backdrop"] },
+  "entrypoints": { "client": ["dev.northstar.companion.Backdrop"], "sodium:config_api_user": ["dev.northstar.companion.VideoPage"] },
   "mixins": ["northstar_companion.mixins.json"],
   "depends": { "fabricloader": ">=0.17.0", "minecraft": "@GAME@" }
 }

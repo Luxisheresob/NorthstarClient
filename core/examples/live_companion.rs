@@ -170,7 +170,7 @@ fn main() -> northstar_core::Result<()> {
         profile::save(&l.paths, &p)?;
         if let Ok(d) = std::env::var("NORTHSTAR_EXTRA") { for f in std::fs::read_dir(d).unwrap().flatten() { std::fs::copy(f.path(), g.join("mods").join(f.file_name())).unwrap(); } }
         let own = std::env::var("NORTHSTAR_OWN").unwrap_or("12".into());
-        options::change(&l.paths, &mut p, &[("renderDistance".into(), Some(own.clone())), ("simulationDistance".into(), Some("8".into())), ("maxFps".into(), Some("260".into())), ("enableVsync".into(), Some("false".into())), ("inactivityFpsLimit".into(), Some("\"minimized\"".into()))])?;
+        options::change(&l.paths, &mut p, &[("renderDistance".into(), Some(own.clone())), ("simulationDistance".into(), Some(std::env::var("NORTHSTAR_SIM").unwrap_or("8".into()))), ("maxFps".into(), Some("260".into())), ("enableVsync".into(), Some("false".into())), ("inactivityFpsLimit".into(), Some("\"minimized\"".into()))])?;
         println!("exit: {:?}\n{}", l.play(&mut p, &inst, &j, "stars")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
         let kept = std::fs::read_to_string(p.options_file(&l.paths)).unwrap_or_default();
         println!("own setting kept: {}; saved switch: {}", kept.lines().any(|x| x == format!("renderDistance:{own}")), profile::load_all(&l.paths).0[0].stars);

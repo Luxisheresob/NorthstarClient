@@ -27,6 +27,7 @@ struct Open { hit: Hit, from: Provider, target: Target, data: Load<(Project, Vec
 pub struct Ticked { pub key: String, pub kind: ContentKind, pub via: &'static str, pub choice: Choice, hit: Option<Hit> }
 impl Ticked {
     fn hit(h: &Hit, kind: ContentKind, curated: bool) -> Self { Ticked { key: h.project_id.clone(), kind, via: if curated { "OneClient Curated" } else { "Modrinth" }, choice: Choice { title: h.title.clone(), project: Some(h.project_id.clone()) }, hit: Some(h.clone()) } }
+    pub fn known(title: &str, id: &str) -> Self { Ticked { key: id.into(), kind: ContentKind::Mod, via: "Modrinth", choice: Choice { title: title.into(), project: Some(id.into()) }, hit: None } }
     fn entry(e: &Entry, kind: ContentKind) -> Self { Ticked { key: format!("list:{}", e.name), kind, via: "OneClient Curated", choice: Choice { title: e.name.clone(), project: None }, hit: None } }
 }
 /// Does the project name this Minecraft version and loader?

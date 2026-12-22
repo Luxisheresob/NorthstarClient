@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ChunkTaskPriorityQueue;
 
@@ -39,18 +40,24 @@ public final class Stars {
     public static int seen(int own) { int f = far(own); return server > 0 && !Land.active() ? Math.min(f, server) : f; }
     public static void server(int distance) { server = distance; }
 
-    public static Button button() {
-        return Button.builder(label(), b -> {
-            on = !on;
-            b.setMessage(label());
-            // Tells the server how much to send. The world on this computer follows by itself.
-            Minecraft.getInstance().options.broadcastOptions();
-            Land.changed();
-            JsonObject q = Shop.op("stars");
-            q.addProperty("on", on);
-            Link.MAIN.ask(q).whenComplete((a, e) -> b.setTooltip(tip(e == null && Shop.flag(a, "ok") ? "Saved for this profile." : "The launcher is closed, so this lasts until you close Minecraft.")));
-        }).bounds(6, 6, 150, 20).tooltip(tip("")).build();
+    static final String NAME = "See the stars";
+    static String about() { return "Shows up to " + REACH + " chunks in your own worlds. Lowers your FPS." + (REACH < FAR ? " For " + FAR + ", raise the memory limit in the launcher." : ""); }
+
+    /** @param button to say so if the choice could not be saved, or null */
+    static void set(boolean want, Button button) {
+        if (want == on) return;
+        on = want;
+        // Tells the server how much to send. The world on this computer follows by itself.
+        Minecraft.getInstance().options.broadcastOptions();
+        Land.changed();
+        save("stars", want, button);
     }
-    private static Component label() { return Component.literal("See the stars: " + (on ? "On" : "Off")); }
-    private static Tooltip tip(String more) { return Tooltip.create(Component.literal(("Shows your worlds up to " + REACH + " chunks away. " + (REACH < FAR ? "With a higher memory limit in the launcher it is " + FAR + ". " : "") + "Servers decide themselves how far they send. " + more).trim())); }
+    static void save(String what, boolean on, Button button) {
+        JsonObject q = Shop.op(what);
+        q.addProperty("on", on);
+        Link.MAIN.ask(q).whenComplete((a, e) -> { if (button != null && (e != null || !Shop.flag(a, "ok"))) button.setTooltip(Tooltip.create(Component.literal("Not saved, because the launcher is closed. This lasts until you close Minecraft."))); });
+    }
+    public static Button button() {
+        return Button.builder(CommonComponents.optionStatus(Component.literal(NAME), on), b -> { set(!on, b); b.setMessage(CommonComponents.optionStatus(Component.literal(NAME), on)); }).size(150, 20).tooltip(Tooltip.create(Component.literal(about()))).build();
+    }
 }

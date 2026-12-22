@@ -1,6 +1,5 @@
 package dev.northstar.companion;
 
-import com.google.gson.JsonObject;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.lang.ref.WeakReference;
 import net.fabricmc.loader.api.FabricLoader;
@@ -10,6 +9,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.world.level.ChunkPos;
@@ -59,8 +59,13 @@ public final class Land {
     public static void move(ClientChunkCache c, int x, int z) {
         enter(c);
         if (active() || !KEPT.isEmpty()) {
-            for (int a = middleX - range; a <= middleX + range; a++) for (int b = middleZ - range; b <= middleZ + range; b++) {
-                if ((Math.abs(a - x) > range || Math.abs(b - z) > range) && c.getChunk(a, b, ChunkStatus.FULL, false) != null) forget(a, b);
+            for (int a = middleX - range; a <= middleX + range; a++) {
+                boolean gone = Math.abs(a - x) > range;
+                for (int b = middleZ - range; b <= middleZ + range; b++) {
+                    // In a row that stays, only its ends can be too far away. After one step that is one place, not the whole row.
+                    if (!gone && Math.abs(b - z) <= range) { b = z + range; continue; }
+                    if (c.getChunk(a, b, ChunkStatus.FULL, false) != null) forget(a, b);
+                }
             }
         }
         middleX = x;
@@ -86,18 +91,19 @@ public final class Land {
         if (Stars.server() > 0) c.updateViewRadius(Stars.server());
     }
 
+    static final String NAME = "Keep visited land";
+    static boolean on() { return on; }
+    static String about() { return OTHER ? "The mod Bobby already does this." : "On servers, land you have been to stays in view. Needs See the stars. Some servers may not allow this."; }
+
+    static void set(boolean want, Button button) {
+        if (want == on) return;
+        on = want;
+        changed();
+        Stars.save("land", want, button);
+    }
     public static Button button() {
-        shown = Button.builder(label(), b -> {
-            on = !on;
-            b.setMessage(label());
-            changed();
-            JsonObject q = Shop.op("land");
-            q.addProperty("on", on);
-            Link.MAIN.ask(q).whenComplete((a, e) -> b.setTooltip(tip(e == null && Shop.flag(a, "ok") ? "Saved for this profile." : "The launcher is closed, so this lasts until you close Minecraft.")));
-        }).bounds(6, 6, 150, 20).tooltip(tip("")).build();
+        shown = Button.builder(CommonComponents.optionStatus(Component.literal(NAME), on), b -> { set(!on, b); b.setMessage(CommonComponents.optionStatus(Component.literal(NAME), on)); }).size(150, 20).tooltip(Tooltip.create(Component.literal(about()))).build();
         shown.active = Stars.on();
         return shown;
     }
-    private static Component label() { return Component.literal("Keep visited land: " + (on ? "On" : "Off")); }
-    private static Tooltip tip(String more) { return Tooltip.create(Component.literal((OTHER ? "The mod Bobby already does this." : "Needs See the stars. On servers, land you have been to stays in view until you leave, up to " + Stars.REACH + " chunks away. It looks as you last saw it. Some servers may not allow this, so read their rules. " + more).trim())); }
 }

@@ -36,6 +36,7 @@ pub mod renderer;
 pub mod rescue;
 pub mod restore;
 pub mod settings;
+pub mod speed;
 pub mod shaders;
 pub mod spots;
 pub mod sqlite;

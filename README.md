@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.2-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.3-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
@@ -28,7 +28,7 @@ You then sign in on Microsoft's website with a short code. NorthstarClient never
 | Mods, packs, shaders | Switches, compatibility and conflict notes, updates, removal to the recycle bin, pack order, local `.jar` and `.zip` files after a safety check. |
 | In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. (Both with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
 | While you play | An optional in-game mod screen (Fabric on the same three versions). Changes made while the game runs wait for a restart, and one button restarts the game and goes back to the same world or server. |
-| Performance | Renderer choice per profile, including VulkanMod with checks and one-click undo, Minecraft's own OpenGL or Vulkan choice (26.2 and newer), graphics presets, memory, optional benchmark. |
+| Performance | A Speed page that names missing speed mods (Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, Dynamic FPS) and settings that cost a lot, each with one button. Renderer choice per profile, including VulkanMod with checks and one-click undo, Minecraft's own OpenGL or Vulkan choice (26.2 and newer), graphics presets, memory, optional benchmark. |
 | Settings | Launcher defaults, plus Minecraft's own audio, mouse and key settings, accounts, privacy, cache and backups. Mod config editor for JSON, TOML and properties files. |
 | Problems | Safe Mode, restore points with one-click return, and a review of suspected mods. Logs with personal details hidden. After a crash: an explanation, the renderer in use, next steps, and a report you can read before saving it. |
 | Protection | Known cheat clients are not installed and not started. Other programs are kept out of the running game. |
@@ -76,7 +76,7 @@ Profiles with **Fabric on Minecraft 26.4, 26.3 or 1.21.11** start with Northstar
 
 ### See the stars
 
-Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to **64**, in your own worlds, with **Fabric on Minecraft 26.4, 26.3 or 1.21.11**. It is off at first. Switch it on in the profile's settings, or with the button in Minecraft's Options, also while you play.
+Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to **64**, in your own worlds, with **Fabric on Minecraft 26.4, 26.3 or 1.21.11**. It is off at first. Switch it on in the profile's settings, or in Minecraft's Video Settings, also while you play. With Sodium, it is on Sodium's video page under NorthstarClient.
 
 - **Memory.** Every chunk in sight stays in memory. 64 chunks need a memory limit of 8 GB, and the launcher raises the limit when you switch this on. With 6 GB it is 48 chunks, below that 32.
 - **Speed.** The game has about four times as much to draw as at 32 chunks, so it gets slower. Sodium helps a lot and works with this.
