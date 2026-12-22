@@ -164,6 +164,7 @@ function matrix(c, jx, jy) {
 }
 
 // ---------------------------------------------------------------- WebGL
+const MOON = V.norm([-0.93, 0.27, -0.36]), MOON_R = 0.12;
 const canvas = document.getElementById("film"); canvas.width = W; canvas.height = H;
 const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" });
 if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw new Error("WebGL 2 with float targets is needed");
@@ -183,7 +184,7 @@ float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=p*2.03+7.
 const EARTH = `uniform vec3 from;uniform float alt;const float RAD=${RADIUS}.,THIN=120.;const vec3 DAWN=vec3(.33,-.12,-.94);
 vec3 air(vec3 d){vec2 q=normalize(d.xz+1e-5);float s=pow(max(dot(q,normalize(DAWN.xz))*.5+.5,0.),3.);return mix(vec3(.008,.022,.070),vec3(.040,.105,.235),s);}
 vec3 veil(vec3 d){return air(d)*(1.+.9*(1.-exp(-alt/THIN)));}
-float haze(float far){float x=alt/THIN;return 1.-exp(-far*(1.-exp(-x))/x/420.);}
+float haze(float far){float x=alt/THIN;return 1.-exp(-far*(1.-exp(-x))/x/520.);}
 vec3 land(vec3 p,float far){float n=fbm(p*.0011+vec3(4.,0.,9.)),m=fbm(p*.013+2.),e=fbm(p*.0042+31.);vec3 N=normalize(p);
 float near=step(0.,p.y)*exp(-dot(p.xz,p.xz)/160000.),dry=smoothstep(.47,.52,n+.16*(e-.5)+.06*(m-.5)+.2*near);
 vec3 g=mix(vec3(.008,.024,.034),vec3(.020,.052,.058),m);g=mix(vec3(.003,.012,.040),mix(g,vec3(.012,.040,.058),near),dry);
@@ -191,17 +192,32 @@ vec3 q=p/30.;float h=hash(floor(q)+.5),town=smoothstep(.50,.66,fbm(p*.0034+70.))
 g*=.75+1.7*smoothstep(-.2,.75,dot(N,normalize(DAWN)));g+=vec3(1.,.55,.20)*town*(lamp*1.3+.035*smoothstep(500.,1800.,far)*smoothstep(.45,.75,m+.12*h));
 vec3 w=p*.0019+vec3(0.,5.,0.);float c=smoothstep(.48,.78,fbm(w+1.3*fbm(w*1.7+3.)))*smoothstep(260.,700.,alt);
 return mix(g,vec3(.050,.085,.165)*(.6+1.5*smoothstep(-.2,.8,dot(N,normalize(DAWN)))),c*.8);}`;
-const sky = program(FULL, `in vec2 uv;out vec4 o;uniform vec3 F,R,U,N;uniform float show,warm;${NOISE}${EARTH}
+const sky = program(FULL, `in vec2 uv;out vec4 o;uniform vec3 F,R,U,N;uniform float show,warm,time;${NOISE}${EARTH}
+// Northern lights: thin folded curtains, added up along the line of sight. Green below, violet above.
+vec3 aurora(vec3 d){vec3 s=vec3(0);if(d.y<.02)return s;float j=hash(vec3(gl_FragCoord.xy*.37,fract(time*61.)));
+for(int i=0;i<30;i++){float k=(float(i)+j)/30.;vec2 p=d.xz/(d.y+.10)*(1.+.62*k);float w=noise(vec3(p*.42,time*.05))*2.4,r=noise(vec3(p.x*.50+w,p.y*.85-w*.6,time*.06+3.));
+float a=pow(1.-abs(r*2.-1.),16.)*(.25+.75*noise(vec3(p*5.+w*4.,time*.35)));s+=mix(vec3(.04,.90,.48),vec3(.42,.16,.95),smoothstep(.08,.70,k))*a*exp(-k*2.4)*smoothstep(0.,.05,k);}
+return s/30.*smoothstep(.03,.17,d.y)*smoothstep(.95,.40,d.y);}
+const vec3 MOON=vec3(${MOON.join(",")});
 void main(){vec2 q=uv*2.-1.;vec3 d=normalize(F+R*q.x+U*q.y);float h=d.y;
 vec3 c=mix(vec3(.0024,.0070,.034),vec3(.0008,.0022,.0135),smoothstep(-.02,.8,h));c=mix(c,vec3(.0009,.0024,.0125),smoothstep(0.,-.45,h));
-float k=dot(d,normalize(vec3(.80,-.42,.16)));float band=exp(-k*k*9.);float n=fbm(d*3.2+3.),m=fbm(d*7.+9.);
-c+=band*smoothstep(.25,.85,n)*vec3(.0040,.0090,.036)*(.35+m);c+=band*smoothstep(.3,.75,n*m*1.5)*vec3(.007,.009,.028);
+float k=dot(d,normalize(vec3(.80,-.42,.16)))+.16*(fbm(d*1.7+40.)-.5);float band=exp(-k*k*7.),core=exp(-k*k*42.);float n=fbm(d*3.2+3.),m=fbm(d*7.+9.),dust=smoothstep(.40,.66,fbm(d*5.3+vec3(m*.8)+60.));
+// The Milky Way, with dark lanes in the middle, violet and teal clouds, and stars too fine to count.
+vec3 milk=band*smoothstep(.22,.80,n)*mix(vec3(.006,.016,.060),vec3(.046,.012,.074),smoothstep(.40,.62,fbm(d*2.3+80.)))*(.5+1.5*m);
+milk+=core*(.35+1.1*m)*vec3(.036,.031,.062);milk+=band*smoothstep(.55,.80,fbm(d*4.1+120.))*vec3(.004,.050,.066);
+c+=milk*(1.-.86*dust*exp(-k*k*26.));vec3 g3=d*210.,cell=floor(g3);float h3=hash(cell+.5);c+=band*step(.93,h3)*exp(-dot(fract(g3)-.5,fract(g3)-.5)*22.)*vec3(.16,.19,.27)*(h3-.93)*11.*(1.-.8*dust);
 c+=vec3(.0010,.0016,.0070)*smoothstep(.3,.85,fbm(d*2.1+20.));
+// A moon beside the path, once the sky is dark enough. Its light and dark follow small blocks.
+float up=smoothstep(500.,2200.,alt),mc=dot(d,MOON);if(up>0.){vec3 x=(d-MOON*mc)/${Math.sin(MOON_R).toFixed(4)};float r2=dot(x,x);c+=up*vec3(.020,.030,.062)*exp(-max(sqrt(r2)-1.,0.)*2.6)*step(0.,mc);
+if(mc>0.&&r2<1.){vec3 s=x-MOON*sqrt(1.-r2),q=floor(s*17.)/17.;float cr=fbm(q*2.6+5.),pit=smoothstep(.62,.70,noise(q*6.+3.));float l=max(dot(s,normalize(vec3(.62,.42,.60))),0.);c=mix(c,mix(vec3(.12,.145,.23),vec3(.40,.44,.56),smoothstep(.36,.60,cr))*(1.-.35*pit)*(l*1.1+.012),up*smoothstep(1.,.985,r2));}}
+float north=1.-smoothstep(160.,620.,alt);if(north>0.)c+=aurora(d)*north*1.5;
 float g=max(dot(d,N),0.);c+=warm*vec3(.10,.052,.015)*pow(g,26.)+warm*vec3(.012,.009,.010)*pow(g,5.);
 // Earth, or the air above its edge
 float b=dot(from,d),cc=alt*(2.*RAD+alt),disc=b*b-cc,e=exp(-alt/THIN);vec3 a=veil(d);
 if(b<0.&&disc>0.){float far=-b-sqrt(disc);c=mix(land(from+d*far,far),a,haze(far));}
-else{float mu=b/length(from),tau=mu>=0.?e/(mu+.1):20.*exp(-max(sqrt(max(dot(from,from)-b*b,0.))-RAD,0.)/THIN)-e/(.1-mu);c=c*exp(-tau*.05)+a*(1.-exp(-tau*.11));}
+else{float mu=b/length(from),tau=mu>=0.?e/(mu+.1):20.*exp(-max(sqrt(max(dot(from,from)-b*b,0.))-RAD,0.)/THIN)-e/(.1-mu);c=c*exp(-tau*.05)+a*(1.-exp(-tau*.085));
+// Behind the edge of Earth the sun is about to rise
+float hgt=sqrt(max(dot(from,from)-b*b,0.))-RAD,sun=max(dot(normalize(d.xz+1e-5),normalize(vec2(.12,-1.))),0.);if(mu<0.)c+=smoothstep(260.,900.,alt)*(vec3(1.,.42,.13)*exp(-max(hgt,0.)/55.)*pow(sun,22.)*.95+vec3(.55,.20,.38)*exp(-max(hgt,0.)/150.)*pow(sun,8.)*.20);}
 o=vec4(c*show,1);}`);
 const solid = program(`layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 t;layout(location=3)in vec4 c;uniform mat4 VP,M;out vec3 wp,wn,lp,ln;out vec2 tc;out vec4 vc;void main(){vec4 w=M*vec4(p,1);wp=w.xyz;lp=p;ln=n;wn=mat3(M)*n;tc=t;vc=c;gl_Position=VP*w;}`,
 `in vec3 wp,wn,lp,ln;in vec2 tc;in vec4 vc;out vec4 o;uniform int mode;uniform vec3 part;uniform float time;uniform vec3 eye,gold,goldAt,under,tint;uniform float glow,show,away;uniform sampler2D skin,lit;${NOISE}${EARTH}
@@ -214,15 +230,17 @@ void main(){vec3 n=normalize(wn),v=normalize(eye-wp);vec3 moon=normalize(vec3(.5
 vec3 gd=goldAt-wp;float gl=max(dot(n,normalize(gd))*.75+.25,0.);vec3 warm=gold*gl;
 vec3 amb=mix(vec3(.10,.14,.26),vec3(.26,.36,.62),n.y*.5+.5);vec3 c;float alpha=1.;
 if(mode==0||mode==5){float far=length(wp-eye),r=length(lp.xz);vec3 d=-v;
-if(mode==0){float k=hash(floor(lp*8.+.001*n)+.5),j=hash(floor(lp*2.+.001*n)+9.5);c=vc.rgb*(.70+.35*k+.25*j)*(amb*.62+max(dot(n,moon),0.)*vec3(.26,.36,.58)+max(dot(n,-normalize(vec3(-DAWN.x,-.3,-DAWN.z))),0.)*vec3(.10,.22,.42));c*=.54;c+=under*vc.rgb*exp(-r*r*.06)*2.;}
-else{vec3 f=reflect(d,vec3(0,1,0));float z=noise(vec3(lp.x*.9,time*.7,lp.z*2.6));c=vec3(.002,.008,.026)+air(f)*(.30+.55*pow(1.-max(v.y,0.),4.))*(.75+.5*z);c+=vec3(.5,.7,1.)*smoothstep(.86,.97,z)*.10;}
-c=mix(c,land(vec3(lp.x,RAD,lp.z),far),max(smoothstep(170.,310.,r),away));c=mix(c,veil(d),haze(far));}
+if(mode==0){float k=hash(floor(lp*8.+.001*n)+.5),j=hash(floor(lp*2.+.001*n)+9.5);c=vc.rgb*(.62+.45*k+.30*j)*(amb*.46+vec3(.015,.11,.075)*max(n.y,0.)+max(dot(n,moon),0.)*vec3(.26,.36,.58)+max(dot(n,-normalize(vec3(-DAWN.x,-.3,-DAWN.z))),0.)*vec3(.10,.22,.42));c*=.56;c+=under*vc.rgb*exp(-r*r*.06)*2.;
+const vec3 LAMPS[4]=vec3[4](vec3(9.,1.7,-12.2),vec3(3.4,1.75,-7.),vec3(5.0,1.75,-11.5),vec3(4.4,1.7,-17.));for(int i=0;i<4;i++){vec3 L=LAMPS[i]-lp;float q=dot(L,L);c+=vc.rgb*vec3(1.,.47,.15)*(i==0?2.1:1.7)*exp(-q*(i==0?.050:.16))*(.35+.65*max(dot(n,normalize(L)),0.))*(.72+.4*k);}}
+else{vec3 f=reflect(d,vec3(0,1,0));float z=noise(vec3(lp.x*.9,time*.7,lp.z*2.6));c=vec3(.002,.008,.026)+air(f)*(.30+.55*pow(1.-max(v.y,0.),4.))*(.75+.5*z);c+=vec3(.5,.7,1.)*smoothstep(.86,.97,z)*.10+vec3(.03,.34,.22)*pow(max(-f.z,0.),3.)*(.12+.5*z*z)*exp(-abs(f.x+.1)*2.);}
+c=mix(c,land(vec3(lp.x,RAD,lp.z),far),max(smoothstep(170.,310.,r),max(away,.80*smoothstep(25.,120.,alt))));c=mix(c,veil(d),haze(far));}
 else if(mode==1){vec4 s=texture(skin,tc);float e=texture(lit,tc).r,st;vec3 g=galaxy(st);bool mark=s.a>.5;vec3 a=mark?pow(s.rgb,vec3(2.2)):g;
-vec3 sun=amb*.95+max(dot(n,moon),0.)*vec3(.70,.80,.95)+warm*1.1+under*max(.35-n.y*.65,0.);
-c=a*(sun*.82+(mark?e*1.7:.38))+(mark?0.:st)*vec3(1.6,1.8,2.2)+rim*vec3(.14,.34,.95)*.6+rim*warm*.4;}
+vec3 sun=amb*.66+max(dot(n,moon),0.)*vec3(.80,.90,1.05)+warm*1.1+under*max(.35-n.y*.65,0.);
+c=a*(sun*.82+(mark?e*1.7:.38))+(mark?0.:st)*vec3(1.6,1.8,2.2)+rim*vec3(.16,.42,1.05)*.85+rim*warm*.7;}
 else if(mode==2){float f=n.y>.5?1.:.42;vec2 b=abs(fract(tc)-.5);float edge=smoothstep(.5,.40,max(b.x,b.y));c=vc.rgb*f*(.72+.28*edge)*glow;}
-else if(mode==3){vec3 s=normalize(vec3(-.5,.62,.62));float l=dot(n,s)*.5+.5;c=vc.rgb*tint*(.30+1.15*l*l)*glow;}
-else if(mode==6){float far=length(wp-eye),r=length(lp.xz);c=mix(vec3(.030,.052,.110),vec3(.085,.130,.235),n.y*.5+.5)+air(-v)*.35;alpha=.62*smoothstep(620.,330.,r)*(1.-away)*smoothstep(2.,14.,far);}
+else if(mode==3){vec3 s=normalize(vec3(-.5,.62,.62));float l=dot(n,s)*.5+.5;vec3 rf=reflect(-v,n);float hi=max(dot(rf,normalize(vec3(-.35,.75,.55))),0.),env=smoothstep(-.55,.85,rf.y+.25*sin(rf.x*5.));
+c=vc.rgb*tint*(.10+.72*l*l+.70*env*env)*glow+tint*vec3(1.,.86,.60)*(pow(hi,40.)*1.1+pow(hi,7.)*.22)*glow+vc.rgb*tint*rim*.7*glow;}
+else if(mode==6){float far=length(wp-eye),r=length(lp.xz);c=mix(vec3(.030,.052,.110),vec3(.085,.130,.235),n.y*.5+.5)+air(-v)*.35;alpha=.46*smoothstep(620.,330.,r)*(1.-away)*smoothstep(2.,14.,far);}
 else{c=vc.rgb*(amb*.9+max(dot(n,moon),0.)*vec3(.5,.55,.65)+warm*1.2)+vc.rgb*.07+rim*vec3(.2,.36,.7)*.4;}
 o=vec4(c*show,alpha);}`);
 // Light that is added on top: 0 point, 1 halo, 2 star with rays, 3 flat ring, 4 broad rays, 5 square spark, 6 line
@@ -249,7 +267,9 @@ const finish = program(FULL, `in vec2 uv;out vec4 o;uniform sampler2D a,b,ui;uni
 float box2(vec2 p,vec2 h,float r){vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+seed)*43758.5453);}
 void main(){vec2 q=uv-.5;vec3 c=texture(a,uv).rgb*.90+texture(b,uv).rgb*.13;
-c*=1.-dot(q,q)*.75;c=1.-exp(-c*1.55);c=pow(c,vec3(1./2.2));
+c*=1.-dot(q,q)*.95;c=1.-exp(-c*1.75);c=pow(c,vec3(1./2.2));
+// Deep blacks, clear lights, a little more colour
+c=mix(c,c*c*(3.-2.*c),.62);float lum=dot(c,vec3(.24,.66,.10));c=max(mix(vec3(lum),c,1.17),0.);c+=vec3(.012,.004,-.012)*smoothstep(.35,.9,lum);
 if(shown>0.){vec2 p=uv*size-box.xy,h=box.zw;float r=14.*h.x/590.,cs=cos(spin),sn=sin(spin);vec2 s=abs(vec2(p.x*cs-p.y*sn,p.x*sn+p.y*cs))/h.x;
 float star=(pow(pow(s.x,.6)+pow(s.y,.6),1./.6)-1.)*h.x*.3,rect=box2(p,h,r),d=mix(star,rect,morph),w=max(fwidth(d),.7);
 float halo=exp(-max(d,0.)/(h.x*.16+4.));c=mix(c,c*.55,shown*morph*exp(-max(box2(p+vec2(0,h.y*.05),h,r),0.)/(h.x*.07))*.7);c+=shown*halo*mix(vec3(.105,.070,.032),vec3(.34,.30,.26),bright);
@@ -325,11 +345,13 @@ const bigStar = (() => { // the launcher's own logo, with bevels and an opening
 })();
 // ---------------------------------------------------------------- the land, its water and the clouds
 const grain = (() => { const h = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }; return (x, z) => { const a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b, p = u * u * (3 - 2 * u), q = v * v * (3 - 2 * v); return lerp(lerp(h(a, b), h(a + 1, b), p), lerp(h(a, b + 1), h(a + 1, b + 1), p), q); }; })();
+const CABIN = [9, -17];
 const ground = (x, z) => { // height of a column of blocks; flat around the avatar, low towards the horizon
   const r = Math.hypot(x, z), hill = (grain(x * 0.045 + 7, z * 0.045 + 3) * 0.65 + grain(x * 0.12, z * 0.12 + 40) * 0.35 - 0.36) * 17;
   const lake = 8 * Math.exp(-(Math.pow(x + 9, 2) / 620 + Math.pow(z + 40, 2) / 230)) + 6 * Math.exp(-(Math.pow(x - 70, 2) + Math.pow(z + 95, 2)) / 900);
   const near = r > 6 ? (grain(x * 0.23 + 90, z * 0.23) - 0.5) * 2.2 * step(6, 14, r) : 0;
-  return Math.round(hill * step(12, 62, r) * (1 - step(170, 300, r)) * (z < 0 ? 0.72 : 1) + near * (1 - step(60, 170, r)) - lake);
+  const yard = 1 - step(12, 5.5, Math.hypot(x - CABIN[0], z - CABIN[1])); // level ground for the cabin
+  return Math.round(yard * (hill * step(12, 62, r) * (1 - step(170, 300, r)) * (z < 0 ? 0.72 : 1) + near * (1 - step(60, 170, r))) - lake);
 };
 const [country, lakes, VILLAGES] = (() => {
   const s = new Shape(), w = new Shape(), r = rng(99), top = hex("#24505a"), side = hex("#2a3350"), curve = (x, z) => (x * x + z * z) / (2 * RADIUS), WET = -2;
@@ -341,15 +363,28 @@ const [country, lakes, VILLAGES] = (() => {
   for (let x = -318; x <= 318; x += 4) for (let z = -318; z <= 318; z += 4) if (Math.max(Math.abs(x), Math.abs(z)) > NEAR) column(x, z, 4, true);
   let n = 0; for (let i = 0; i < 1500 && n < 190; i++) { // trees
     const a = r() * 2 * Math.PI, d = 13 + 110 * Math.sqrt(r()), x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d), y = ground(x, z), b = 3 + Math.floor(r() * 3);
-    if (y < WET + 1 || (z < 0 && Math.abs(x + 2) < 5 + 0.12 * -z) || (z > 2 && d < 24 && x > -8)) continue; n++;
+    if (y < WET + 1 || (z < 0 && Math.abs(x + 2) < 5 + 0.12 * -z) || (z > 2 && d < 24 && x > -8) || Math.hypot(x - CABIN[0], z - CABIN[1]) < 9 || (z < 0 && x > 0 && x < 13 && z > -16)) continue; n++;
     const e = curve(x, z), trunk = hex("#171b33"), g = V.mul(hex("#1c4650"), 0.75 + 0.5 * r()), m = V.mul(g, 0.62), q = (c, u) => { const k = 0.5 + c; s.box(x - k, u - e, z - k, x + k, u + 1 - e, z + k, g, m); };
     s.box(x - 0.5, y - e, z - 0.5, x + 0.5, y + b - e, z + 0.5, trunk); q(2, y + b - 2); q(2, y + b - 1); q(1, y + b); q(0.5, y + b + 0.9);
   }
+  // A cabin with light in its windows, two lanterns on the way to it, grass and a few flowers
+  const [hx, hz] = CABIN, plank = [hex("#4a3a40"), hex("#54424a"), hex("#40333c")], tile = hex("#2a2f4d"), beam = hex("#2b2230"), pick = a => a[Math.floor(r() * a.length)], shade = c => V.mul(c, 0.85 + 0.3 * r());
+  for (let y = 0; y < 4; y++) for (let i = 0; i < 7; i++) for (let j = 0; j < 6; j++) if (i === 0 || i === 6 || j === 0 || j === 5) { const c = (i === 0 || i === 6) && (j === 0 || j === 5) ? beam : shade(pick(plank)); s.box(hx - 3.5 + i, y, hz - 3 + j, hx - 2.5 + i, y + 1, hz - 2 + j, c, c); }
+  for (let i = 0; i < 5; i++) for (let q = -4.5; q < 4.5; q++) { const c = shade(tile), y = 4 + i * 0.75, a = hz - 3.8 + i * 0.8, b = hz + 3.8 - i * 0.8; s.box(hx + q, y, a, hx + q + 1, y + 0.75, b, c, V.mul(c, 0.8)); }
+  s.box(hx + 1.6, 5, hz - 2, hx + 2.6, 9, hz - 1, hex("#474b60"), hex("#3a3e54")); s.box(hx - 0.55, 0, hz + 3, hx + 0.55, 2.1, hz + 3.06, hex("#33262c"), hex("#33262c"));
+  for (const [x, z] of [[3.4, -7], [5.0, -11.5]]) { s.box(x - 0.07, 0, z - 0.07, x + 0.07, 1.55, z + 0.07, beam); s.box(x - 0.2, 1.93, z - 0.2, x + 0.2, 2.0, z + 0.2, beam); }
+  for (let i = 0; i < 6500; i++) { const a = r() * 2 * Math.PI, d = 1.5 + 27 * Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d - 3, y = ground(Math.round(x), Math.round(z)); if (y < WET + 1 || Math.hypot(x, z) < 0.9 || (Math.abs(x - hx) < 4.2 && Math.abs(z - hz) < 4)) continue; const h = 0.12 + 0.24 * r(), c = V.mul(V.mix(hex("#2b6a62"), hex("#3f8a6e"), r()), 0.7 + 0.6 * r()); for (let q = 0; q < 4; q++) { const w = 0.009 + 0.008 * r(), u = x + 0.13 * (r() - 0.5), v = z + 0.13 * (r() - 0.5), g = h * (0.5 + 0.5 * r()); s.box(u - w, y, v - w, u + w, y + g, v + w, V.mul(c, 1.3), V.mul(c, 0.8), "b"); }
+    if (r() < 0.045) { const f = r() < 0.6 ? hex("#cfe0ff") : hex("#ffd27a"); s.box(x - 0.04, y + h, z - 0.04, x + 0.04, y + h + 0.07, z + 0.04, V.mul(f, 1.6), V.mul(f, 1.2)); } }
   const v = []; for (const [cx, cz, k] of [[-58, -72, 16], [44, -128, 20], [-120, -150, 18], [92, 40, 14], [-84, 66, 14], [150, -60, 20], [-190, -30, 18], [30, 150, 16]]) for (let i = 0; i < k; i++) { const x = Math.round(cx + (r() + r() - 1) * 22), z = Math.round(cz + (r() + r() - 1) * 22), y = ground(x, z); if (y >= WET) v.push({ p: [x + 0.5, y + 1.2 - curve(x, z), z + 0.5], s: 0.6 + 0.8 * r(), q: r() * 7 }); }
   return [s.done(), w.done(), v];
 })();
+const glass = (() => { // what shines by itself: windows and lanterns
+  const s = new Shape(), [x, z] = CABIN, c = hex("#ffb45a"), pane = (a, b, w, h, side) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const p = a + i * w / 2, q = b + j * h / 2, U = [[0, 0], [1, 0], [1, 1], [0, 1]]; side ? s.quad([x - 3.54, q, p], [x - 3.54, q, p + w / 2], [x - 3.54, q + h / 2, p + w / 2], [x - 3.54, q + h / 2, p], [-1, 0, 0], U, c) : s.quad([p, q, z + 3.04], [p + w / 2, q, z + 3.04], [p + w / 2, q + h / 2, z + 3.04], [p, q + h / 2, z + 3.04], [0, 0, 1], U, c); } };
+  pane(x - 2.7, 1.2, 1.4, 1.4); pane(x + 1.3, 1.2, 1.4, 1.4); pane(z - 0.7, 1.2, 1.4, 1.4, true);
+  for (const [a, b] of [[3.4, -7], [5.0, -11.5]]) s.box(a - 0.15, 1.55, b - 0.15, a + 0.15, 1.93, b + 0.15, c); return s.done();
+})();
 const SKYLINE = 150, clouds = (() => { // flat blocks of cloud, as high as the avatar is after a second and a half
-  const s = new Shape(), n = 13, on = (i, j) => grain(i * 0.21 + 5, j * 0.30 + 8) * 0.7 + grain(i * 0.55 + 50, j * 0.7) * 0.3 > 0.63;
+  const s = new Shape(), n = 13, on = (i, j) => grain(i * 0.21 + 5, j * 0.30 + 8) * 0.7 + grain(i * 0.55 + 50, j * 0.7) * 0.3 > 0.70;
   for (let i = -48; i <= 48; i++) for (let j = -48; j <= 48; j++) if (on(i, j)) s.box((i - 0.5) * n, 0, (j - 0.5) * n, (i + 0.5) * n, 5, (j + 0.5) * n, [1, 1, 1], [1, 1, 1], (on(i + 1, j) ? "e" : "") + (on(i - 1, j) ? "w" : "") + (on(i, j + 1) ? "s" : "") + (on(i, j - 1) ? "n" : ""));
   return s.done();
 })();
@@ -373,6 +408,7 @@ const WIND = (() => { const r = rng(61); return Array.from({ length: 420 }, () =
 const INFALL = (() => { const r = rng(808); return Array.from({ length: 90 }, () => ({ at: 21.2 + 4.2 * Math.pow(r(), 0.7), a: r() * 2 * Math.PI, d: 6 + 8 * r(), life: 1.1 + 0.7 * r(), z: r() * 5 })); })();
 const ANCHORS = (() => { const r = rng(1234); return Array.from({ length: 20 }, (_, i) => { const a = (i + 0.7 * r()) / 20 * 2 * Math.PI, d = 24 + 34 * r(); return { p: V.add(NORTH, [Math.cos(a) * d, Math.sin(a) * d * 0.8, -14 + 22 * r()]), at: 20.9 + 1.3 * r(), q: r() * 7 }; }); })();
 const TUNNEL = (() => { const r = rng(4321); return Array.from({ length: 420 }, () => { const a = r() * 2 * Math.PI; return { a, d: 3.2 + 7.5 * Math.pow(r(), 0.8), z: -3 - 92 * r(), s: 0.05 + 0.07 * r(), q: r() * 7, l: 0.8 + 3.2 * r(), line: r() < 0.45 }; }); })();
+const METEORS = [[1.0, 0.75, [-0.9, 0.62, -1], [-0.25, 0.40, -1]], [2.75, 0.6, [0.75, 0.75, -1], [0.30, 0.46, -1]], [9.4, 0.8, [0.9, 0.7, -1], [0.3, 0.42, -1]], [14.2, 0.7, [-0.8, 0.8, -1], [-0.3, 0.45, -1]], [17.0, 0.8, [-1, 0.75, -0.9], [-1, 0.45, -0.25]], [22.4, 0.9, [-0.2, 0.3, -1], [-0.8, 0.05, -1]]].map(([at, long, from, to]) => ({ at, long, from, to }));
 const VIOLET = hex("#9a8bff"), BLUE = hex("#6fb6ff"), ICE = hex("#b5dcff"), WHITE = [1, 1, 1], GOLD = hex("#f7bd5c"), CREAM = hex("#ffe9bd"), LAMP = hex("#ffb765"), MISTY = hex("#7fa6e0");
 const MAX = 9000, inst = new Float32Array(MAX * 12); let count = 0;
 const put = (p, size, col, k, type, rot = 0, b = p) => { if (count >= MAX || k <= 0.0004) return; inst.set([p[0], p[1], p[2], size, col[0] * k, col[1] * k, col[2] * k, type, b[0], b[1], b[2], rot], count++ * 12); };
@@ -389,7 +425,10 @@ function lights(t, c, me) {
   const fell = climb(t), space = step(120, 700, c.alt), down = p => [p[0], p[1] - fell, p[2]];
   // Stars at no distance, without those that stand behind Earth or drown in its air
   const size = V.len(c.from), cc = c.alt * (2 * RADIUS + c.alt), edge = -Math.sqrt(cc) / size, soft = lerp(0.16, 0.03, space), see = lerp(0.6, 1, space);
-  for (const s of FAR) { if (V.dot(s.d, c.f) < 0.25) continue; const over = V.dot(c.from, s.d) / size - edge; if (over <= 0) continue; const tw = 0.82 + 0.18 * Math.sin(t * s.s + s.p), k = see * step(0, soft, over) * tw * (0.16 + 1.9 * s.m), p = V.add(c.eye, V.mul(s.d, 900)); put(p, -(1.15 + 1.9 * s.m), s.w < 0.12 ? CREAM : s.w < 0.6 ? ICE : WHITE, k * 1.5, 0); if (s.m > 0.55) put(p, -(17 + 16 * s.m), ICE, k * 0.28, 2); }
+  for (const s of FAR) { if (V.dot(s.d, c.f) < 0.25 || (c.alt > 700 && V.dot(s.d, MOON) > Math.cos(MOON_R))) continue; const over = V.dot(c.from, s.d) / size - edge; if (over <= 0) continue; const tw = 0.82 + 0.18 * Math.sin(t * s.s + s.p), k = see * step(0, soft, over) * tw * (0.16 + 1.9 * s.m), p = V.add(c.eye, V.mul(s.d, 900)); put(p, -(1.15 + 1.9 * s.m), s.w < 0.12 ? CREAM : s.w < 0.6 ? ICE : WHITE, k * 1.5, 0); if (s.m > 0.55) put(p, -(17 + 16 * s.m), ICE, k * 0.28, 2); }
+  for (const m of METEORS) { const a = (t - m.at) / m.long; if (a <= 0 || a >= 1) continue; const p = k => V.add(c.eye, V.mul(V.norm(V.mix(m.from, m.to, k)), 850)), k = Math.sin(Math.PI * Math.pow(a, 0.7)); put(p(a), 1.6, WHITE, 0.55 * k, 6, 0, p(Math.max(0, a - 0.16))); put(p(a), 1.2, ICE, 0.30 * k, 6, 0, p(Math.max(0, a - 0.42))); put(p(a), -9, ICE, 0.5 * k, 2); }
+  if (t < 7) for (const [x, y, z, s, k] of [[7, 1.9, -13.8, 2.6, 0.30], [11, 1.9, -13.8, 2.6, 0.30], [3.4, 1.74, -7, 1.5, 0.42], [5.0, 1.74, -11.5, 1.5, 0.42]]) put(down([x, y, z]), s, LAMP, k * (0.95 + 0.05 * Math.sin(t * 6 + x)), 1);
+  if (t < 7) for (let i = 0; i < 14; i++) { const a = (t * 0.16 + i / 14) % 1; put(down([11.1 + 1.9 * a * a + 0.25 * Math.sin(i * 2.4 + t * 0.5), 9.1 + 4.6 * a, -18.5]), 0.45 + 1.5 * a, MISTY, 0.05 * Math.sin(Math.PI * Math.pow(a, 0.6)), 0); }
   if (t < 11) {
     const high = 1 - step(400, 900, c.alt);
     for (const v of VILLAGES) put(down(v.p), -1.5 - 14 / Math.max(6, V.len(V.sub(down(v.p), c.eye)) * 0.15), LAMP, 0.75 * v.s * high * (0.9 + 0.1 * Math.sin(t * 5 + v.q)), 0);
@@ -426,7 +465,7 @@ function lights(t, c, me) {
   LEAVE.forEach((at, i) => { const w = (t - at) / 0.4; if (w > 0 && w < 1) put(V.add(STARS[i], [0, 0.25, 0]), 0.4 + 1.5 * out(w), VIOLET, 0.8 * (1 - w) * (1 - w), 3); });
   const here = BARE ? 0 : 1 - step(27.45, 27.75, t);
   if (t > JUMP && here) { const N = 32, gap = 0.0115, at = k => V.add(was(t, k * gap), [0, 0.95, 0]); let a = at(0); for (let k = 1; k <= N; k++) { const b = at(k), v = V.len(V.sub(a, b)) / gap, f = 1 - k / N, m = step(5, 15, v) * f * step(0, 4, k) * here; if (m > 0.003) { const col = V.mix(BLUE, VIOLET, k / N); put(b, 40 * f + 6, col, 0.50 * m * f, 6, 0, a); put(b, 11 * f + 1.5, V.mix(WHITE, col, 0.4), 0.85 * m * f, 6, 0, a); } a = b; } }
-  const mid = V.add(me.pos, [0, 1, 0]), behind = V.norm(V.sub(mid, c.eye)); put(V.add(mid, V.mul(behind, 0.8)), 1.9, hex("#4f7cf2"), 0.15 * here * (1 + 0.4 * step(8, 10, t)), 0);
+  const mid = V.add(me.pos, [0, 1, 0]), behind = V.norm(V.sub(mid, c.eye)); put(V.add(mid, V.mul(behind, 0.8)), 1.9, hex("#4f7cf2"), 0.085 * here * (1 + 0.4 * step(8, 10, t)), 0);
   if (t > JUMP && t < 27 && !BARE) for (let i = 1; i < 16; i++) { const at = Math.floor((t - i * 0.05) / 0.05) * 0.05, age = t - at; if (at < JUMP || age > 0.8) continue; const p = was(t, age), q = was(t, age - 0.05), move = V.len(V.sub(q, p)) * 20, r = rng(Math.round(at * 20) * 31 + 7), j = [r() - 0.5, r(), r() - 0.5]; put(V.add(p, [j[0] * 0.6, 0.2 + j[1] * 1.2 - age * 0.5, j[2] * 0.6]), 0.024, ICE, 1.5 * Math.pow(1 - age / 0.8, 1.5) * step(3, 7, move), 5, age * 4 + i); }
   const last = Math.sin(Math.PI * clamp((t - 27.35) / 0.75)); if (last > 0) { put(mid, 2.2, CREAM, 0.9 * last, 0); put(mid, 12 * last, ICE, 0.8 * last, 2); } // it turns into a star, and the star opens
 }
@@ -450,14 +489,14 @@ const cover = () => { gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 
 function drawScene(t, jx, jy) {
   const c = camera(t), me = avatar(t), n = north(t), vp = matrix(c, jx, jy), fell = climb(t);
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-  let u = use(sky); gl.uniform3fv(u.F, c.f); gl.uniform3fv(u.R, V.mul(c.r, c.tan * W / H)); gl.uniform3fv(u.U, V.mul(c.u, c.tan)); gl.uniform3fv(u.N, V.norm(V.sub(NORTH, c.eye))); gl.uniform3fv(u.from, c.from); gl.uniform1f(u.alt, c.alt); gl.uniform1f(u.show, step(-0.6, 0.5, t)); gl.uniform1f(u.warm, n.glow * (0.12 + 0.68 * step(10, 23, t)) * (1 - step(25.9, 26.6, t))); cover();
+  let u = use(sky); gl.uniform3fv(u.F, c.f); gl.uniform3fv(u.R, V.mul(c.r, c.tan * W / H)); gl.uniform3fv(u.U, V.mul(c.u, c.tan)); gl.uniform3fv(u.N, V.norm(V.sub(NORTH, c.eye))); gl.uniform3fv(u.from, c.from); gl.uniform1f(u.alt, c.alt); gl.uniform1f(u.time, t); gl.uniform1f(u.show, step(-0.6, 0.5, t)); gl.uniform1f(u.warm, n.glow * (0.12 + 0.68 * step(10, 23, t)) * (1 - step(25.9, 26.6, t))); cover();
   gl.enable(gl.DEPTH_TEST);
   u = use(solid); gl.uniformMatrix4fv(u.VP, false, vp); gl.uniform3fv(u.eye, c.eye); gl.uniform3fv(u.from, c.from); gl.uniform1f(u.alt, c.alt); gl.uniform1f(u.time, t); gl.uniform3fv(u.goldAt, t > THROUGH ? V.add(me.pos, [0, 2, 12]) : NORTH); gl.uniform3fv(u.tint, WHITE); bind(0, skinTex); bind(1, litTex); gl.uniform1i(u.skin, 0); gl.uniform1i(u.lit, 1);
   const draw = (m, mode, at) => { gl.uniform1i(u.mode, mode); gl.uniformMatrix4fv(u.M, false, at); gl.bindVertexArray(m.v); gl.drawArrays(gl.TRIANGLES, 0, m.n); };
   gl.uniform1f(u.show, step(-0.6, 0.5, t)); gl.uniform1f(u.glow, 1);
   // The land sinks away. High above it, only the round planet is left.
   const away = step(330, 800, c.alt); gl.uniform1f(u.away, away);
-  if (away < 1 && t < 12) { const charge = step(CROUCH + 0.1, JUMP, t), w = t - JUMP; gl.uniform3fv(u.under, V.mul(ICE, w < 0 ? 0.5 * charge : 3.5 * Math.exp(-w * 4))); const at = M.move(0, -fell, 0); draw(country, 0, at); draw(lakes, 5, at); }
+  if (away < 1 && t < 12) { const charge = step(CROUCH + 0.1, JUMP, t), w = t - JUMP; gl.uniform3fv(u.under, V.mul(ICE, w < 0 ? 0.5 * charge : 3.5 * Math.exp(-w * 4))); const at = M.move(0, -fell, 0); draw(country, 0, at); draw(lakes, 5, at); if (t < 7) { gl.uniform1f(u.glow, 5.5 + 0.35 * Math.sin(t * 7) * Math.sin(t * 3.1)); draw(glass, 2, at); gl.uniform1f(u.glow, 1); } }
   const near = 0.05 + 0.80 * step(60, 16, V.len(V.sub(me.pos, NORTH))); gl.uniform3fv(u.gold, V.mul(t > THROUGH ? hue(clamp((t - THROUGH) / 1.4)) : hex("#ffc46a"), n.glow * near));
   let lit = 0.28 + 0.5 * step(CROUCH + 0.1, JUMP, t) * (1 - step(JUMP, 7, t)); for (let i = 0; i <= LAST; i++) if (t > LIT[i]) lit += starGlow(i, t) * Math.exp(-V.len(V.sub(me.pos, STARS[i])) * 0.8) * 1.2; gl.uniform3fv(u.under, V.mul(ICE, lit));
   if (t < 27.75 && !BARE) { for (const k in BODY) { gl.uniform3fv(u.part, PLACE[k]); draw(BODY[k], 1, me.parts[k]); } const s = scarf(t, me); draw(scarfBox, 4, M.mul(me.torso, M.move(0, 11.6, -2.9), M.size(9, 2.1, 5.8))); for (let i = 0; i < s.length - 1; i++) { const d = V.sub(s[i + 1], s[i]), l = V.len(d) || 0.001, z = V.mul(d, 1 / l), x = V.norm(V.cross(Math.abs(z[1]) > 0.98 ? [1, 0, 0] : [0, 1, 0], z)), y = V.cross(z, x), w = 0.17 - 0.008 * i, h = 0.07; draw(scarfBox, 4, [x[0] * w, x[1] * w, x[2] * w, 0, y[0] * h, y[1] * h, y[2] * h, 0, z[0] * l * 1.06, z[1] * l * 1.06, z[2] * l * 1.06, 0, ...s[i], 1]); } }
@@ -466,7 +505,7 @@ function drawScene(t, jx, jy) {
   // The Northstar turns slowly and faces the avatar when it jumps. Two outlines turn around it, and more follow behind.
   if (t < 27) { gl.uniform1f(u.glow, (0.5 + n.glow * 0.34) * lerp(0.3, 1, step(2, 15, V.len(V.sub(NORTH, c.eye))))); draw(bigStar, 3, M.mul(M.move(...NORTH), M.ry(0.62 * Math.sin((t - 25.4) * 0.5) * (1 - step(23.8, 25.2, t))), M.rz(0.05 * (t - 25)), M.size(n.scale))); }
   const halo = step(21.2, 23, t) * (1 - step(26.4, 27, t)); if (halo) for (const [k, v, z] of [[1.32, 0.22, -1.5], [1.75, -0.16, -3]]) { gl.uniform3fv(u.tint, V.mul(GOLD, halo)); gl.uniform1f(u.glow, 0.55); draw(starFrame, 3, M.mul(M.move(NORTH[0], NORTH[1], NORTH[2] + z), M.rz(Math.PI / 4 + v * (t - 25)), M.size(n.scale * k * lerp(0.7, 1, halo)))); }
-  const tube = step(25.6, 26.1, t) * (1 - step(27.8, 28.5, t)); if (tube) for (const r of RINGS) { const z = NORTH[2] + r.z, d = c.eye[2] - z; if (d < 0.3 || d > 64) continue; const k = tube * step(0.3, 5, d) * (1 - step(30, 64, d)); gl.uniform3fv(u.tint, V.mul(hue(r.k), k)); gl.uniform1f(u.glow, 1.15); draw(starFrame, 3, M.mul(M.move(NORTH[0], NORTH[1], z), M.rz(r.turn * (0.5 * (t - 26) + 0.5) + r.k * 2.2), M.size(lerp(13, 10, r.k)))); }
+  const tube = step(25.6, 26.1, t) * (1 - step(27.8, 28.5, t)); if (tube) for (const r of RINGS) { const z = NORTH[2] + r.z, d = c.eye[2] - z; if (d < 0.3 || d > 64) continue; const k = tube * step(0.3, 5, d) * (1 - step(30, 64, d)); gl.uniform3fv(u.tint, V.mul(hue(r.k), k)); gl.uniform1f(u.glow, 0.85); draw(starFrame, 3, M.mul(M.move(NORTH[0], NORTH[1], z), M.rz(r.turn * (0.5 * (t - 26) + 0.5) + r.k * 2.2), M.size(lerp(13, 10, r.k)))); }
   gl.uniform3fv(u.tint, WHITE);
   if (away < 1 && t < 12) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.uniform1f(u.show, step(-0.6, 0.5, t)); draw(clouds, 6, M.move(40 + 1.5 * t, SKYLINE - fell, 12)); gl.disable(gl.CULL_FACE); }
   lights(t, c, me); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
