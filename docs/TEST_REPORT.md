@@ -1,3 +1,15 @@
+# Test report: NorthstarClient 0.5.2
+
+22 December 2026, Windows 11. The mod screen inside Minecraft was made much simpler. Real Minecraft 26.4, 26.3 and 1.21.11 with Fabric, in demo mode on a hidden desktop, against a fake Modrinth on the same computer (`core/examples/live_companion.rs`):
+
+| Check | Result |
+|---|---|
+| Install two mods one after the other, one of which needs a third; undo and install again; the rest of the list appears while scrolling; install from the second page; remove, undo, remove; a resource pack used at once; inside a world; launcher closed and open again; the mods in place after a restart; a question before removing what another mod needs | Passed in all three versions |
+| A window of 640 x 480 | Passed in 26.3 |
+| "Restart now" back into the same world with the new mods, and onto a server address | Passed in 26.4 |
+
+In one run in 1.21.11, while two other games ran, the test pressed Install before the new search results had arrived, so it installed the mod that was still listed there. Run alone, it passed. Not checked: the new screen with the real Modrinth, and replacing an installed version from inside the game.
+
 # Test report: NorthstarClient 0.5.1
 
 22 December 2026, Windows 11. All 11 test programs passed, clippy had no warnings, and the package was built.

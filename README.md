@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.1-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.2-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
