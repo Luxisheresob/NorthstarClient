@@ -48,6 +48,10 @@ When a player has agreed, the launcher reads `https://northstarclient.web.app/re
 4. Run `tools\site.ps1 -DownloadUrl <address of the zip at GitHub>`. It compares the hosted file with yours and writes the signed `website\release.json`.
 5. Deploy the website. From then on, launchers see the new version.
 
+## Discord status
+
+The launcher offers it only when `APP_ID` in `core\src\discord.rs` holds the Application ID of an application named NorthstarClient at <https://discord.com/developers/applications>. The ID is public. The bot token and the client secret are not needed, and must never be put into this repository. In the release that switches it on, add a line about it to the tables in `README.md` and `website\privacy.html`, and check it once with the real Discord app.
+
 ## Website
 
 The player badge needs a list: a Firebase Realtime Database whose rules are in `badges.rules.json`. Its address is `ADDRESS` in `core\src\badges.rs`. While that is `None`, the launcher does not offer the badge. The rules let nobody page through the list, but they can't check who writes: someone could remove another player's entry until it is written again (at most 5 minutes). Nobody can give a badge to others, because every game checks the proof.

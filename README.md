@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.0-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.1-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
@@ -22,6 +22,7 @@ You then sign in on Microsoft's website with a short code. NorthstarClient never
 | Area | Features |
 |---|---|
 | Library and profiles | Create, rename, edit, duplicate, back up and restore (always as a new profile), export and import (`.mrpack`, with settings and lists), delete to the recycle bin. Releases first, snapshots optional and labelled. Fabric and Quilt. |
+| Jump back in | The worlds and servers of a profile with their pictures, the last one played first. One click starts Minecraft and goes straight there (Minecraft 1.20 and newer). |
 | Launching | Official Mojang files with checksums, the right Java for each version (found, chosen, or downloaded from Mojang into NorthstarClient's own folder), memory limit, checked JVM arguments, repair. |
 | Discover | Two separate sources: **Modrinth** and **OneClient Curated** (a public community list; mods are installed from Modrinth). Mods, resource packs, shaders and Modrinth modpacks, with licence, size, dependencies, change notes and a link to the official page. Several can be selected and installed together. Every change is listed before it happens. |
 | Mods, packs, shaders | Switches, compatibility and conflict notes, updates, removal to the recycle bin, pack order, local `.jar` and `.zip` files after a safety check. |
@@ -52,7 +53,9 @@ Each profile has a **Rescue** tab. The same choices appear on the crash page.
 
 **Export** writes a `.mrpack` file that other launchers can read too. It holds the Minecraft version, the loader, the memory, window and Java settings, and the lists of mods, resource packs and shaders. Files from Modrinth are stored as links. Worlds and game options are left out unless you tick them. Accounts, sign-in tokens, the server list, screenshots and logs are never included.
 
-**Import** asks Modrinth about every file before anything is created, and lists what will be added, what is no longer available, what is made for another version, and what is blocked. Items that don't fit are left out unless you decide otherwise. An import always creates a new profile.
+**Import from another launcher** copies whole instances: mods, configs, game options, key binds, server list, packs, worlds, screenshots, memory and Java settings. The Modrinth App, Prism Launcher, PolyMC, MultiMC, ATLauncher, OneClient and the Minecraft Launcher are found by themselves; any other instance can be picked by its folder. The other launcher's files are only read, and its accounts, logs and caches stay behind. Known cheat clients are left out, and mods that look like one arrive switched off. Forge and NeoForge instances are listed but can't be imported. Only checksums of the files go to Modrinth, so that they can be updated later.
+
+**Import of a `.mrpack` file** asks Modrinth about every file before anything is created, and lists what will be added, what is no longer available, what is made for another version, and what is blocked. Items that don't fit are left out unless you decide otherwise. An import always creates a new profile.
 
 ### Cheat clients and injectors
 
@@ -93,7 +96,7 @@ Switch on **In-game mod screen** in a profile's settings. It works with **Fabric
 - If the launcher is closed, the screen says so and still lists the mods that are running.
 - The same queue works from the launcher window for every version: what you add or remove while the game runs waits until it closes.
 
-The screen talks to the launcher through a Windows named pipe, not a network port. Only your Windows user can open it, Windows refuses connections from other computers, and the launcher answers only the game process it started, which also has to know a random key. The mod sends nothing to game servers and takes nothing from them. It tells the launcher which world or server you are on, so that a restart can lead back there. The launcher keeps that in memory until the game closes, and passes it on to nobody. Like any program you run, another mod in the same game could misuse this channel, so add only mods you trust.
+The screen talks to the launcher through a Windows named pipe, not a network port. Only your Windows user can open it, Windows refuses connections from other computers, and the launcher answers only the game process it started, which also has to know a random key. The mod sends nothing to game servers and takes nothing from them. It tells the launcher which world or server you are on, so that a restart can lead back there. The launcher passes it on to nobody. It keeps the last 30 servers and when you joined them in the profile's folder (`joined.json`), for the list "Jump back in". Like any program you run, another mod in the same game could misuse this channel, so add only mods you trust.
 
 ### Launcher access
 
@@ -145,6 +148,7 @@ There are no analytics, crash uploads, presence messages or telemetry. Settings 
 | OneClient curated list | Public files from GitHub, when you open that tab. Sends nothing about you | Yes, on |
 | Automatic mod update check | Checks when you open a mod list | Yes, off |
 | Launcher update check | Reads a signed file from the project's website at start-up, and downloads a new version from GitHub if you press the button. Sends nothing about you | Yes, off until you say yes |
+| Discord status | Shows "Playing NorthstarClient" in your Discord profile while a game runs, through the Discord app on your computer. It gets the Minecraft version, the loader and the start time, not your profile's name, world, server or account | Yes, on |
 | Launcher access requests | Your email address and code, only when you press a button there | Yes, not active in this build |
 
 Each service may contact only a fixed list of HTTPS hosts, which is checked again after every redirect. Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you launch it.

@@ -1,4 +1,4 @@
-//! Colours, type and spacing. One warm accent marks the main action; a cool one marks information.
+//! Colours, type and spacing. A midnight sky, the same as on the website and in the game's menu. One warm accent marks the main action; a cool one marks information.
 use egui::{Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, TextStyle, Visuals};
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ pub struct Palette {
 const fn c(v: u32) -> Color32 { Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8) }
 
 pub const NIGHT: Palette = Palette {
-    sky: c(0x101A1F), rail: c(0x0C1418), panel: c(0x17242B), raised: c(0x21323A), line: c(0x34474F), text: c(0xEAF1F2), muted: c(0xA6B8BF),
+    sky: c(0x0B1024), rail: c(0x070B1A), panel: c(0x131B37), raised: c(0x1E2A4D), line: c(0x3A4874), text: c(0xEDF1FA), muted: c(0xADB8D4),
     star: c(0xF4BC5E), on_star: c(0x22180A), ice: c(0x8CCBD8), good: c(0x8FD19E), warn: c(0xF2C879), bad: c(0xF59A8C), high_contrast: false,
 };
 pub const CONTRAST: Palette = Palette {

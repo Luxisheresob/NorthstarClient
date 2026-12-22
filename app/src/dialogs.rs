@@ -37,6 +37,8 @@ pub enum Dialog {
     RemoveItems { profile: Uuid, items: Vec<Uuid> },
     Export { id: Uuid, opts: ExportOptions },
     Import(Box<ImportDraft>),
+    Elsewhere(Box<crate::elsewhere_view::Draft>),
+    Brought(Vec<(String, Vec<String>)>),
     SafeMode { id: Uuid, worlds: bool, backup: bool },
     RollBack { id: Uuid, point: String, config: bool },
     Review { id: Uuid, picked: HashSet<Uuid> },
@@ -89,7 +91,7 @@ impl App {
     pub(crate) fn dialogs(&mut self, ctx: &Context) {
         let Some(mut d) = self.dialog.take() else { return };
         let frame = egui::Frame::new().fill(self.pal.panel).stroke(egui::Stroke::new(1.0, self.pal.line)).corner_radius(12).inner_margin(24);
-        let width: f32 = match d { Dialog::New(_) | Dialog::Plan(_) | Dialog::Local(_) | Dialog::Preset { .. } | Dialog::Vulkan { .. } | Dialog::Import(_) | Dialog::Review { .. } => 600.0, _ => 480.0 };
+        let width: f32 = match d { Dialog::New(_) | Dialog::Plan(_) | Dialog::Local(_) | Dialog::Preset { .. } | Dialog::Vulkan { .. } | Dialog::Import(_) | Dialog::Elsewhere(_) | Dialog::Review { .. } => 600.0, _ => 480.0 };
         let r = egui::Modal::new(egui::Id::unique("dialog")).frame(frame).show(ctx, |ui| {
             ui.set_width(width.min(ctx.content_rect().width() - 100.0));
             let max = ctx.content_rect().height() - 110.0;
@@ -241,6 +243,8 @@ impl App {
                 done(r)
             }
             Dialog::Import(d) => self.import_body(ui, d),
+            Dialog::Elsewhere(d) => self.elsewhere_body(ui, d),
+            Dialog::Brought(v) => self.brought_body(ui, v),
             Dialog::SafeMode { id, worlds, backup } => self.safe_body(ui, *id, *worlds, backup),
             Dialog::RollBack { id, point, config } => self.roll_back_body(ui, *id, point, config),
             Dialog::Review { id, picked } => self.review_body(ui, *id, picked),

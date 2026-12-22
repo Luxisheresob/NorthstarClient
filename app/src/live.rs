@@ -10,7 +10,7 @@ use northstar_core::jobs::{Cancel, JobKind, Jobs};
 use northstar_core::net::Service;
 use northstar_core::pending::{self, Held, Outcome, Queue};
 use northstar_core::profile::{self, Profile};
-use northstar_core::{Result, cache, guard, launch, rescue, restore};
+use northstar_core::{Result, cache, guard, launch, rescue, restore, spots};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -32,7 +32,11 @@ impl Host for Lobby {
     }
     fn changed(&self, id: Uuid) { self.0.settle(id); }
     fn look(&self, p: &Profile) { self.0.send(Msg::Profile(Box::new(p.clone()), false)); }
-    fn place(&self, id: Uuid, at: Option<launch::Place>) { self.0.set_place(id, at); }
+    fn place(&self, id: Uuid, at: Option<launch::Place>) {
+        // The game repeats this now and then, but only an arrival counts.
+        if let Some(a) = at.as_ref().filter(|a| lock(&self.0.places).get(&id) != Some(a)) { self.0.arrived(id, a); }
+        self.0.set_place(id, at);
+    }
     fn restart(&self, id: Uuid) -> Result<()> { self.0.plan_restart(id) }
 }
 
@@ -62,6 +66,7 @@ impl Backend {
         let items = content::list(&self.paths, p);
         let v = items.as_ref().map(|i| rescue::view(&self.paths, p, i)).unwrap_or_default();
         self.send(Msg::Content(p.id, items));
+        self.send(Msg::Spots(p.id, spots::list(&self.paths, p), spots::supported(&self.paths, p)));
         self.send(Msg::Rescue(p.id, Box::new(v), guard::allowed(&self.paths)));
     }
     /// Queue a removal while the game runs.
@@ -89,6 +94,7 @@ impl Backend {
         Line::open(a, if p.companion { Desk::new(paths, http, p.id, threads, host) } else { Desk::menu_only(paths, http, p.id, host) }.handler())
     }
     pub(crate) fn lines(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<Uuid, Line>> { self.lines.lock().unwrap_or_else(|e| e.into_inner()) }
+    pub(crate) fn arrived(&self, id: Uuid, at: &launch::Place) { if let Err(e) = spots::remember(&self.paths, id, at) { northstar_core::logging::warn(format!("last server: {e}")); } }
     pub fn set_place(&self, id: Uuid, at: Option<launch::Place>) { match at { Some(a) => { lock(&self.places).insert(id, a); } None => { lock(&self.places).remove(&id); } } }
     /// Once the game has closed, start it again at the place where the player is now.
     pub fn plan_restart(&self, id: Uuid) -> Result<()> {

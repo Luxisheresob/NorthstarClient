@@ -1,3 +1,16 @@
+# Test report: NorthstarClient 0.5.1
+
+22 December 2026, Windows 11. All 11 test programs passed, clippy had no warnings, and the package was built.
+
+| Check | Result |
+|---|---|
+| An instance of the Modrinth App with 141 loaded mods, imported and started in demo mode, hidden | Passed. The game's interface was there after 27 s, no crash |
+| An instance of OneClient with 416 loaded mods, the same way | Passed. The interface was there after 150 s, no crash |
+| An instance that stops in OneClient itself with "Incompatible mods found!" | The copy stops with the same message. The import now says so beforehand |
+| Worlds and servers listed for three real profiles | 7, 1 and 2 found, each list in under 2 ms |
+| Website at 1440, 1100 and 375 pixels: no errors, no sideways scrolling; every link inside the site has its target | Passed |
+
+Not tried: starting straight into a world or server from the new cards with a signed-in account (tests go up to the sign-in), and the Discord status on a real Discord profile.
 # Test report: NorthstarClient 0.5.0
 
 ## Keep visited land in view, 19 December 2026

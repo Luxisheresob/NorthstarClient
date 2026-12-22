@@ -468,3 +468,113 @@ fn the_access_service_is_one_fixed_address() {
     assert!(northstar_core::access::verify(&http, &secrets, &t, "123456").is_err(), "an unknown status is no approval");
     assert!(northstar_core::access::load(&secrets).is_none());
 }
+
+// ---------- Other launchers ----------
+
+/// The Modrinth App's folder with one instance, as the app of December 2026 writes it.
+fn modrinth_app(home: &std::path::Path) -> std::path::PathBuf {
+    let app = home.join("ModrinthApp");
+    let dir = app.join("profiles").join("Valley");
+    for d in ["mods", "config/lantern", "saves/Home", "screenshots", ".voxy/a", "logs", "resourcepacks", "essential"] { fs::create_dir_all(dir.join(d)).unwrap(); }
+    for (f, b) in [("mods/lantern.jar", simple("lantern", "Lantern")), ("mods/own.jar.disabled", simple("own", "Own mod")), ("mods/broken.jar", b"no zip".to_vec())] { fs::write(dir.join(f), b).unwrap(); }
+    zip(&dir.join("mods/helper.jar"), &[("fabric.mod.json", br#"{"schemaVersion":1,"id":"helper","version":"1","name":"Helper"}"#), ("dev/zprestige/prestige/Main.class", b"x")]);
+    zip(&dir.join("mods/tricks.jar"), &[("fabric.mod.json", br#"{"schemaVersion":1,"id":"tricks","version":"1","name":"Tricks"}"#), ("a/KillAura.class", b"x"), ("a/AimAssist.class", b"x"), ("a/AutoTotem.class", b"x"), ("a/TriggerBot.class", b"x")]);
+    for f in ["config/lantern/a.toml", "saves/Home/level.dat", "saves/Home/session.lock", "screenshots/1.png", ".voxy/a/b", "logs/latest.log", "options.txt", "servers.dat", "essential/microsoft_accounts.json"] { fs::write(dir.join(f), f).unwrap(); }
+    northstar_core::sqlite::write_for_tests(&app.join("app.db"), &[
+        "create table settings (mc_memory_max integer, custom_dir text)", "insert into settings values (3072, null)",
+        "create table instances (id text, path text, name text, applied_content_set_id text, last_played integer)", "insert into instances values ('i', 'Valley', 'My valley', 's', 2), ('j', '..\\..\\elsewhere', 'Bad', 's', 1), ('k', 'Forged', 'Forged', 't', 0)",
+        "create table instance_content_sets (id text, game_version text, loader text, loader_version text)", "insert into instance_content_sets values ('s', '26.1.2', 'fabric', '0.20.1'), ('t', '1.20.1', 'neoforge', '47.1.106')",
+        "create table instance_launch_overrides (instance_id text, overrides text)", "insert into instance_launch_overrides values ('i', '{\"memory\":{\"maximum\":2560},\"game_resolution\":[1600,900],\"extra_launch_args\":[\"-XX:+UseZGC\"]}')",
+    ]);
+    fs::create_dir_all(app.join("profiles/Forged/mods")).unwrap();
+    fs::write(app.join("profiles/Forged/options.txt"), "a").unwrap();
+    dir
+}
+
+#[test]
+fn an_instance_of_the_modrinth_app_comes_over_with_everything() {
+    use northstar_core::migrate::{self, Bring};
+    let (m, t) = (shop(), Temp::new());
+    let (paths, lantern) = (t.paths(), simple("lantern", "Lantern"));
+    let dir = modrinth_app(&t.0);
+    let on_disk = fs::read(dir.join("mods/lantern.jar")).unwrap();
+    let _ = lantern;
+    m.on("api.modrinth.com/v2/version_files", Canned::ok(json!({sha512(&on_disk): {"id": "V1", "project_id": "LANTERNN", "name": "Lantern", "version_number": "1.0.0", "version_type": "release", "game_versions": [GAME], "loaders": ["fabric"], "date_published": "2026-12-01T00:00:00Z", "dependencies": [], "files": [{"hashes": {"sha1": sha1(&on_disk), "sha512": sha512(&on_disk)}, "url": "https://cdn.modrinth.com/data/LANTERNN/lantern.jar", "filename": "lantern.jar", "primary": true, "size": on_disk.len()}]}}).to_string()));
+    let v = migrate::find(&t.0);
+    assert_eq!(v.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["My valley", "Forged"], "an instance outside the app's folder is not taken");
+    assert!(v[1].problem.as_ref().unwrap().contains("NeoForge"));
+    assert_eq!((v[0].mods, v[0].memory_mb, v[0].window, v[0].jvm_args.as_str(), v[0].from.as_str()), (4, Some(2560), Some((1600, 900)), "-XX:+UseZGC", "Modrinth App"));
+    assert!(migrate::bring(&m.http(), &paths, &[], &v[1], Bring::default(), 2048, &JobCtx::default()).is_err());
+
+    let (p, notes) = migrate::bring(&m.http(), &paths, &[], &v[0], Bring { land: false, ..Default::default() }, 2048, &JobCtx::default()).unwrap();
+    assert_eq!((p.name.as_str(), p.game_version.as_str(), p.loader.version.as_str(), p.memory_mb, p.window, p.jvm_args.as_str()), ("My valley", GAME, "0.20.1", 2560, (1600, 900), "-XX:+UseZGC"));
+    assert_eq!(mods(&paths, &p), ["broken.jar", "lantern.jar", "own.jar.disabled", "tricks.jar.disabled"]);
+    let g = p.game_dir(&paths);
+    for f in ["config/lantern/a.toml", "saves/Home/level.dat", "screenshots/1.png", "options.txt", "servers.dat"] { assert_eq!(fs::read_to_string(g.join(f)).unwrap(), f); }
+    for f in ["saves/Home/session.lock", ".voxy", "logs/latest.log", "essential/microsoft_accounts.json"] { assert!(!g.join(f).exists(), "{f}"); }
+    assert_eq!(notes.len(), 3, "{notes:?}");
+    assert!(notes.iter().any(|n| n.contains("helper.jar") && n.contains("Prestige Client")) && notes.iter().any(|n| n.contains("tricks.jar")) && notes.iter().any(|n| n.contains("broken.jar")));
+    let l = content::list(&paths, &p).unwrap();
+    let of = |n: &str| l.iter().find(|i| i.file_name == n).unwrap();
+    assert_eq!((of("lantern.jar").project_id(), of("lantern.jar").enabled, of("own.jar").enabled), (Some("LANTERNN"), true, false));
+    assert!(matches!(of("own.jar").source, Source::Local { .. }) && matches!(of("broken.jar").source, Source::Untracked));
+    // The other launcher keeps everything, and a second import gets its own name.
+    assert!(dir.join("mods/helper.jar").is_file() && dir.join("saves/Home/session.lock").is_file());
+    let all = profile::load_all(&paths).0;
+    assert_eq!(migrate::bring(&m.http(), &paths, &all, &v[0], Bring::default(), 2048, &JobCtx::default()).unwrap().0.name, "My valley (2)");
+}
+
+#[test]
+fn nothing_is_left_of_a_cancelled_import_or_of_one_from_a_running_game() {
+    use northstar_core::migrate::{self, Bring};
+    use std::os::windows::fs::OpenOptionsExt;
+    let (m, t) = (shop(), Temp::new());
+    let paths = t.paths();
+    let dir = modrinth_app(&t.0);
+    let f = migrate::find(&t.0).remove(0);
+    let c = Cancel::default();
+    c.cancel();
+    assert_eq!(migrate::bring(&m.http(), &paths, &[], &f, Bring::default(), 2048, &JobCtx::with_cancel(&c)).unwrap_err(), Error::Cancelled);
+    let open = fs::OpenOptions::new().read(true).share_mode(0).open(dir.join("saves/Home/session.lock")).unwrap();
+    assert!(migrate::bring(&m.http(), &paths, &[], &f, Bring::default(), 2048, &JobCtx::default()).unwrap_err().to_string().contains("Close Minecraft"));
+    drop(open);
+    assert!(profile::load_all(&paths).0.is_empty() && fs::read_dir(paths.staging()).unwrap().next().is_none());
+    // Without an answer from Modrinth, the files still come over.
+    m.on("api.modrinth.com/v2/version_files", Canned::status(500, "{}"));
+    let (p, notes) = migrate::bring(&m.http(), &paths, &[], &f, Bring::default(), 2048, &JobCtx::default()).unwrap();
+    assert!(notes.iter().any(|n| n.contains("can't update")) && p.game_dir(&paths).join("mods/lantern.jar").is_file());
+}
+
+#[test]
+fn other_launchers_and_plain_folders_are_understood() {
+    use northstar_core::migrate;
+    let t = Temp::new();
+    let w = |f: &str, s: &str| { let f = t.0.join(f); fs::create_dir_all(f.parent().unwrap()).unwrap(); fs::write(f, s).unwrap(); };
+    w("PrismLauncher/prismlauncher.cfg", "[General]\nMaxMemAlloc=4096\n");
+    w("PrismLauncher/instances/a/instance.cfg", "[General]\nname=Prism one\nOverrideJavaArgs=true\nJvmArgs=-Xmx3G -XX:+UseG1GC\n");
+    w("PrismLauncher/instances/a/mmc-pack.json", r#"{"components":[{"uid":"net.minecraft","version":"1.21.4"},{"uid":"org.quiltmc.quilt-loader","version":"0.27.0"}]}"#);
+    w("PrismLauncher/instances/a/minecraft/options.txt", "x");
+    w("ATLauncher/instances/b/instance.json", r#"{"id":"1.21.1","launcher":{"name":"AT one","maximumMemory":5120,"loaderVersion":{"type":"Fabric","version":"0.16.9"}}}"#);
+    w("ATLauncher/instances/b/options.txt", "x");
+    w("Polyfrost/OneClient/.minecraft/options.txt", "shared");
+    w("Polyfrost/OneClient/.minecraft/mods/other.jar", "x");
+    w("Polyfrost/OneClient/clusters/c/.instance.json", r#"{"name":"One one","mc_version":"1.21.11","mc_loader":"Fabric","mc_loader_version":"0.20.1"}"#);
+    w("Polyfrost/OneClient/clusters/c/mods/a.jar", "x");
+    w("Polyfrost/OneClient/clusters/empty/.instance.json", r#"{"name":"Empty","mc_version":"26.3","mc_loader":"Fabric","mc_loader_version":null}"#);
+    w(".minecraft/launcher_profiles.json", r#"{"profiles":{"a":{"name":"Main","lastVersionId":"fabric-loader-0.20.1-26.4","lastUsed":"2026-12-02","javaArgs":"-Xmx6G"},"b":{"name":"Old","lastVersionId":"1.8.9","lastUsed":"2020-01-01"}}}"#);
+    w(".minecraft/versions/x/x.json", "{}"); w(".minecraft/libraries/a.jar", "x"); w(".minecraft/options.txt", "x"); w(".minecraft/launcher_accounts.json", "secret");
+    let v = migrate::find(&t.0);
+    let got: Vec<_> = v.iter().map(|f| (f.name.as_str(), f.game.as_str(), f.loader.label(), f.memory_mb, f.mods)).collect();
+    assert_eq!(got, [("Prism one", "1.21.4", "Quilt 0.27.0".into(), Some(3072), 0), ("One one", "1.21.11", "Fabric 0.20.1".into(), None, 1), ("AT one", "1.21.1", "Fabric 0.16.9".into(), Some(5120), 0), ("Main", "26.4", "Fabric 0.20.1".into(), Some(6144), 0)]);
+    assert_eq!(v[3].sizes.main, 1, "only the options, neither the game nor the accounts");
+
+    w("Loose/logs/latest.log", "[1] [main/INFO]: Loading Minecraft 1.21.11 with Fabric Loader 0.19.5\n");
+    w("Loose/mods/a.jar", "x");
+    w("Forge/logs/latest.log", "[main/INFO]: ModLauncher running: args [--version, forge-47.4.28]\n");
+    w("Forge/mods/a.jar", "x");
+    w("Mute/mods/a.jar", "x");
+    let look = |d: &str| migrate::look(&t.paths(), &t.0.join(d)).unwrap().remove(0);
+    assert_eq!((look("Loose").game.as_str(), look("Loose").loader.label()), ("1.21.11", "Fabric 0.19.5".into()));
+    assert!(look("Forge").problem.unwrap().contains("Forge") && look("Mute").problem.unwrap().contains("Start it once"));
+    assert!(migrate::look(&t.paths(), &t.0.join("Loose/logs")).is_err() && migrate::look(&t.paths(), &t.paths().root).is_err());
+}

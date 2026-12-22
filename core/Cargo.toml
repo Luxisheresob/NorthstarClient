@@ -26,6 +26,7 @@ time = { version = "0.3", features = ["formatting", "parsing", "serde", "macros"
 regex-lite = "0.1"
 trash = "5"
 ed25519-dalek = "3"
+flate2 = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [
@@ -51,4 +52,8 @@ required-features = ["smoke-test"]
 
 [[example]]
 name = "live_rescue"
+required-features = ["smoke-test"]
+
+[[example]]
+name = "live_import"
 required-features = ["smoke-test"]

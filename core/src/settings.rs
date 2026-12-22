@@ -1,4 +1,4 @@
-//! Launcher-wide settings. Everything optional is off unless the launcher cannot do its job without it.
+//! Launcher-wide settings. Everything optional is off unless the launcher cannot do its job without it, except the Discord status.
 use crate::error::{Error, Result};
 use crate::sys;
 use serde::{Deserialize, Serialize};
@@ -29,12 +29,14 @@ pub struct Privacy {
     pub access: bool,
     /// Show others on a server that this player uses NorthstarClient, and look up who else does.
     pub badges: bool,
+    /// Show "Playing NorthstarClient" in the player's Discord profile, through the Discord app on this computer. On from the start.
+    pub discord: bool,
 }
 impl Default for Privacy {
-    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true, badges: false } }
+    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true, badges: false, discord: true } }
 }
 impl Privacy {
-    pub fn all_off() -> Self { Privacy { modrinth: false, images: false, auto_mod_updates: false, curated: false, update_checks: false, access: false, badges: false } }
+    pub fn all_off() -> Self { Privacy { modrinth: false, images: false, auto_mod_updates: false, curated: false, update_checks: false, access: false, badges: false, discord: false } }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

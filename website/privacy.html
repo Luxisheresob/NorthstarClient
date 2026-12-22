@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Privacy, NorthstarClient</title>
 <meta name="description" content="What the NorthstarClient launcher contacts, what it sends, and what this website does with your data.">
+<link rel="canonical" href="https://northstarclient.web.app/privacy.html">
 <link rel="icon" href="star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +15,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">NorthstarClient</a>
-  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#requirements">Requirements</a><a href="index.html#release">Release notes</a><a href="guide.html">Documentation</a></nav>
+  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#questions">Questions</a><a href="index.html#release">Release notes</a><a href="guide.html">Documentation</a></nav>
 </header>
 <main id="main" class="page">
   <h1>Privacy</h1>
@@ -36,13 +37,14 @@
       <tr><th scope="row">OneClient curated list</th><td data-label="Use">Public files from GitHub when you open that tab. Nothing about you is sent.</td><td data-label="Optional">Yes, on</td></tr>
       <tr><th scope="row">Automatic mod update check</th><td data-label="Use">Asks Modrinth when you open a mod list.</td><td data-label="Optional">Yes, off</td></tr>
       <tr><th scope="row">Launcher update check</th><td data-label="Use">Reads a signed file from this website when the launcher starts, and downloads a new version from GitHub if you press the button. Nothing about you is sent, but as with any website, Google and GitHub see your IP address.</td><td data-label="Optional">Yes, off until you say yes</td></tr>
+      <tr><th scope="row">Discord status</th><td data-label="Use">Shows "Playing NorthstarClient" in your Discord profile while a game runs. The launcher tells the Discord app on your computer the Minecraft version, the loader and when you started, and Discord shows this to people who can see your activity. Your profile's name, world, server and account are not sent. From version 0.5.1.</td><td data-label="Optional">Yes, on</td></tr>
       <tr><th scope="row">Launcher access requests</th><td data-label="Use">See below.</td><td data-label="Optional">Yes, not active in this build</td></tr>
     </tbody>
   </table></div>
   <p>Account tokens go only to Microsoft, Xbox Live and Minecraft services, and to Minecraft itself when you start it. They are never sent to a mod provider.</p>
   <p>All connections are encrypted. The sign-in is kept in Windows Credential Manager, and the list of your account names is encrypted by Windows so that only your Windows user can read it. Worlds, mods, settings and logs are ordinary files, because Minecraft and you need to open them.</p>
 
-  <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. So that a restart can bring you back, NorthstarClient's mod tells the launcher which world or server you are on. The launcher keeps this in memory until the game closes and sends it nowhere. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
+  <p>The optional mod screen inside the game talks only to the launcher on the same computer, through a private Windows channel and not over a network. It has its own switch in each profile and is off at first. So that a restart can bring you back, NorthstarClient's mod tells the launcher which world or server you are on. The launcher sends this nowhere. From version 0.5.1, it notes in the profile's folder when you last joined a server, for the last 30 servers, so that it can offer them first. Searches you make there are the launcher's own requests, so the table and its switches apply to them too.</p>
 
   <h2 id="access">Asking for access by email</h2>
   <p>A build can include an optional access service. You would enter an email address in the launcher, confirm it with a one-time code, and an administrator would approve or reject the request. The current build has no such service, and nothing in NorthstarClient needs it.</p>

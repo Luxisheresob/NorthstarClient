@@ -34,7 +34,8 @@ use std::time::{Duration, Instant, SystemTime};
 use uuid::Uuid;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Pick { Content(ContentKind), Modpack, Backup, JavaFolder(Uuid), GameFolder, ExportTo(Uuid), PresentMon(Uuid, Uuid), SaveReport }
+pub enum Pick { Content(ContentKind), Modpack, Backup, JavaFolder(Uuid), GameFolder, ExportTo(Uuid), PresentMon(Uuid, Uuid), SaveReport, /// A folder of another launcher.
+    Instance }
 
 /// Updates found for a profile, and files their provider has removed.
 #[derive(Default)]
@@ -84,10 +85,16 @@ pub enum Msg {
     ProfilesChanged,
     Local(Result<LocalFile>),
     Pack(Result<Preview>),
+    /// Instances of other launchers, and whether the player picked their folder.
+    Elsewhere(bool, Result<Vec<northstar_core::migrate::Found>>),
+    /// What changed on the way from another launcher.
+    Brought(String, Vec<String>),
     Picked(Pick, PathBuf),
     Image(String, Option<ColorImage>),
     Release(Result<Option<Release>>),
     Toast(bool, String),
+    /// Worlds and servers of a profile, and whether its version can start right in one.
+    Spots(Uuid, Vec<northstar_core::spots::Spot>, bool),
     /// Answer of the access service, and what is stored on this computer afterwards.
     Access(Result<crate::access_view::Step>, Option<northstar_core::access::Confirmed>),
 }
@@ -105,6 +112,8 @@ pub struct Backend {
     /// Program that answers `--probe-graphics`; the launcher itself, except in tests.
     prober: Mutex<Option<PathBuf>>,
     gpu: Mutex<Option<Support>>,
+    /// Where other launchers keep their data, if not in the usual place. Only tests set it.
+    pub appdata: Mutex<Option<PathBuf>>,
     /// Open channels to in-game screens, by profile.
     pub(crate) lines: Mutex<HashMap<Uuid, ipc::Line>>,
     /// Where the players of running games are, as their in-game mods say.
@@ -116,7 +125,7 @@ pub struct Backend {
 impl Backend {
     pub fn new(paths: Paths, http: Http, privacy: Arc<RwLock<Privacy>>, secrets: Arc<dyn SecretStore>) -> (Arc<Self>, Receiver<Msg>) {
         let (tx, rx) = channel();
-        (Arc::new(Backend { paths, http, privacy, jobs: Jobs::default(), secrets, tx: Mutex::new(tx), sessions: Mutex::default(), killed: Mutex::default(), prober: Mutex::default(), gpu: Mutex::default(), lines: Mutex::default(), places: Mutex::default(), again: Mutex::default() }), rx)
+        (Arc::new(Backend { paths, http, privacy, jobs: Jobs::default(), secrets, tx: Mutex::new(tx), sessions: Mutex::default(), killed: Mutex::default(), prober: Mutex::default(), gpu: Mutex::default(), appdata: Mutex::default(), lines: Mutex::default(), places: Mutex::default(), again: Mutex::default() }), rx)
     }
     pub fn set_prober(&self, exe: PathBuf) { *self.prober.lock().unwrap_or_else(|e| e.into_inner()) = Some(exe); }
     pub fn send(&self, m: Msg) {
@@ -222,6 +231,8 @@ impl Backend {
             Msg::Image(key, img)
         })
     }
+    /// The picture of a server, which comes with the server list.
+    pub fn load_png(self: &Arc<Self>, key: String, png: Vec<u8>) { self.bg(move |_| { let i = decode(&png, 64); Msg::Image(key, i) }) }
     pub fn check_release(self: &Arc<Self>) { self.bg(|b| Msg::Release(updates::check(&b.http, &JobCtx::default()))) }
     pub fn inspect_local(self: &Arc<Self>, p: Profile, f: PathBuf, kind: ContentKind) { self.bg(move |b| Msg::Local(content::inspect_local(&b.paths, &p, &f, kind))) }
     pub fn inspect_pack(self: &Arc<Self>, f: PathBuf) { self.bg(move |_| Msg::Pack(pack::inspect(&f))) }
@@ -239,6 +250,7 @@ impl Backend {
                 Pick::PresentMon(..) => d.set_title("Choose a PresentMon recording").add_filter("PresentMon recordings", &["csv"]).pick_file(),
                 Pick::SaveReport => d.set_title("Save the crash summary").set_file_name("northstar-crash.txt").add_filter("Text", &["txt"]).save_file(),
                 Pick::Modpack => d.set_title("Choose a Modrinth pack").add_filter("Modrinth packs", &["mrpack"]).pick_file(),
+                Pick::Instance => d.set_title("Choose the folder of an instance").pick_folder(),
                 Pick::JavaFolder(_) => d.set_title("Choose a Java folder").pick_folder(),
                 Pick::GameFolder => d.set_title("Choose an empty folder").pick_folder(),
                 Pick::ExportTo(_) => d.set_title("Export profile").set_file_name(format!("{}.mrpack", name.replace(|c: char| !c.is_alphanumeric() && c != ' ' && c != '-', "_"))).add_filter("Modrinth pack", &["mrpack"]).save_file(),
@@ -549,10 +561,13 @@ impl Backend {
             profile::save(&b.paths, &q)?;
             b.send(Msg::Profile(Box::new(q), false));
             b.send(Msg::Started(p.id));
+            if let Some(a) = &place { b.arrived(p.id, a); }
+            let shown = northstar_core::discord::show(&b.http, run.pid, northstar_core::discord::activity(&p.game_version, p.loader.kind, run.started));
             let b2 = b.clone();
             let start = (account.clone(), client_id.clone(), Play { safe: false, backup: false, ..play });
             std::thread::spawn(move || {
                 let exit = run.wait(&b2.paths, &p.game_dir(&b2.paths));
+                drop(shown);
                 let forced = b2.killed.lock().unwrap_or_else(|e| e.into_inner()).remove(&p.id);
                 let mut d = (exit.crashed() && !forced).then(|| crash::diagnose(&b2.paths, &p, exit.code, exit.crash_report.as_deref()));
                 // Safe Mode says nothing about the mods, so it proves neither that they work nor that they don't.

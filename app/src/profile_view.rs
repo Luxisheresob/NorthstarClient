@@ -59,6 +59,7 @@ impl App {
         page(ui, "overview", |ui| {
             self.show_monitor(ui, p.id);
             self.rescue_banner(ui, p);
+            self.spots_section(ui, p);
             let items = self.items(p.id);
             let n = |k: ContentKind, on: bool| items.iter().filter(|i| i.kind == k && i.present && (!on || i.enabled)).count();
             let mods = format!("{} on, {} installed", n(ContentKind::Mod, true), n(ContentKind::Mod, false));
@@ -71,15 +72,12 @@ impl App {
             };
             card(&pal).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                egui::Grid::new("overview-facts").num_columns(2).spacing([26.0, 10.0]).show(ui, |ui| {
-                    let played = p.last_played.map(|t| format!("{}, {} in total", ago(t), span(p.play_seconds))).unwrap_or_else(|| "Not yet".into());
-                    let kind = if p.snapshot { " (snapshot)" } else { "" };
-                    for (k, v) in [("Last played", played), ("Minecraft", format!("{}{kind}", p.game_version)), ("Loader", p.loader.label()), ("Mods", mods), ("Resource packs", packs), ("Shaders", shaders), ("Renderer", self.renderer_of(p.id)), ("Memory limit", format!("{:.2} GB", p.memory_mb as f32 / 1024.0)), ("Java", java), ("Account", self.accounts.current().map(|a| a.name.clone()).unwrap_or_else(|| "Not signed in".into()))] {
-                        ui.label(muted(&pal, k));
-                        ui.add(egui::Label::new(v).wrap());
-                        ui.end_row();
-                    }
-                });
+                let played = p.last_played.map(|t| format!("{}, {} in total", ago(t), span(p.play_seconds))).unwrap_or_else(|| "Not yet".into());
+                let kind = if p.snapshot { " (snapshot)" } else { "" };
+                let all = [("Last played", played), ("Minecraft", format!("{}{kind}", p.game_version)), ("Loader", p.loader.label()), ("Renderer", self.renderer_of(p.id)), ("Account", self.accounts.current().map(|a| a.name.clone()).unwrap_or_else(|| "Not signed in".into())), ("Mods", mods), ("Resource packs", packs), ("Shaders", shaders), ("Memory limit", format!("{:.2} GB", p.memory_mb as f32 / 1024.0)), ("Java", java)];
+                // Side by side where there is room, so that everything is seen at once.
+                let part = |ui: &mut Ui, id: &str, v: &[(&str, String)]| { egui::Grid::new(id).num_columns(2).spacing([22.0, 10.0]).show(ui, |ui| for (k, v) in v { ui.label(muted(&pal, *k)); ui.add(egui::Label::new(v).wrap()); ui.end_row(); }); };
+                if ui.available_width() > 720.0 * ui.text_style_height(&egui::TextStyle::Body) / 20.0 { ui.columns(2, |c| { part(&mut c[0], "facts-a", &all[..5]); part(&mut c[1], "facts-b", &all[5..]); }); } else { part(ui, "facts", &all); }
             });
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
@@ -90,6 +88,7 @@ impl App {
                 if ui.button("Open game folder").clicked() { open_folder(&p.game_dir(&self.be.paths)); }
                 if ui.button("Open screenshots").clicked() { open_folder(&p.game_dir(&self.be.paths).join("screenshots")); }
             });
+            self.shots(ui, p, 4);
         });
     }
 
@@ -394,26 +393,32 @@ impl App {
     fn files(&mut self, ui: &mut Ui, p: &Profile) {
         let pal = self.pal;
         let g = p.game_dir(&self.be.paths);
-        if self.details.shots.is_none() { self.details.shots = Some(vec![]); self.be.load_shots(p.clone()); }
         page(ui, "files", |ui| {
             for (n, a, d) in [("Game folder", "Everything that belongs to this profile.", g.clone()), ("Worlds", "One folder for each world. The button on the Overview tab backs them up too.", g.join("saves")), ("Mods", "", g.join("mods")), ("Configs", "Settings files of your mods.", g.join("config")), ("Resource packs", "", g.join("resourcepacks")), ("Shader packs", "", g.join("shaderpacks")), ("Screenshots", "Pictures taken with F2.", g.join("screenshots")), ("Backups", "Older versions of changed files, kept by NorthstarClient.", p.backups(&self.be.paths))] {
                 row(ui, &pal, n, a, |ui| if ui.button("Open").on_hover_text(d.display().to_string()).clicked() { open_folder(&d); });
             }
-            let shots = self.details.shots.clone().unwrap_or_default();
-            if !shots.is_empty() {
-                subheading(ui, "Recent screenshots");
-                ui.horizontal_wrapped(|ui| for (f, n) in shots.iter().take(12) {
-                    let t = self.image(&f.to_string_lossy());
-                    let (r, resp) = ui.allocate_exact_size(vec2(192.0, 108.0), Sense::click());
-                    let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, format!("Show screenshot {name}")));
-                    ui.painter().rect_filled(r, 6, pal.raised);
-                    if let Some(t) = t { let s = t.resolution_vec2(); let k = (r.width() / s.x).min(r.height() / s.y); egui::Image::new(&t).paint_at(ui, egui::Rect::from_center_size(r.center(), s * k)); }
-                    if resp.has_focus() || resp.hovered() { ui.painter().rect_stroke(r, 6, egui::Stroke::new(2.0, pal.star), egui::StrokeKind::Inside); }
-                    if resp.on_hover_text(format!("{name}, {}", size(*n))).clicked() { reveal(f); }
-                });
-            }
+            self.shots(ui, p, 12);
         });
+    }
+
+    /// The newest screenshots. A click shows the file in its folder.
+    fn shots(&mut self, ui: &mut Ui, p: &Profile, most: usize) {
+        let pal = self.pal;
+        if self.details.shots.is_none() { self.details.shots = Some(vec![]); self.be.load_shots(p.clone()); }
+        let shots = self.details.shots.clone().unwrap_or_default();
+        if !shots.is_empty() {
+            subheading(ui, "Recent screenshots");
+            ui.horizontal_wrapped(|ui| for (f, n) in shots.iter().take(most) {
+                let t = self.image(&f.to_string_lossy());
+                let (r, resp) = ui.allocate_exact_size(vec2(192.0, 108.0), Sense::click());
+                let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, format!("Show screenshot {name}")));
+                ui.painter().rect_filled(r, 6, pal.raised);
+                if let Some(t) = t { let s = t.resolution_vec2(); let k = (r.width() / s.x).min(r.height() / s.y); egui::Image::new(&t).paint_at(ui, egui::Rect::from_center_size(r.center(), s * k)); }
+                if resp.has_focus() || resp.hovered() { ui.painter().rect_stroke(r, 6, egui::Stroke::new(2.0, pal.star), egui::StrokeKind::Inside); }
+                if resp.on_hover_text(format!("{name}, {}", size(*n))).clicked() { reveal(f); }
+            });
+        }
     }
 
     fn logs(&mut self, ui: &mut Ui, p: &Profile) {

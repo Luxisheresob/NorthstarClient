@@ -6,7 +6,9 @@ use crate::{App, Load, Screen, Tab, page, theme};
 use egui::{Align, Layout, RichText, Sense, Ui, vec2};
 use northstar_core::content::ContentKind;
 use northstar_core::crash;
+use northstar_core::launch::Place;
 use northstar_core::profile::Profile;
+use northstar_core::spots::Spot;
 use uuid::Uuid;
 
 impl App {
@@ -17,7 +19,7 @@ impl App {
                 let pal = self.pal;
                 heading(ui, "Library");
                 if empty(ui, &pal, "Create your first profile", "A profile is a separate Minecraft installation with its own version, mods, worlds and settings. You can have as many as you like.", Some("New profile")) { self.new_profile(); }
-                ui.vertical_centered(|ui| if ui.button("Import a .mrpack file").clicked() { self.be.pick(Pick::Modpack, String::new()); });
+                ui.vertical_centered(|ui| if ui.button("Import from another launcher").clicked() { self.open_elsewhere(); });
                 return;
             };
             self.hero(ui, &p);
@@ -29,16 +31,29 @@ impl App {
                 subheading(ui, "Profiles");
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button("New profile").on_hover_text("Ctrl+N").clicked() { self.new_profile(); }
-                    if ui.button("Import").on_hover_text("Import a .mrpack file").clicked() { self.be.pick(Pick::Modpack, String::new()); }
+                    if ui.button("Import").on_hover_text("From another launcher or a .mrpack file").clicked() { self.open_elsewhere(); }
                 });
             });
-            for q in self.profiles.clone() { self.profile_row(ui, &q, q.id == p.id); }
+            let mut all = self.profiles.clone();
+            // What was played last is what is wanted next.
+            all.sort_by(|a, b| b.last_played.cmp(&a.last_played).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+            if all.len() > 6 {
+                let focus = self.wants_focus();
+                let r = ui.add(egui::TextEdit::singleline(&mut self.find_profile).desired_width(260.0).hint_text("Filter profiles")).accessible_name("Filter profiles");
+                if focus { r.request_focus(); }
+                let q = self.find_profile.trim().to_lowercase();
+                all.retain(|x| q.is_empty() || format!("{} {} {}", x.name, x.game_version, x.loader.label()).to_lowercase().contains(&q));
+                if all.is_empty() { ui.label(muted(&self.pal, "No profile has this name, version or loader.")); }
+            } else { self.find_profile.clear(); }
+            for q in all { self.profile_row(ui, &q, q.id == p.id); }
         });
     }
 
     fn hero(&mut self, ui: &mut Ui, p: &Profile) {
         let pal = self.pal;
-        let f = card(&pal).inner_margin(24);
+        let mut f = card(&pal).inner_margin(24);
+        if !pal.high_contrast { f = f.fill(egui::Color32::TRANSPARENT); }
+        let back = ui.painter().add(egui::Shape::Noop);
         let resp = f.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.set_min_height(176.0);
@@ -63,10 +78,63 @@ impl App {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 self.play_controls(ui, p, true);
+                self.go_on(ui, p);
                 if ui.button("Open profile").clicked() { self.open_profile(p.id, Tab::Overview); }
             });
         });
+        if !pal.high_contrast { let r = resp.response.rect.shrink(1.0); let (a, b) = (egui::Color32::from_rgb(0x26, 0x2B, 0x66), egui::Color32::from_rgb(0x14, 0x3A, 0x5E)); ui.painter().set(back, shade_shape(r, 9, [pal.panel, pal.panel.lerp_to_gamma(a, 0.75), pal.panel.lerp_to_gamma(b, 0.6), pal.panel])); }
         resp.response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Group, true, format!("Selected profile {}", p.name)));
+    }
+
+    /// One click back to where the player was last.
+    fn go_on(&mut self, ui: &mut Ui, p: &Profile) {
+        if self.running.contains_key(&p.id) || self.job_for(p.id).is_some() { return; }
+        let Some(s) = self.spots.get(&p.id).filter(|s| s.1).and_then(|s| s.0.first()).filter(|s| s.played.is_some()).cloned() else { return };
+        let mut n: String = s.name.chars().take(26).collect();
+        if n.len() < s.name.len() { n.push('…'); }
+        let (t, about) = match s.place { Place::World(_) => (format!("Continue “{n}”"), "Starts Minecraft and opens this world"), Place::Server(_) => (format!("Join “{n}”"), "Starts Minecraft and joins this server") };
+        if ui.button(t).on_hover_text(about).clicked() { self.start_in(p.id, false, false, Some(s.place)); }
+    }
+
+    /// Worlds and servers of a profile, each one click away.
+    pub(crate) fn spots_section(&mut self, ui: &mut Ui, p: &Profile) {
+        let Some((list, true)) = self.spots.get(&p.id).cloned() else { return };
+        if list.is_empty() { return; }
+        const FEW: usize = 6;
+        ui.horizontal(|ui| {
+            subheading(ui, "Jump back in");
+            if list.len() > FEW { ui.with_layout(Layout::right_to_left(Align::Center), |ui| { if ui.button(if self.details.all_spots { "Show fewer".into() } else { format!("Show all {}", list.len()) }).clicked() { self.details.all_spots = !self.details.all_spots; } }); }
+        });
+        let busy = self.running.contains_key(&p.id) || self.job_for(p.id).is_some();
+        let gap = ui.spacing().item_spacing.x;
+        let w = ui.available_width();
+        let cols = ((w + gap) / (290.0 + gap)).floor().clamp(1.0, 3.0);
+        let each = vec2((w - gap * (cols - 1.0)) / cols - 0.5, 66.0);
+        let n = if self.details.all_spots { list.len() } else { FEW };
+        for line in list[..n.min(list.len())].chunks(cols as usize) { ui.horizontal(|ui| for s in line { self.spot(ui, p, s, each, busy); }); }
+        ui.add_space(6.0);
+    }
+    fn spot(&mut self, ui: &mut Ui, p: &Profile, s: &Spot, each: egui::Vec2, busy: bool) {
+        let pal = self.pal;
+        let img = self.spot_image(&s.icon);
+        let world = matches!(s.place, Place::World(_));
+        let (r, resp) = ui.allocate_exact_size(each, if busy { Sense::hover() } else { Sense::click() });
+        let what = if world { "World" } else { "Server" };
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, !busy, format!("{} {}", if world { "Play in the world" } else { "Join the server" }, s.name)));
+        let hot = !busy && (resp.hovered() || resp.has_focus());
+        let pt = ui.painter().with_clip_rect(r.intersect(ui.clip_rect()));
+        pt.rect(r, 8, if hot { pal.raised } else { pal.panel }, if resp.has_focus() { egui::Stroke::new(2.0, pal.star) } else { egui::Stroke::new(1.0, pal.line.gamma_multiply(if pal.high_contrast { 1.0 } else if hot { 0.9 } else { 0.5 })) }, egui::StrokeKind::Inside);
+        let pic = egui::Rect::from_min_size(r.min + vec2(11.0, 11.0), vec2(44.0, 44.0));
+        pt.rect_filled(pic, 6, pal.rail);
+        match img { Some(t) => egui::Image::new(&t).corner_radius(6).paint_at(ui, pic), None => icon(&pt, pic.shrink(11.0), if world { Icon::World } else { Icon::Server }, pal.ice) }
+        let room = r.width() - 66.0 - 40.0;
+        let line = |t: String, f: egui::FontId, c| { let mut j = egui::text::LayoutJob::simple_singleline(t, f, c); j.wrap = egui::text::TextWrapping::truncate_at_width(room); pt.layout_job(j) };
+        let when = match s.played { Some(t) => format!("{what}, {}", ago(t)), None => what.into() };
+        pt.galley(r.min + vec2(66.0, 12.0), line(s.name.clone(), theme::strong(15.0), pal.text), pal.text);
+        pt.galley(r.min + vec2(66.0, 34.0), line(when, egui::FontId::proportional(13.0), pal.muted), pal.muted);
+        icon(&pt, egui::Rect::from_center_size(egui::pos2(r.right() - 22.0, r.center().y), vec2(15.0, 15.0)), Icon::Play, if busy { pal.line } else if hot { pal.star } else { pal.muted });
+        let resp = resp.on_hover_text(if busy { format!("{}. The profile is busy or running.", s.name) } else if world { format!("Start Minecraft and open “{}”", s.name) } else { format!("Start Minecraft and join “{}”", s.name) });
+        if resp.clicked() { self.start_in(p.id, false, false, Some(s.place.clone())); }
     }
 
     pub(crate) fn status_line(&self, p: &Profile) -> String {

@@ -227,6 +227,7 @@ impl App {
         ui.label(muted(&pal, "Like any website, each of these also sees your IP address."));
         let access = self.be.http.access().and_then(|u| u.host_str().map(str::to_owned));
         let badges = self.be.http.badges().and_then(|u| u.host_str().map(str::to_owned));
+        let discord = self.be.http.discord().is_some();
         let s = &mut self.settings.privacy;
         Self::service_row(ui, &pal, "Modrinth catalogue", "Search, installs and updates from Modrinth.", &[Service::Modrinth], "your search words, the Minecraft version and loader, and the projects you open.", &mut s.modrinth);
         ui.add_enabled_ui(s.modrinth, |ui| {
@@ -246,13 +247,17 @@ impl App {
             let about = format!("A small path of stars next to your name that other NorthstarClient players see on servers, and you see theirs. Works with Fabric on Minecraft 26.4, 26.3 and 1.21.11, from the next start of the game.\nContacts: {h}, a list on Google's Firebase.\nSends: your player ID and a proof from Minecraft that it is yours, every few minutes while you are on a server, and the player IDs of people whose names you see. Not which server, and no account token. Anyone who knows your player ID could find out that you are playing. Your entry is removed when you leave, and can't be read any more after 20 minutes at the latest.");
             row(ui, &pal, "Player badge", &about, |ui| if switch(ui, &pal, &mut v, "Player badge").clicked() { s.badges = v; });
         }
+        if discord {
+            let mut v = s.discord;
+            row(ui, &pal, "Discord status", "Shows \"Playing NorthstarClient\" in your Discord profile while a game runs that you started here, with a button to the project's website. Whoever can see your Discord activity sees it. It ends with the game, or when you close this launcher.\nContacts: only the Discord app on this computer, which passes it on.\nSends: the Minecraft version, the loader and when you started. Not your profile's name, your world, your server or your account.", |ui| if switch(ui, &pal, &mut v, "Discord status").clicked() { s.discord = v; });
+        }
         subheading(ui, "Needed for playing");
         ui.label(muted(&pal, "Contacted only when you install, sign in or play."));
         for (sv, a) in [(Service::Mojang, "Version list, game files and Java."), (Service::Loaders, "Loader versions and files, only for profiles that use one."), (Service::Microsoft, "Microsoft, Xbox Live and Minecraft services. They confirm that you own the game.")] { row(ui, &pal, sv.name(), &format!("{a}\nContacts: {}.", sv.hosts().join(", ")), |_| {}); }
         subheading(ui, "On this computer only");
-        row(ui, &pal, "In-game mod screen and menu background", "Switched per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game NorthstarClient started can use. No network port is opened, and multiplayer servers can't reach it. The game says which world or server you are on, so that a restart can go back there. This is kept in memory until the game closes. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
+        row(ui, &pal, "In-game mod screen and menu background", "Switched per profile in its Settings tab. The game and this launcher talk through a private Windows channel that only your Windows account and the game NorthstarClient started can use. No network port is opened, and multiplayer servers can't reach it. The game says which world or server you are on, so that a restart can go back there. For \"Jump back in\", each profile's folder keeps when you last joined its last 30 servers. Nothing of this is sent anywhere. Searches made in the game go through this launcher and follow the switches above.\nContacts: nothing by itself.", |_| {});
         subheading(ui, "Not part of NorthstarClient");
-        ui.add(egui::Label::new(format!("There are no analytics, crash uploads or telemetry in this version{}. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which NorthstarClient does not control.", if badges.is_some() { ", and nobody is told that you are playing unless you switch on the player badge" } else { ", and nobody is told that you are playing" })).wrap());
+        ui.add(egui::Label::new(format!("There are no analytics, crash uploads or telemetry in this version{}. Profiles, mod lists, settings and logs stay on your computer unless you copy and share them yourself. Minecraft and the mods you install have their own network features, which NorthstarClient does not control.", match (badges.is_some(), discord) { (true, true) => ", and nobody is told that you are playing, except through the Discord status and the player badge while they are on", (true, false) => ", and nobody is told that you are playing unless you switch on the player badge", (false, true) => ", and nobody is told that you are playing, except through the Discord status while it is on", _ => ", and nobody is told that you are playing" })).wrap());
     }
 
     fn set_accounts(&mut self, ui: &mut Ui) {

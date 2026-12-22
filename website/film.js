@@ -54,7 +54,8 @@
   // From the beginning and with sound. The focus moves on, because the button leaves with the name.
   watch.addEventListener("click", () => { watching = true; video.muted = false; video.pause(); state("playing"); start(true); play.focus({ preventScroll: true }); film.scrollIntoView({ block: "start" }); });
   sound.addEventListener("click", () => { video.muted = !video.muted; });
-  skip.addEventListener("click", end);
+  // The button leaves when there is nothing left to skip, so the focus moves on.
+  skip.addEventListener("click", () => { end(); again.focus({ preventScroll: true }); });
 
   // Captions are written by the page, so that they stay clear of the buttons.
   const track = video.textTracks[0];

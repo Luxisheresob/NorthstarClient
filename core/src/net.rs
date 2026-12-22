@@ -151,6 +151,8 @@ pub struct Http {
     access: Option<Url>,
     /// The list of players with a badge, if this build has one.
     badges: Option<Url>,
+    /// This build's application at Discord, if it has one. Nothing is sent to it from here: see `discord`.
+    discord: Option<crate::discord::Link>,
     /// Launcher updates have to be signed with this key. Without one, this build does not look for any.
     release_key: Option<String>,
 }
@@ -174,11 +176,11 @@ impl Http {
             .tls_config(tls)
             .build()
             .new_agent();
-        Http { agent, privacy, recent: Some(Arc::default()), reroute: None, access: crate::access::address(), badges: crate::badges::address(), release_key: crate::updates::PUBLIC_KEY.map(str::to_owned) }
+        Http { agent, privacy, recent: Some(Arc::default()), reroute: None, access: crate::access::address(), badges: crate::badges::address(), discord: crate::discord::Link::own(), release_key: crate::updates::PUBLIC_KEY.map(str::to_owned) }
     }
     /// For tests: `https://host/path` becomes `{base}/host/path` after all policy checks.
     pub fn with_mock(privacy: Arc<RwLock<Privacy>>, base: String) -> Self {
-        Http { reroute: Some(base), recent: None, access: None, badges: None, release_key: None, ..Self::new(privacy) }
+        Http { reroute: Some(base), recent: None, access: None, badges: None, discord: None, release_key: None, ..Self::new(privacy) }
     }
     /// For tests: pretend that the build has this access service.
     pub fn with_access(self, url: &str) -> Self { Http { access: crate::access::parse(url), ..self } }
@@ -186,6 +188,9 @@ impl Http {
     /// For tests: pretend that the build has this badge list.
     pub fn with_badges(self, url: &str) -> Self { Http { badges: crate::access::parse(url), ..self } }
     pub fn badges(&self) -> Option<&Url> { self.badges.as_ref() }
+    /// For tests: pretend that the build has this application, and that Discord's channel has this name.
+    pub fn with_discord(self, app: &str, pipe: &str) -> Self { Http { discord: crate::discord::Link::new(app, pipe), ..self } }
+    pub fn discord(&self) -> Option<&crate::discord::Link> { self.discord.as_ref() }
     /// For tests: pretend that the build accepts updates signed with this key.
     pub fn with_release_key(self, key: &str) -> Self { Http { release_key: Some(key.into()), ..self } }
     pub fn release_key(&self) -> Option<&str> { self.release_key.as_deref() }

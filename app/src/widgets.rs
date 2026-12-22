@@ -5,7 +5,7 @@ use egui::{Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, 
 use uuid::Uuid;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Icon { Library, Compass, Download, Gear, Play, Stop, More, Plus, Folder, Close, Up, Down, Refresh, Warning, Check, Person, Back, Gauge }
+pub enum Icon { Library, Compass, Download, Gear, Play, Stop, More, Plus, Folder, Close, Up, Down, Refresh, Warning, Check, Person, Back, Gauge, World, Server }
 
 pub fn icon(p: &Painter, r: Rect, i: Icon, color: Color32) {
     let s = r.width().min(r.height());
@@ -28,6 +28,9 @@ pub fn icon(p: &Painter, r: Rect, i: Icon, color: Color32) {
         Icon::Up => line(&[(-0.24, 0.12), (0.0, -0.12), (0.24, 0.12)]),
         Icon::Down => line(&[(-0.24, -0.12), (0.0, 0.12), (0.24, -0.12)]),
         Icon::Gauge => { let pts = (0..=16).map(|k| { let a = (160.0 + k as f32 * 13.75f32).to_radians(); at(0.38 * a.cos(), 0.1 + 0.38 * a.sin()) }).collect(); p.line(pts, st); line(&[(0.0, 0.1), (0.18, -0.12)]); p.circle_filled(at(0.0, 0.1), 0.07 * s, color); }
+        // A block of land, seen from one corner.
+        Icon::World => { line(&[(0.0, -0.42), (0.38, -0.2), (0.38, 0.2), (0.0, 0.42), (-0.38, 0.2), (-0.38, -0.2), (0.0, -0.42)]); line(&[(-0.38, -0.2), (0.0, 0.02), (0.38, -0.2)]); line(&[(0.0, 0.02), (0.0, 0.42)]); }
+        Icon::Server => for y in [-0.2, 0.2] { p.rect_stroke(Rect::from_min_max(at(-0.4, y - 0.15), at(0.4, y + 0.15)), CornerRadius::same(2), st, StrokeKind::Middle); p.circle_filled(at(-0.24, y), 0.05 * s, color); line(&[(0.02, y), (0.26, y)]); },
         Icon::Back => line(&[(0.12, -0.26), (-0.14, 0.0), (0.12, 0.26)]),
         Icon::Refresh => { let pts = (0..=20).map(|k| { let a = (k as f32 / 20.0 * 290.0 - 60.0).to_radians(); at(0.32 * a.cos(), 0.32 * a.sin()) }).collect(); p.line(pts, st); line(&[(-0.02, -0.42), (0.18, -0.28), (0.02, -0.1)]); }
         Icon::Warning => { line(&[(0.0, -0.36), (0.4, 0.32), (-0.4, 0.32), (0.0, -0.36)]); line(&[(0.0, -0.1), (0.0, 0.1)]); p.circle_filled(at(0.0, 0.21), 0.045 * s, color); }
@@ -194,6 +197,35 @@ pub fn emblem(p: &Painter, r: Rect, id: Uuid, pal: &Palette, strength: f32) {
     for (i, s) in stars.iter().enumerate() {
         if i == main { star(p, *s, unit * if small { 0.2 } else { 0.12 }, pal.star.gamma_multiply(strength.max(0.8))); } else { p.circle_filled(*s, (unit * (0.018 + 0.016 * g.next())).clamp(1.6, 4.5), pal.text.gamma_multiply(strength)); }
     }
+}
+/// Night behind the pages: a little lighter towards the top, with faint stars where nothing has to be read. Stands still.
+pub fn night_sky(p: &Painter, r: Rect, pal: &Palette, stars: bool) {
+    if pal.high_contrast { return; }
+    let glow = Color32::from_rgb(0x16, 0x20, 0x4A);
+    p.add(shade_shape(Rect::from_min_size(r.min, vec2(r.width(), r.height() * 0.55)), 0, [pal.sky.lerp_to_gamma(glow, 0.55), pal.sky.lerp_to_gamma(glow, 0.9), pal.sky, pal.sky]));
+    if !stars { return; }
+    let mut g = Rng(0x9E37_79B9_7F4A_7C15);
+    for _ in 0..8 { g.next(); }
+    for i in 0..(r.area() / 9000.0).min(260.0) as usize {
+        let q = pos2(r.left() + g.next() * r.width(), r.top() + g.next() * r.height());
+        let (s, a) = (0.5 + g.next() * 0.8, 0.12 + g.next() * 0.3);
+        p.circle_filled(q, s, if i % 9 == 0 { pal.star } else { pal.muted }.gamma_multiply(a));
+    }
+}
+/// A rectangle whose colour flows between its corners: top left, top right, bottom right, bottom left.
+pub fn shade_shape(r: Rect, radius: u8, c: [Color32; 4]) -> egui::Shape {
+    let mut m = egui::Mesh::default();
+    let k = radius as f32;
+    if k == 0.0 { for (q, c) in [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()].into_iter().zip(c) { m.colored_vertex(q, c); } m.add_triangle(0, 1, 2); m.add_triangle(0, 2, 3); return m.into(); }
+    // Round corners: a fan around the middle, coloured by place.
+    let at = |q: Pos2| { let (x, y) = ((q.x - r.left()) / r.width(), (q.y - r.top()) / r.height()); c[0].lerp_to_gamma(c[1], x).lerp_to_gamma(c[3].lerp_to_gamma(c[2], x), y) };
+    m.colored_vertex(r.center(), at(r.center()));
+    for (o, from) in [(r.right_bottom() + vec2(-k, -k), 0.0), (r.left_bottom() + vec2(k, -k), 90.0), (r.left_top() + vec2(k, k), 180.0), (r.right_top() + vec2(-k, k), 270.0f32)] {
+        for i in 0..=6 { let a = (from + i as f32 * 15.0).to_radians(); let q = o + k * vec2(a.cos(), a.sin()); m.colored_vertex(q, at(q)); }
+    }
+    let n = m.vertices.len() as u32 - 1;
+    for i in 0..n { m.add_triangle(0, 1 + i, 1 + (i + 1) % n); }
+    m.into()
 }
 /// The four-pointed north star, also used in the word mark.
 pub fn star(p: &Painter, c: Pos2, r: f32, color: Color32) {

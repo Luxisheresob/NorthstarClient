@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Documentation, NorthstarClient</title>
 <meta name="description" content="How to set up NorthstarClient, create profiles, install mods, use VulkanMod and solve problems.">
+<link rel="canonical" href="https://northstarclient.web.app/guide.html">
 <link rel="icon" href="star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,10 +15,27 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="name" href="index.html"><img src="star.svg" alt="" width="24" height="24">NorthstarClient</a>
-  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#requirements">Requirements</a><a href="index.html#release">Release notes</a><a href="guide.html" aria-current="page">Documentation</a></nav>
+  <nav aria-label="Main"><a href="index.html#features">Features</a><a class="extra" href="index.html#safety">Privacy and safety</a><a class="extra" href="index.html#questions">Questions</a><a href="index.html#release">Release notes</a><a href="guide.html" aria-current="page">Documentation</a></nav>
 </header>
-<main id="main" class="page">
+<main id="main" class="page with-list">
   <h1>Documentation</h1>
+  <nav class="list" aria-label="On this page"><ul>
+    <li><a href="#start">Start</a></li>
+    <li><a href="#sign-in">Sign in</a></li>
+    <li><a href="#profiles">Create a profile</a></li>
+    <li><a href="#import">Import from another launcher</a></li>
+    <li><a href="#jump">Jump back in</a></li>
+    <li><a href="#mods">Add and remove mods</a></li>
+    <li><a href="#ingame">Change mods while you play</a></li>
+    <li><a href="#stars">See further</a></li>
+    <li><a href="#discord">Discord status</a></li>
+    <li><a href="#vulkan">Try VulkanMod</a></li>
+    <li><a href="#crash">When the game crashes</a></li>
+    <li><a href="#keys">Keyboard</a></li>
+    <li><a href="#remove">Remove NorthstarClient</a></li>
+    <li><a href="#support">Support</a></li>
+    <li><a href="#source">Source code</a></li>
+  </ul></nav>
 
   <h2 id="start">Start</h2>
   <p>NorthstarClient comes as a zip file. Unpack it anywhere and run <code>NorthstarClient.exe</code>. There is no installer. Your profiles are stored in <code>%LOCALAPPDATA%\Northstar</code>.</p>
@@ -27,6 +45,12 @@
 
   <h2 id="profiles">Create a profile</h2>
   <p>Choose New profile in the library, then a name, a Minecraft version and, for mods, Fabric or Quilt. To try something risky, duplicate the profile first or use Back up. A backup is always restored as a new profile.</p>
+
+  <h2 id="import">Import from another launcher</h2>
+  <p>Close Minecraft in the other launcher, then choose Import in the library. Tick the instances you want. If yours is not listed, choose its folder. Everything is copied, so it takes disk space, and the other launcher keeps working. Its accounts, logs and caches stay behind. Known cheat clients are left out, and mods that look like one arrive switched off. The Overview tab is a good place to look afterwards.</p>
+
+  <h2 id="jump">Jump back in</h2>
+  <p>The Overview tab lists the worlds and servers of a profile. Click one, and Minecraft starts and goes straight there. This needs Minecraft 1.20 or newer. New servers appear once you have added them to the list in Minecraft's Multiplayer screen.</p>
 
   <h2 id="mods">Add and remove mods</h2>
   <ul>
@@ -41,9 +65,13 @@
   <p>Minecraft can't load or unload mods while it runs. They are marked as pending. Choose Restart now when it suits you: the game closes, your changes are put in place, and it starts again in the same world or on the same server. Keep the launcher open for this. Resource packs are different: choose Use now, and Minecraft reloads them.</p>
 
   <h2 id="stars">See further</h2>
-<p>For Fabric on Minecraft 26.4, 26.3 or 1.21.11, switch on See the stars in the profile's settings, or at the top right of Minecraft's Options. Your own worlds then show up to 64 chunks instead of 32. The launcher raises the memory limit to 8 GB for this. Land you have not been to takes a few minutes to appear, and the game gets slower. Sodium helps. On a server, the server decides how far you see.</p>
-<p>With Keep visited land in view, also at the top of Minecraft's Options, land you have been to on a server stays in view until you leave. It looks as you last saw it. Some servers may not allow this, so read their rules first.</p>
-<h2 id="vulkan">Try VulkanMod</h2>
+  <p>For Fabric on Minecraft 26.4, 26.3 or 1.21.11, switch on See the stars in the profile's settings, or at the top right of Minecraft's Options. Your own worlds then show up to 64 chunks instead of 32. The launcher raises the memory limit to 8 GB for this. Land you have not been to takes a few minutes to appear, and the game gets slower. Sodium helps. On a server, the server decides how far you see.</p>
+  <p>With Keep visited land in view, also at the top of Minecraft's Options, land you have been to on a server stays in view until you leave. It looks as you last saw it. Some servers may not allow this, so read their rules first.</p>
+
+  <h2 id="discord">Discord status</h2>
+  <p>While a game runs, Discord on this computer shows that you are playing NorthstarClient. It never says which world or server you are on. You can switch it off under Settings, Privacy.</p>
+
+  <h2 id="vulkan">Try VulkanMod</h2>
   <p>Open Performance and select a Fabric profile. If your graphics card and a matching release allow it, you can review the change and switch. If the game doesn't start, choose Go back to the previous renderer.</p>
 
   <h2 id="crash">When the game crashes</h2>

@@ -5,6 +5,7 @@ pub mod backend;
 mod dialogs;
 mod discover;
 mod downloads;
+pub mod elsewhere_view;
 mod library;
 pub mod live;
 mod performance;
@@ -27,6 +28,7 @@ use northstar_core::modconfig::ConfigFile;
 use northstar_core::mojang::{JavaReq, Manifest};
 use northstar_core::profile::{self, Profile};
 use northstar_core::settings::{AfterLaunch, Contrast, Motion, Settings};
+use northstar_core::spots::{self, Spot};
 use northstar_core::updates::Release;
 use northstar_core::{Error, launch, logging, paths, sys};
 use std::collections::{HashMap, HashSet};
@@ -68,6 +70,8 @@ pub struct Details {
     pub picked: HashSet<Uuid>,
     pub draft: Option<Profile>,
     pub text_edits: HashMap<String, String>,
+    /// Show every world and server instead of the first few.
+    pub all_spots: bool,
     /// Height of each content row, so that rows outside the view need no drawing.
     pub heights: HashMap<Uuid, f32>,
 }
@@ -93,6 +97,10 @@ pub struct App {
     pub pending: HashMap<Uuid, northstar_core::pending::Queue>,
     pub rescue: HashMap<Uuid, northstar_core::rescue::View>,
     pub allowed_mods: Vec<northstar_core::guard::Allowed>,
+    /// Worlds and servers, and whether the version can start right in one.
+    pub spots: HashMap<Uuid, (Vec<Spot>, bool)>,
+    /// Filter of the library, which appears once there are many profiles.
+    pub find_profile: String,
     pub details: Details,
     pub discover: discover::Discover,
     pub settings_view: settings_view::View,
@@ -128,7 +136,7 @@ impl App {
         let mut a = App {
             be, rx, pal: theme::NIGHT, styled: None, system: (sys::high_contrast(), sys::reduced_motion(), Instant::now()), settings, accounts, profiles,
             screen: Screen::Library, tab: Tab::Overview, dialog: None, manifest: Load::Busy, loaders: HashMap::new(), javas: None, java_reqs: HashMap::new(), content: HashMap::new(), pending: HashMap::new(),
-            rescue: HashMap::new(), allowed_mods: vec![], details: Details::default(), discover: Default::default(), settings_view: Default::default(), performance: Default::default(), access: Default::default(), renderers: HashMap::new(), usage: None, backups: None, running: HashMap::new(), last_poll: None, crash: None, crash_report: None, code: None, sign_in_job: None, sign_in_error: None,
+            rescue: HashMap::new(), allowed_mods: vec![], spots: HashMap::new(), find_profile: String::new(), details: Details::default(), discover: Default::default(), settings_view: Default::default(), performance: Default::default(), access: Default::default(), renderers: HashMap::new(), usage: None, backups: None, running: HashMap::new(), last_poll: None, crash: None, crash_report: None, code: None, sign_in_job: None, sign_in_error: None,
             release: None, images: HashMap::new(), toasts: vec![], jobs: vec![], known_jobs: HashSet::new(), focus_search: false,
         };
         for w in warning.into_iter().chain(w2).chain(bad) { a.toast(false, w); }
@@ -192,12 +200,14 @@ impl App {
         if let std::collections::hash_map::Entry::Vacant(e) = self.loaders.entry(key) { e.insert(Load::Busy); self.be.load_loaders(k, game.into()); }
     }
     pub fn launch(&mut self, id: Uuid) { self.start(id, false, false) }
-    pub(crate) fn start(&mut self, id: Uuid, safe: bool, backup: bool) {
+    pub(crate) fn start(&mut self, id: Uuid, safe: bool, backup: bool) { self.start_in(id, safe, backup, None) }
+    /// Start a profile, and go straight to a world or server if one is given.
+    pub(crate) fn start_in(&mut self, id: Uuid, safe: bool, backup: bool, place: Option<launch::Place>) {
         let Some(p) = self.profile(id).cloned() else { return };
         if self.job_for(id).is_some() || self.running.contains_key(&id) { return; }
         match self.accounts.current() {
             None => self.dialog = Some(Dialog::SignInFirst(id)),
-            Some(a) => { let u = a.uuid.clone(); self.be.launch(p, Some(u), self.settings.client_id(), self.play_with(safe, backup)); }
+            Some(a) => { let u = a.uuid.clone(); self.be.launch_at(p, (Some(u), self.settings.client_id(), self.play_with(safe, backup)), place); }
         }
     }
     pub fn start_sign_in(&mut self) {
@@ -212,6 +222,20 @@ impl App {
         self.images.insert(key.into(), None);
         self.be.load_image(key.into());
         None
+    }
+    /// The picture of a world or server.
+    pub fn spot_image(&mut self, i: &spots::Icon) -> Option<TextureHandle> {
+        match i {
+            spots::Icon::None => None,
+            spots::Icon::File(f) => self.image(&f.to_string_lossy()),
+            spots::Icon::Png(b) => {
+                let key = format!("server:{:x}", { use std::hash::{DefaultHasher, Hash, Hasher}; let mut h = DefaultHasher::new(); b.hash(&mut h); h.finish() });
+                if let Some(i) = self.images.get(&key) { return i.clone(); }
+                self.images.insert(key.clone(), None);
+                self.be.load_png(key, b.clone());
+                None
+            }
+        }
     }
     pub fn wants_focus(&mut self) -> bool { std::mem::take(&mut self.focus_search) }
 
@@ -231,6 +255,7 @@ impl App {
                 Msg::Benchmarks(id, v, ok) => self.performance.runs = Some((id, v, ok)),
                 Msg::Plan(seq, r) => if let Some(Dialog::Plan(d)) = &mut self.dialog { if d.seq == seq { d.plan = Load::from(r); } },
                 Msg::Content(id, r) => { self.content.insert(id, Load::from(r)); self.note_renderer(id); }
+                Msg::Spots(id, v, ok) => { self.spots.insert(id, (v, ok)); }
                 Msg::Pending(id, q) => { self.pending.insert(id, q); }
                 Msg::Applied(id, o) => self.applied(id, o),
                 Msg::Updates(id, r) => if self.details.id == Some(id) { self.details.checking = false; self.details.updates = Some(r); },
@@ -268,6 +293,8 @@ impl App {
                 Msg::ProfilesChanged => { self.profiles = profile::load_all(&self.be.paths).0; if self.screen == Screen::Profile && self.details.id.is_some_and(|i| self.profile(i).is_none()) { self.screen = Screen::Library; } }
                 Msg::Local(r) => match r { Ok(l) => self.dialog = Some(Dialog::Local(Box::new(l))), Err(e) => self.dialog = Some(Dialog::Refused(e)) },
                 Msg::Pack(r) => match r { Ok(v) => { self.be.check_pack(v.clone()); self.dialog = Some(Dialog::Import(Box::new(rescue_view::ImportDraft::new(v)))) } Err(e) => self.dialog = Some(Dialog::Refused(e)) },
+                Msg::Elsewhere(picked, r) => self.elsewhere(picked, r),
+                Msg::Brought(name, notes) => self.brought(name, notes),
                 Msg::Picked(w, f) => self.picked(w, f),
                 Msg::Image(k, i) => { let t = i.map(|i| ctx.load_texture(&k, i, Default::default())); self.images.insert(k, t); }
                 Msg::Access(r, saved) => self.access.receive(r, saved),
@@ -283,6 +310,7 @@ impl App {
             Pick::PresentMon(id, run) => if let Some(p) = self.profile(id).cloned() { self.be.import_frames(p, run, f); },
             Pick::SaveReport => if let Some(t) = &self.crash_report { let r = paths::atomic_write(&f, t.as_bytes()); if self.report(r).is_some() { self.toast(true, "The crash summary was saved. It was not sent anywhere."); } },
             Pick::Modpack => self.be.inspect_pack(f),
+            Pick::Instance => self.be.look_elsewhere(f),
             Pick::JavaFolder(id) => match northstar_core::java::inspect_selected(&f) {
                 Ok(j) => {
                     if let Some(d) = self.details.draft.as_mut().filter(|d| d.id == id) { d.java = northstar_core::java::JavaChoice::Custom(j.home.clone()); }
@@ -446,6 +474,7 @@ impl eframe::App for App {
             egui::Panel::bottom("activity").resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(p.panel).inner_margin(egui::Margin::symmetric(20, 8))).show(ui, |ui| self.activity(ui));
         }
         egui::CentralPanel::default().frame(egui::Frame::new().fill(p.sky).inner_margin(egui::Margin { left: 26, right: 14, top: 22, bottom: 0 })).show(ui, |ui| {
+            night_sky(ui.painter(), ui.max_rect().expand2(egui::vec2(26.0, 22.0)), &p, matches!(self.screen, Screen::Library | Screen::Downloads));
             // On very wide windows the content stays centred at a readable width.
             let all = ui.available_rect_before_wrap();
             let r = egui::Rect::from_center_size(all.center(), egui::vec2(all.width().min(1240.0), all.height()));

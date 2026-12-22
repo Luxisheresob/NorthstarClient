@@ -5,13 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; media-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>NorthstarClient, a Minecraft Java launcher for Windows</title>
-<meta name="description" content="NorthstarClient is an independent Minecraft Java launcher for Windows. Separate profiles, game versions, mods and resource packs, optional VulkanMod, and a clear list of every change before it happens.">
+<title>NorthstarClient, a free Minecraft Java launcher for Windows</title>
+<meta name="description" content="Northstar Client is a free, open-source Minecraft Java launcher for Windows. Bring your instances from Modrinth, Prism or OneClient, jump straight into a world or server, and see every mod change before it happens.">
 <meta name="theme-color" content="#090d1f">
+<link rel="canonical" href="https://northstarclient.web.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NorthstarClient">
+<meta property="og:title" content="NorthstarClient, a free Minecraft Java launcher for Windows">
+<meta property="og:description" content="Every world in its own orbit. Bring your instances over, jump straight into a world or server, and see every mod change before it happens.">
+<meta property="og:url" content="https://northstarclient.web.app/">
+<meta property="og:image" content="https://northstarclient.web.app/img/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name NorthstarClient beside the launcher's library, in front of a night sky">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="sky.js" defer></script>
 <script src="film.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"NorthstarClient","alternateName":"Northstar Client","applicationCategory":"GameApplication","operatingSystem":"Windows 10, Windows 11","url":"https://northstarclient.web.app/","license":"https://opensource.org/license/mit","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -21,7 +33,7 @@
   <nav aria-label="Main">
     <a href="#features">Features</a>
     <a class="extra" href="#safety">Privacy and safety</a>
-    <a class="extra" href="#requirements">Requirements</a>
+    <a class="extra" href="#questions">Questions</a>
     <a href="#release">Release notes</a>
     <a href="guide.html">Documentation</a>
   </nav>
@@ -62,7 +74,7 @@
       <img class="logo" src="star.svg" alt="" width="72" height="72">
       <h1 id="title">NorthstarClient</h1>
       <p class="tagline">Every world in its own orbit.</p>
-      <p class="lead">A Minecraft Java launcher for Windows. It keeps your profiles, game versions, mods and resource packs apart, and shows you each change before it makes it.</p>
+      <p class="lead">A free Minecraft Java launcher for Windows. It keeps versions, mods and worlds apart, and shows you each change before it makes it.</p>
       <div class="get">
         <!-- download:start (written by tools/site.ps1) -->
     <a class="download" href="https://github.com/Luxisheresob/NorthstarClient/releases/download/v0.5.0/NorthstarClient-0.5.0-windows-x64.zip">Download for Windows</a>
@@ -85,65 +97,93 @@
   </div>
 </section>
 
-<section class="entry" id="features" aria-labelledby="f1">
-  <h2 id="f1">Profiles that never get in each other's way</h2>
-  <div>
-    <p>Each profile is its own installation, with its own Minecraft version, mods, resource packs, settings and worlds. Keep an old version for one world and the newest for another. Trying out a modpack can't break the world you share with friends.</p>
-    <p>You can duplicate a profile, back it up, restore it as a new one, and move it to another computer with a <code>.mrpack</code> file. NorthstarClient finds the right Java for each version, or downloads Mojang's own build into its folder. It never changes the Java of your computer.</p>
-    <figure class="shot"><a href="img/profile.webp"><img src="img/profile.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Mods tab of one profile, with a switch for each mod and tabs for packs, shaders, settings, files and logs."></a><figcaption>The mods of one profile. Switching one off here changes nothing elsewhere. All pictures on this page come from NorthstarClient itself, with example profiles and example mods.</figcaption></figure>
+<section class="wide-shot" id="features" aria-labelledby="f1">
+  <div class="say">
+    <h2 id="f1">Click a world, and you're in it</h2>
+    <div>
+      <p>Every profile opens on the worlds and servers you play, the last one first. One click starts Minecraft and goes straight there, past the menus. It works from Minecraft 1.20 on.</p>
+      <p>Each profile is its own installation, with its own version, mods, packs, settings and worlds. Trying out a modpack can't break the world you share with friends.</p>
+    </div>
   </div>
+  <figure class="shot"><a href="img/overview.webp"><img src="img/overview.webp" width="1770" height="1140" loading="lazy" decoding="async" alt="A profile's Overview tab. Under Jump back in are four worlds and two servers with their pictures. Below them are the versions, mods and settings of the profile, and its newest screenshots."></a><figcaption>One profile at a glance. The pictures of the launcher on this page come from NorthstarClient itself, with example profiles, worlds and mods.</figcaption></figure>
 </section>
 
-<section class="entry" aria-labelledby="f2">
-  <h2 id="f2">Mods from two places, checked before they land</h2>
-  <div>
-    <p>Browse mods, resource packs and shaders on <strong>Modrinth</strong>, or the <strong>OneClient Curated</strong> collection, a public community list whose mods are installed from Modrinth. Tick as many as you like, across searches and pages, and install them together.</p>
-    <p>First you see the whole list: files, sizes, licences, and the mods they depend on. Items that don't fit your Minecraft version stay out, with the reason. Checksums are compared, and if one download fails, none of them is installed.</p>
-    <p>NorthstarClient is not affiliated with or endorsed by OneClient or Modrinth.</p>
-    <figure class="shot"><a href="img/discover.webp"><img src="img/discover.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Discover page with several mods selected, and buttons to show, download or clear the selection."></a><figcaption>A selection from both sources, ready to review.</figcaption></figure>
-  </div>
+<section class="pair" aria-label="Moving in">
+  <article aria-labelledby="f2">
+    <h2 id="f2">Bring everything from your old launcher</h2>
+    <p>NorthstarClient finds your instances in the Modrinth App, Prism Launcher, OneClient, ATLauncher and others. It copies mods, configs, key binds, packs, servers and worlds, and leaves the originals as they are.</p>
+    <p>Fabric, Quilt and unmodded instances can be imported. Forge and NeoForge are not supported yet.</p>
+    <figure class="shot"><a href="img/import.webp"><img src="img/import.webp" width="1770" height="1140" loading="lazy" decoding="async" alt="The Import window with three instances from Prism Launcher. One is ticked, and its worlds will be copied too."></a></figure>
+  </article>
+  <article aria-labelledby="f3">
+    <h2 id="f3">Mods, checked before they land</h2>
+    <p>Browse <strong>Modrinth</strong> or the public <strong>OneClient Curated</strong> list, tick what you like, and install it together. First you see every file, its size and what it depends on.</p>
+    <p>What doesn't fit your version stays out, with the reason. If one download fails, none is installed. NorthstarClient is not affiliated with Modrinth or OneClient.</p>
+    <figure class="shot"><a href="img/discover.webp"><img src="img/discover.webp" width="1770" height="1140" loading="lazy" decoding="async" alt="The Discover page with two mods ticked and the buttons Show selected, Download selected and Clear selection."></a></figure>
+  </article>
 </section>
 
-<section class="entry" aria-labelledby="f3">
-  <h2 id="f3">Vulkan, if your computer can do it</h2>
-  <div>
-    <p>Every profile has its own performance settings: a memory limit, graphics presets you can read before you apply them, and the choice of renderer. Presets change settings. They don't promise a certain frame rate.</p>
-    <p>VulkanMod is an optional, experimental mod by an independent author that replaces Minecraft's renderer. NorthstarClient first checks your graphics card, your Minecraft version, the loader and known conflicts, and offers it only if a matching release exists.</p>
-    <p><strong>Some mods may not work with Vulkan</strong>, above all shader packs and mods that draw with OpenGL directly. Mods that nobody has tried with it are marked as not verified. The game may run faster or slower. Your earlier mod list is kept, so one click takes you back.</p>
-    <figure class="shot"><a href="img/performance.webp"><img src="img/performance.webp" width="1180" height="760" loading="lazy" decoding="async" alt="The Performance page with the VulkanMod checks: two passed, and two warnings, one for the graphics card and one for a mod that is not verified."></a><figcaption>The checks for one profile. Two have passed, two need your attention.</figcaption></figure>
+<section class="wide-shot" aria-labelledby="f4">
+  <div class="say">
+    <h2 id="f4">A night sky behind the menu</h2>
+    <div>
+      <p>Minecraft's menus get a sky of our own, in 4K. It sways slowly while the stars flare, and the buttons match. One button on the title screen swaps back to the normal look, and each profile remembers your choice.</p>
+      <p>It works with Fabric on Minecraft 26.4, 26.3 and 1.21.11 so far.</p>
+    </div>
   </div>
+  <figure class="shot"><a href="img/menu.webp"><img src="img/menu.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Minecraft's title screen in front of a night sky. A path of bright stars leads up to a large golden star. A button at the top right says Menu: NorthstarClient."></a><figcaption>The title screen of Minecraft 26.4, started in demo mode.</figcaption></figure>
 </section>
 
-<section class="entry" aria-labelledby="f7">
-  <h2 id="f7">A night sky behind the menu</h2>
-  <div>
-    <p>Start Minecraft from NorthstarClient and its menus get a night sky of our own, in 4K. It sways slowly while the stars flare. The buttons match it, with small stars inside and a golden glow under your mouse. Nothing changes while you play.</p>
-    <p>Prefer the normal look? One button on the title screen swaps back, and each profile remembers your choice. It works with Fabric on Minecraft 26.4, 26.3 and 1.21.11 so far.</p>
-    <figure class="shot"><a href="img/menu.webp"><img src="img/menu.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Minecraft's title screen in front of a night sky. A path of bright stars leads up to a large golden star. A button at the top right says Menu: NorthstarClient."></a><figcaption>The title screen of Minecraft 26.4, started in demo mode.</figcaption></figure>
-  </div>
+<section class="pair" aria-label="While you play">
+  <article aria-labelledby="f5">
+    <h2 id="f5">Pick mods without leaving the game</h2>
+    <p>Switch on the in-game mod screen, and the pause menu gets a Mods button. New mods are downloaded and checked while your world stays open, then <strong>wait until you restart</strong>. Minecraft can't safely load them while it runs.</p>
+    <p>One button restarts the game with your changes and returns you to the same world or server. It needs Fabric on Minecraft 26.4, 26.3 or 1.21.11.</p>
+    <figure class="shot"><a href="img/ingame.webp"><img src="img/ingame.webp" width="1280" height="720" loading="lazy" decoding="async" alt="The mod screen inside Minecraft. On the right, a list of five pending changes: four mods to add and one to remove, each marked Pending restart."></a></figure>
+  </article>
+  <article aria-labelledby="f6">
+    <h2 id="f6">Vulkan, if your computer can do it</h2>
+    <p>VulkanMod is an optional, experimental mod by an independent author that replaces Minecraft's renderer. NorthstarClient checks your graphics card, version and mods before it offers it.</p>
+    <p><strong>Some mods may not work with Vulkan</strong>, above all shader packs. The game may run faster or slower. One click takes you back.</p>
+    <figure class="shot"><a href="img/performance.webp"><img src="img/performance.webp" width="1770" height="1140" loading="lazy" decoding="async" alt="The Performance page with the VulkanMod checks, some passed and some with a warning."></a></figure>
+  </article>
 </section>
 
-<section class="entry" aria-labelledby="f4">
-  <h2 id="f4">Change your mods without leaving the game</h2>
-  <div>
-    <p>Switch on the in-game mod screen for a profile, and a Mods button appears in the pause menu and on the title screen. Search both sources, read the details, and pick what you want to add or remove while your world stays open.</p>
-    <p>Minecraft can't safely load or unload mods while it runs, and NorthstarClient doesn't pretend it can. New mods are downloaded and checked right away, then <strong>wait in a queue until you restart</strong>. Removals wait too. One button restarts the game with your changes and takes you back to the same world or server. If one step fails, the old files are put back. Resource packs can be used at once.</p>
-    <p>The screen works with Fabric on Minecraft 26.4, 26.3 and 1.21.11 so far. With every other version, the launcher window keeps the same queue while you play. It only ever changes your own profile, never a server.</p>
-    <figure class="shot"><a href="img/ingame.webp"><img src="img/ingame.webp" width="1280" height="720" loading="lazy" decoding="async" alt="The mod screen inside Minecraft. On the right, a list of five pending changes: four mods to add and one to remove, each marked Pending restart."></a><figcaption>The mod screen in Minecraft 26.3, with four mods to add and one to remove after the next restart.</figcaption></figure>
+<section class="wide-shot" id="safety" aria-labelledby="f7">
+  <div class="say">
+    <h2 id="f7">Your data stays here, and mistakes can be undone</h2>
+    <div>
+      <p>There are no analytics, no telemetry and no crash uploads. You sign in on Microsoft's website, so the launcher never sees your password. One page lists every service it can contact, with a switch for each optional one. <a href="privacy.html">Read the privacy information</a></p>
+    </div>
   </div>
+  <dl class="nets">
+    <div><dt>Restore points</dt><dd>The profile is kept as it was before mods change. If the next start fails, one click brings it back.</dd></div>
+    <div><dt>Safe Mode</dt><dd>Starts a profile once without its mods. A review then helps you find the one that causes trouble.</dd></div>
+    <div><dt>No cheat clients</dt><dd>Known ones are not installed or started. New or disguised ones can be missed, so a clean check does not prove that a mod is harmless.</dd></div>
+  </dl>
+  <figure class="shot"><a href="img/privacy.webp"><img src="img/privacy.webp" width="1770" height="1140" loading="lazy" decoding="async" alt="Privacy settings with a switch, the contacted servers and the data sent for each service."></a><figcaption>Every service, with its servers and what they receive.</figcaption></figure>
 </section>
 
-<section class="entry" id="safety" aria-labelledby="f5">
-  <h2 id="f5">Your data stays here, and mistakes can be undone</h2>
-  <div>
-    <p>NorthstarClient has no analytics, no telemetry and no crash uploads. One page lists every service it can contact, what is sent, and a switch for each optional one. A single button turns them all off.</p>
-    <p>You sign in on Microsoft's website, and the launcher never sees your password. The sign-in is kept in Windows Credential Manager. Logs hide names, addresses and tokens before you copy them.</p>
-    <p>Before mods change, NorthstarClient keeps a restore point. If the next start fails, one click brings the profile back, and Safe Mode starts it once without its mods. Known cheat clients are not installed or started. New or disguised ones can still be missed, so a clean check does not prove that a mod is harmless.</p>
-    <p><a href="privacy.html">Read the privacy information</a></p>
-    <figure class="shot"><a href="img/privacy.webp"><img src="img/privacy.webp" width="1180" height="760" loading="lazy" decoding="async" alt="Privacy settings with a switch, the contacted servers and the data sent for each service."></a><figcaption>Every service, with its servers and what they receive.</figcaption></figure>
-  </div>
+<section class="entry solid" id="start" aria-labelledby="st">
+  <h2 id="st">Playing in three steps</h2>
+  <ol class="steps">
+    <li><strong>Unpack the download</strong> anywhere and run <code>NorthstarClient.exe</code>. There is no installer.</li>
+    <li><strong>Sign in with Microsoft.</strong> The launcher shows a short code, and you enter it on Microsoft's website.</li>
+    <li><strong>Create a profile, or import one</strong> from your old launcher, and press Play. The right Java is found or downloaded for you.</li>
+  </ol>
 </section>
 
+<section class="entry solid" id="questions" aria-labelledby="qu">
+  <h2 id="qu">Questions</h2>
+  <div class="ask">
+    <details><summary>Is it free?</summary><p>Yes. It is open source under the MIT licence, and there is nothing to buy. You need your own copy of Minecraft: Java Edition.</p></details>
+    <details><summary>Why does Windows warn me?</summary><p>The program is not signed yet, so Windows doesn't know its publisher. We have applied for a free signature for open-source programs. Until then, download it only from this page or our GitHub project, and compare the <a href="#release">checksum</a>.</p></details>
+    <details><summary>Does importing change my old launcher?</summary><p>No. Its files are only read, and its accounts are never looked at. You can keep using both.</p></details>
+    <details><summary>Can I use it on servers?</summary><p>It starts normal Minecraft and contains no cheats. Two options reach further than the normal game: the switch that keeps visited land in view, and mods you add yourself. Read the server's rules before you use them there.</p></details>
+    <details><summary>Will I get more frames per second?</summary><p>We don't promise that. The graphics presets and performance mods can help, but it depends on your computer.</p></details>
+    <details><summary>Does it run on a Mac or Linux, or with Forge?</summary><p>Not yet. It is made for Windows 10 and 11, with Fabric, Quilt or no mod loader.</p></details>
+  </div>
+</section>
 <section class="entry solid" id="requirements" aria-labelledby="req">
   <h2 id="req">What you need</h2>
   <table class="facts plain"><tbody>
@@ -172,17 +212,23 @@
       <tr><th scope="row">SHA-256</th><td><code>213c47ac0b1e2c8bdda4deb293c87e9179cc3f25bd22fcd4f05383e3a5613175</code></td></tr>
       <!-- facts:end -->
     </tbody></table>
+    <h3>New in 0.5.1</h3>
+    <ul>
+      <li>Jump back in: every profile lists its worlds and servers, and one click starts Minecraft right there. The library has the same button for the last one.</li>
+      <li>Bring your instances over from the Modrinth App, Prism Launcher, OneClient and other launchers: mods, configs, options, packs, servers and worlds are copied, and the originals stay as they are. Fabric, Quilt and unmodded instances.</li>
+      <li>A Discord status: "Playing NorthstarClient" in your profile while a game runs. It is on at first, and you can switch it off under Settings, Privacy. It never says which world or server you are on.</li>
+      <li>A new look, a midnight sky as in the game's menu. The Overview tab shows more at once, with your newest screenshots.</li>
+      <li>The library puts the profile you played last on top, and can be filtered once you have more than six.</li>
+    </ul>
     <h3>New in 0.5</h3>
     <ul>
-      <li>Restore points. NorthstarClient keeps the profile as it was before mods change. If the next start fails, one click brings it back.</li>
-      <li>Safe Mode starts a profile once without its mods, and a review helps you find the one that causes trouble.</li>
+      <li>Restore points, Safe Mode, and a review that helps you find the mod that causes trouble.</li>
       <li>Profiles can be moved to another computer with their settings and lists. An import is checked and explained before anything is created.</li>
       <li>One button restarts Minecraft with the mods you picked while playing, and goes back to the same world or server.</li>
       <li>See the stars: your own worlds up to 64 chunks away, twice as far as Minecraft allows. It needs 8 GB of memory for the game and costs speed, so it is off until you switch it on. Servers decide themselves how far they send. A second switch keeps land you have visited there in view. Some servers may not allow that, so read their rules first.</li>
       <li>If you want, the launcher tells you about new versions. It accepts only those signed by the project, and never installs anything by itself.</li>
       <li>Known cheat clients are not installed or started, and other programs are kept out of the running game. New or disguised ones can still be missed.</li>
-    </ul>
-    <h3>Not finished</h3>
+    </ul>    <h3>Not finished</h3>
     <ul>
       <li>Signing in and playing on a server worked, but so far with only one account on one computer.</li>
       <li>The benchmark is experimental and has not completed a run with a real game.</li>

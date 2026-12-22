@@ -116,7 +116,41 @@ fn named(h: &Ui, at: &str) { let u = h.unnamed_widgets(); assert!(u.is_empty(), 
 
 fn new(name: &str, v: &str, kind: LoaderKind) -> NewProfile { NewProfile { name: name.into(), game_version: v.into(), snapshot: false, loader: Loader { kind, version: if kind == LoaderKind::Vanilla { String::new() } else { "0.16.9".into() } }, custom_dir: None, memory_mb: 4096, jvm_args: String::new(), window: (1280, 720), fullscreen: false } }
 
-/// Three profiles with mods, a pack, config files, logs and one account.
+/// A made-up blocky landscape, for worlds, servers and screenshots.
+fn land(w: u32, h: u32, seed: u32) -> image::RgbImage {
+    let u = h / 32;
+    let sky = [([32, 40, 96], [214, 132, 108]), ([104, 164, 226], [204, 228, 244]), ([16, 20, 54], [60, 74, 140]), ([120, 150, 190], [246, 214, 160])][seed as usize % 4];
+    let hill = |x: u32, k: f32, a: f32| (a * ((x as f32 * k + seed as f32 * 2.1).sin() + 0.5 * (x as f32 * k * 2.7 + seed as f32).sin())).round() as i32;
+    image::RgbImage::from_fn(w, h, |px, py| {
+        let (x, y) = (px / u, (py / u) as i32);
+        let (far, near) = (17 + hill(x, 0.11, 3.0), 23 + hill(x, 0.17, 2.4));
+        let grain = (x * 7 + y as u32 * 13 + (x * y as u32) % 5) % 4 * 4;
+        let c = if y >= near + 3 { [92, 68, 50] } else if y >= near { [74, 124, 62] } else if y >= far { [58, 92, 92] } else {
+            let (sx, sy) = ((x as i32 - 6 - seed as i32 * 5 % 30).abs(), (y - 6).abs());
+            if sx < 2 && sy < 2 { return image::Rgb([255, 240, 196]); }
+            let t = y as f32 / 20.0;
+            return image::Rgb([0, 1, 2].map(|i| (sky.0[i] as f32 + (sky.1[i] as f32 - sky.0[i] as f32) * t.min(1.0)) as u8));
+        };
+        image::Rgb(c.map(|v: u32| (v + grain) as u8))
+    })
+}
+fn png(i: &image::RgbImage) -> Vec<u8> { let mut b = std::io::Cursor::new(vec![]); i.write_to(&mut b, image::ImageFormat::Png).unwrap(); b.into_inner() }
+/// Minecraft's NBT: a name or text, and an entry.
+fn text(t: &str) -> Vec<u8> { [&(t.len() as u16).to_be_bytes()[..], t.as_bytes()].concat() }
+fn entry(kind: u8, name: &str, body: &[u8]) -> Vec<u8> { [&[kind][..], &text(name), body].concat() }
+fn world(game: &std::path::Path, folder: &str, name: &str, played: i64, seed: u32) {
+    let d = game.join("saves").join(folder);
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("level.dat"), [entry(10, "", &[]), entry(10, "Data", &[]), entry(8, "LevelName", &text(name)), entry(4, "LastPlayed", &(played * 1000).to_be_bytes()), vec![0, 0]].concat()).unwrap();
+    std::fs::write(d.join("icon.png"), png(&land(64, 64, seed))).unwrap();
+}
+fn servers(game: &std::path::Path, list: &[(&str, &str, Option<u32>)]) {
+    use base64::Engine;
+    let all: Vec<u8> = list.iter().flat_map(|(n, at, i)| [entry(8, "name", &text(n)), entry(8, "ip", &text(at)), i.map(|s| entry(8, "icon", &text(&base64::engine::general_purpose::STANDARD.encode(png(&land(64, 64, s)))))).unwrap_or_default(), vec![0]].concat()).collect();
+    std::fs::write(game.join("servers.dat"), [entry(10, "", &[]), entry(9, "servers", &[&[10][..], &(list.len() as u32).to_be_bytes(), &all].concat()), vec![0]].concat()).unwrap();
+}
+
+/// Three profiles with mods, a pack, worlds, a server, config files, logs and one account.
 fn furnish(t: &Temp) -> uuid::Uuid {
     let p = t.paths();
     let mut all = vec![];
@@ -132,6 +166,12 @@ fn furnish(t: &Temp) -> uuid::Uuid {
     std::fs::write(g.join("options.txt"), "version:4189\nrenderDistance:12\nfov:0.0\nkey_key.forward:key.keyboard.w\nkey_key.jump:key.keyboard.w\nresourcePacks:[\"vanilla\",\"file/Woodcut.zip\",\"file/Paper sky.zip\"]\n").unwrap();
     std::fs::write(g.join("config/lantern.toml"), "# How far light reaches, in blocks.\n# Range: 4 ~ 32\nradius = 12\n# Show the light level next to the cursor.\noverlay = false\n\n[colors]\ncampfire = \"warm\"\n").unwrap();
     std::fs::write(g.join("logs/latest.log"), "[12:00:01] [main/INFO]: Loading Minecraft 1.21.4 with Fabric Loader 0.16.9\n[12:00:02] [main/INFO]: --accessToken abcdefghijklmnopqrstuvwxyz0123456789\n[12:00:09] [Render thread/INFO]: Connecting to 203.0.113.9, 25565\n").unwrap();
+    let now = northstar_core::paths::now_unix();
+    world(&g, "New World", "Harbour", now - 7400, 1);
+    world(&g, "Meadow", "Meadow with a name that is far too long for one line of a card", now - 400_000, 2);
+    servers(&g, &[("Saturday server", "play.example.org", Some(3))]);
+    std::fs::create_dir_all(g.join("screenshots")).unwrap();
+    for i in 0..3 { land(640, 360, i + 4).save(g.join(format!("screenshots/2026-12-{}.png", 10 + i))).unwrap(); }
     let mut acc = northstar_core::account::Accounts::default();
     acc.upsert(Account { uuid: "0123456789abcdef0123456789abcdef".into(), name: "Wren_Ashby".into(), added: 0, last_verified: northstar_core::paths::now_unix() - 90_000 });
     acc.save(&p).unwrap();
@@ -214,6 +254,36 @@ fn create_find_install_and_switch_a_mod() {
     h.run_steps(4);
     shot(&mut h, "08-downloads");
     named(&h, "downloads");
+}
+
+#[test]
+fn the_discord_status_is_on_until_it_is_switched_off() {
+    let _turn = turn();
+    let saved = |t: &Temp| -> Settings { serde_json::from_slice(&std::fs::read(t.paths().settings()).unwrap()).unwrap() };
+    for offered in [true, false] {
+        let (t, m) = (Temp::new(), mock());
+        let id = furnish(&t);
+        let mut h = start_with(&t, &m, [1180.0, 760.0], Settings::default(), |h| if offered { h.with_discord("123456789012345678", "northstar-ui-test-") } else { h }, Arc::new(MemorySecrets::default()));
+        loaded(&mut h, id);
+        click(&mut h, Role::Tab, "Settings");
+        click(&mut h, Role::Tab, "Privacy");
+        // A build without an application at Discord does not offer it.
+        assert_eq!(h.query_by_role_and_label(Role::CheckBox, "Discord status").is_some(), offered);
+        if !offered { continue; }
+        assert!(h.state().settings.privacy.discord);
+        h.get_by_label_contains("only the Discord app on this computer").scroll_to_me();
+        h.run_steps(20);
+        shot(&mut h, "32-discord-privacy");
+        in_bounds(&h, "discord");
+        h.get_by_role_and_label(Role::CheckBox, "Discord status").click();
+        h.run_steps(4);
+        assert!(!saved(&t).privacy.discord);
+        h.get_by_role_and_label(Role::CheckBox, "Discord status").click();
+        h.run_steps(4);
+        assert!(saved(&t).privacy.discord);
+        click(&mut h, Role::Button, "Disable all optional services");
+        assert!(!saved(&t).privacy.discord);
+    }
 }
 
 #[test]
@@ -459,6 +529,140 @@ fn picture_for_the_film() {
     loaded(&mut h, id);
     h.run_steps(10);
     shot(&mut h, "film-library");
+}
+
+/// Fuller example profiles for the pictures on the website. `cargo run -p northstar --example site_images` turns them into WebP files.
+#[test]
+#[ignore = "makes pictures for the website"]
+fn pictures_for_the_website() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    let paths = t.paths();
+    let now = northstar_core::paths::now_unix();
+    let mut p = profile::load_all(&paths).0.into_iter().find(|p| p.id == id).unwrap();
+    let g = p.game_dir(&paths);
+    for f in std::fs::read_dir(g.join("mods")).unwrap().flatten() { std::fs::remove_file(f.path()).unwrap(); }
+    for (i, n) in ["Lanternlight", "Quickstack", "Driftwood Core", "Hearthside", "Tidy Chests", "Cloud Shapes", "Footpaths", "Slow Rivers", "Bell Tower"].iter().enumerate() {
+        let k = n.to_lowercase().replace(' ', "");
+        std::fs::write(g.join("mods").join(format!("{k}.jar{}", if i == 5 { ".disabled" } else { "" })), { let mut b = jar(&k, n, ["2.1.0", "1.4.2", "0.9.8"][i % 3]); b.splice(0..0, vec![0u8; 90_000 + i * i * 41_000]); b }).unwrap();
+    }
+    std::fs::remove_dir_all(g.join("saves/Meadow")).unwrap();
+    for (f, n, ago, s) in [("Island", "Long island", 190_000, 2), ("Winter", "Winter keep", 900_000, 0), ("Tests", "Redstone tests", 2_000_000, 5)] { world(&g, f, n, now - ago, s); }
+    servers(&g, &[("Saturday server", "play.example.org", Some(3)), ("Quiet builders", "build.example.org", Some(6))]);
+    northstar_core::spots::remember(&paths, id, &northstar_core::launch::Place::Server("play.example.org".into())).unwrap();
+    std::fs::write(paths.profile(id).join("joined.json"), json!({"play.example.org": now - 90_000}).to_string()).unwrap();
+    land(640, 360, 7).save(g.join("screenshots/2026-12-14.png")).unwrap();
+    p.last_played = Some(now - 7300);
+    profile::save(&paths, &p).unwrap();
+    let mut n = 0;
+    for x in profile::load_all(&paths).0.into_iter().filter(|x| x.id != id) { n += 1; profile::save(&paths, &profile::Profile { last_played: Some(now - 200_000 * n), play_seconds: 9_000 * n as u64, ..x }).unwrap(); }
+    let settings = Settings { selected_profile: Some(id), msa_client_id: "01234567-89ab-cdef-0123-456789abcdef".into(), ..Default::default() };
+    let privacy = Arc::new(RwLock::new(settings.privacy.clone()));
+    let (be, rx) = Backend::new(t.paths(), Http::with_mock(privacy.clone(), m.base.clone()), privacy, Arc::new(MemorySecrets::default()));
+    let home = t.0.join("roaming");
+    let write = |f: &str, b: &[u8]| { let f = home.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, b).unwrap(); };
+    for (d, n, mods) in [("a", "Harbour town", 14), ("b", "Autumn pack", 38), ("c", "Snapshot corner", 0)] {
+        write(&format!("PrismLauncher/instances/{d}/instance.cfg"), format!("name={n}\n").as_bytes());
+        write(&format!("PrismLauncher/instances/{d}/mmc-pack.json"), json!({"components": [{"uid": "net.minecraft", "version": GAME}, {"uid": "net.fabricmc.fabric-loader", "version": "0.16.9"}]}).to_string().as_bytes());
+        write(&format!("PrismLauncher/instances/{d}/minecraft/options.txt"), b"renderDistance:9\n");
+        write(&format!("PrismLauncher/instances/{d}/minecraft/saves/Bay/level.dat"), &[0; 9_000_000]);
+        for i in 0..mods { write(&format!("PrismLauncher/instances/{d}/minecraft/mods/m{i}.jar"), &[7; 90_000]); }
+    }
+    *be.appdata.lock().unwrap() = Some(home);
+    let mut h: Ui = Harness::builder().with_size([1180.0, 760.0]).with_pixels_per_point(1.5).with_max_steps(40).wgpu().build_eframe(move |cc| App::new(&cc.egui_ctx, be, rx, settings, None));
+    loaded(&mut h, id);
+    // The real game files are not here, so the check for Java is answered by hand.
+    h.state_mut().java_reqs.insert(GAME.into(), northstar_ui::Load::Ready(northstar_core::mojang::JavaReq { component: "java-runtime-delta".into(), major_version: 21 }));
+    h.state_mut().javas = Some(vec![northstar_core::java::JavaInstall { home: "C:\\Java".into(), major: 21, version: "21.0.7".into(), x64: true, managed: true }]);
+    let settle = |h: &mut Ui| { let t = Instant::now(); while t.elapsed() < Duration::from_millis(900) { h.step(); std::thread::sleep(Duration::from_millis(15)); } };
+    settle(&mut h);
+    shot(&mut h, "site-library");
+    h.state_mut().open_profile(id, Tab::Overview);
+    settle(&mut h);
+    shot(&mut h, "site-overview");
+    h.state_mut().open_profile(id, Tab::Mods);
+    settle(&mut h);
+    shot(&mut h, "site-profile");
+    h.state_mut().screen = Screen::Library;
+    settle(&mut h);
+    click(&mut h, Role::Button, "Import");
+    wait(&mut h, "the list", |h| h.query_by_role_and_label(Role::CheckBox, "Harbour town from Prism Launcher").is_some());
+    click(&mut h, Role::CheckBox, "Harbour town from Prism Launcher");
+    settle(&mut h);
+    shot(&mut h, "site-import");
+    click(&mut h, Role::Button, "Cancel");
+    h.state_mut().go(Screen::Performance);
+    wait_for(&mut h, "Review change");
+    settle(&mut h);
+    shot(&mut h, "site-performance");
+    h.state_mut().screen = Screen::Settings;
+    h.run_steps(3);
+    click(&mut h, Role::Tab, "Privacy");
+    settle(&mut h);
+    shot(&mut h, "site-privacy");
+    // Nothing of the example is in the catalogue yet, so that the pictures show a fresh choice.
+    for f in std::fs::read_dir(g.join("mods")).unwrap().flatten() { std::fs::remove_file(f.path()).unwrap(); }
+    h.state_mut().refresh_content(&p);
+    h.state_mut().go(Screen::Discover);
+    wait_for(&mut h, "57 results");
+    click(&mut h, Role::CheckBox, "Select Lanternlight");
+    click(&mut h, Role::CheckBox, "Select Quickstack");
+    settle(&mut h);
+    shot(&mut h, "site-discover");
+}
+
+/// One click goes back to the last world, and every world and server is listed. Without an account nothing starts.
+#[test]
+fn worlds_and_servers_are_one_click_away() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    northstar_core::account::Accounts::default().save(&t.paths()).unwrap();
+    let g = profile::load_all(&t.paths()).0.into_iter().find(|p| p.id == id).unwrap().game_dir(&t.paths());
+    for i in 0..5 { world(&g, &format!("w{i}"), &format!("Extra {i}"), 1000 + i, i as u32); }
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings { selected_profile: Some(id), ..Default::default() });
+    loaded(&mut h, id);
+    wait_for(&mut h, "Continue “Harbour”");
+    h.state_mut().open_profile(id, Tab::Overview);
+    wait_for(&mut h, "Play in the world Harbour");
+    // The never joined server comes last, behind the button.
+    assert!(h.query_all_by_label("Join the server Saturday server").next().is_none());
+    click(&mut h, Role::Button, "Show all 8");
+    assert!(h.query_all_by_label("Join the server Saturday server").next().is_some());
+    shot(&mut h, "53-jump-back-in");
+    named(&h, "jump back in");
+    click(&mut h, Role::Button, "Play in the world Harbour");
+    wait_for(&mut h, "Sign in to play");
+    assert!(h.state().jobs.is_empty());
+    click(&mut h, Role::Button, "Cancel");
+    // While the game runs, nothing can be started twice.
+    h.state_mut().running.insert(id, Monitor { memory: 2100, since: northstar_core::paths::now_unix(), ..Default::default() });
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Play in the world Harbour").click();
+    h.run_steps(4);
+    assert!(h.state().dialog.is_none());
+}
+
+/// With many profiles, the library can be filtered, and the last one played is first.
+#[test]
+fn many_profiles_can_be_filtered() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    for i in 0..5 { let all = profile::load_all(&t.paths()).0; profile::create(&t.paths(), &all, new(&format!("Extra {i}"), "1.20.1", LoaderKind::Fabric)).unwrap(); }
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings::default());
+    loaded(&mut h, id);
+    let rows = |h: &Ui| h.query_all_by_role(Role::ListItem).map(|n| n.accesskit_node().label().unwrap_or_default().split(',').next().unwrap().to_owned()).collect::<Vec<_>>();
+    assert_eq!((rows(&h).len(), rows(&h)[0].as_str()), (8, "Quiet valley"));
+    h.key_press_modifiers(egui::Modifiers::CTRL, egui::Key::F);
+    h.run_steps(4);
+    assert!(h.get_by_label("Filter profiles").is_focused());
+    h.get_by_label("Filter profiles").type_text("1.8.9");
+    h.run_steps(4);
+    assert_eq!(rows(&h), ["Old times"]);
+    shot(&mut h, "54-filter-profiles");
+    named(&h, "filter profiles");
 }
 
 #[test]
@@ -956,4 +1160,44 @@ fn a_pack_is_checked_before_it_becomes_a_profile() {
     let mut v: Vec<_> = std::fs::read_dir(p.game_dir(&t.paths()).join("mods")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     v.sort();
     assert_eq!(v, ["lantern.jar", "own.jar"]);
+}
+
+#[test]
+fn an_instance_of_another_launcher_becomes_a_profile() {
+    let _turn = turn();
+    let (t, m) = (Temp::new(), mock());
+    let id = furnish(&t);
+    let home = t.0.join("roaming");
+    let write = |f: &str, b: &[u8]| { let f = home.join(f); std::fs::create_dir_all(f.parent().unwrap()).unwrap(); std::fs::write(f, b).unwrap(); };
+    write("PrismLauncher/instances/a/instance.cfg", b"name=Harbour town\nOverrideMemory=true\nMaxMemAlloc=3072\n");
+    write("PrismLauncher/instances/a/mmc-pack.json", json!({"components": [{"uid": "net.minecraft", "version": GAME}, {"uid": "net.fabricmc.fabric-loader", "version": "0.16.9"}]}).to_string().as_bytes());
+    write("PrismLauncher/instances/a/minecraft/mods/lantern.jar", &jar("aaaaaaaa", "Lanternlight", "2.1.0"));
+    write("PrismLauncher/instances/a/minecraft/options.txt", b"renderDistance:9\n");
+    write("PrismLauncher/instances/a/minecraft/saves/Bay/level.dat", &[0; 4_000_000]);
+    write("PrismLauncher/instances/b/mmc-pack.json", json!({"components": [{"uid": "net.minecraft", "version": "1.20.1"}, {"uid": "net.neoforged", "version": "47.1.106"}]}).to_string().as_bytes());
+    write("PrismLauncher/instances/b/minecraft/options.txt", b"x");
+    zip(&home.join("PrismLauncher/instances/a/minecraft/mods/helper.jar"), &[("fabric.mod.json", br#"{"schemaVersion":1,"id":"helper","version":"1","name":"Helper"}"#), ("dev/zprestige/prestige/Main.class", b"x")]);
+    let mut h = start(&t, &m, [1180.0, 760.0], Settings { selected_profile: Some(id), ..Default::default() });
+    *h.state().be.appdata.lock().unwrap() = Some(home);
+    loaded(&mut h, id);
+    click(&mut h, Role::Button, "Import");
+    wait(&mut h, "the list", |h| h.query_by_role_and_label(Role::CheckBox, "Harbour town from Prism Launcher").is_some());
+    click(&mut h, Role::CheckBox, "Harbour town from Prism Launcher");
+    h.run_steps(20);
+    assert!(h.query_all_by_label_contains("needs NeoForge").next().is_some());
+    shot(&mut h, "51-other-launchers");
+    named(&h, "other launchers");
+    h.query_all_by_role_and_label(Role::Button, "Import").last().unwrap().click();
+    h.run_steps(4);
+    wait_for(&mut h, "Imported, with some differences");
+    h.run_steps(20);
+    shot(&mut h, "52-imported");
+    named(&h, "imported");
+    assert!(h.query_all_by_label_contains("Prestige Client").next().is_some());
+    let p = h.state().profiles.iter().find(|p| p.name == "Harbour town").unwrap().clone();
+    assert_eq!((p.memory_mb, p.loader.version.as_str()), (3072, "0.16.9"));
+    let g = p.game_dir(&t.paths());
+    assert!(g.join("mods/lantern.jar").is_file() && !g.join("mods/helper.jar").exists() && g.join("saves/Bay/level.dat").is_file());
+    assert_eq!(std::fs::read_to_string(g.join("options.txt")).unwrap(), "renderDistance:9\n");
+    click(&mut h, Role::Button, "OK");
 }
