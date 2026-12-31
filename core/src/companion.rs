@@ -28,8 +28,8 @@ pub fn unsupported(p: &Profile) -> Option<String> {
     if p.loader.kind != crate::loaders::LoaderKind::Fabric { return Some("This needs a small Fabric mod by NorthstarClient, so the profile has to use Fabric.".into()); }
     jar(&p.game_version).is_none().then(|| format!("This works with Minecraft 26.4, 26.3 and 1.21.11 so far. This profile uses {}.", p.game_version))
 }
-/// Whether the game starts with the mod: for the menu background, the screen, the far view, or the badge (`badges::on`).
-pub fn wanted(p: &Profile, badge: bool) -> bool { (p.menu || p.companion || p.stars || badge) && unsupported(p).is_none() }
+/// Whether the game starts with the mod: for the menu background, the screen, the far view, the practice times, or the badge (`badges::on`).
+pub fn wanted(p: &Profile, badge: bool) -> bool { (p.menu || p.companion || p.stars || p.practice || badge) && unsupported(p).is_none() }
 /// Memory limit in MB for a view of 64 and of 48 chunks ("See the stars"). Every chunk in sight stays in memory. Measured with
 /// `NORTHSTAR_FAR` in `core/examples/live_companion.rs`, with room for mods.
 pub const FAR_MB: u32 = 8192;
@@ -41,6 +41,7 @@ pub fn env(p: &Profile, badge: bool) -> Vec<(String, String)> {
     let mut v = vec![("NORTHSTAR_MODS".into(), if p.companion { "on" } else { "off" }.into()), ("NORTHSTAR_STARS".into(), format!("{} {} {}", if p.stars { "on" } else { "off" }, reach(p.memory_mb), if p.keep_land { "on" } else { "off" }))];
     if p.menu { v.push(("NORTHSTAR_MENU".into(), if p.menu_plain { "minecraft" } else { "northstar" }.into())); }
     if badge { v.push(("NORTHSTAR_BADGE".into(), "on".into())); }
+    if p.practice { v.push(("NORTHSTAR_PRACTICE".into(), "on".into())); }
     v
 }
 /// Put the mod next to the other shared files and return the argument that makes Fabric load it. It is never copied
@@ -334,7 +335,8 @@ mod tests {
         let mut p: Profile = serde_json::from_value(json!({"schema": 1, "id": Uuid::new_v4(), "name": "Old", "game_version": "26.4", "loader": {"kind": "fabric", "version": "0.20.1"}, "memory_mb": 2048})).unwrap();
         let told = |p: &Profile| env(p, false).into_iter().map(|e| format!("{}={}", e.0, e.1)).collect::<Vec<_>>().join(" ");
         assert!(wanted(&p, false));
-        assert_eq!(told(&p), "NORTHSTAR_MODS=off NORTHSTAR_STARS=off 32 off NORTHSTAR_MENU=northstar");
+        assert_eq!(told(&p), "NORTHSTAR_MODS=off NORTHSTAR_STARS=off 32 off NORTHSTAR_MENU=northstar NORTHSTAR_PRACTICE=on");
+        p.practice = false;
         (p.companion, p.menu_plain) = (true, true);
         assert_eq!(told(&p), "NORTHSTAR_MODS=on NORTHSTAR_STARS=off 32 off NORTHSTAR_MENU=minecraft");
         p.menu = false;
@@ -349,6 +351,10 @@ mod tests {
         p.stars = false;
         assert!(!wanted(&p, false), "visited land alone starts nothing");
         assert!(!wanted(&p, false), "without both, the game starts without the mod");
+        p.practice = true;
+        assert!(wanted(&p, false) && told(&p).ends_with(" NORTHSTAR_PRACTICE=on"), "the practice times alone need it too");
+        assert!(!wanted(&crate::rescue::safe(&p), false));
+        p.practice = false;
         assert!(wanted(&p, true) && env(&p, true).contains(&("NORTHSTAR_BADGE".into(), "on".into())), "the badge alone needs it too");
         p.menu = true;
         assert!(!wanted(&crate::rescue::safe(&p), true), "Safe Mode has no mods, ours included");

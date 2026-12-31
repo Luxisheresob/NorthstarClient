@@ -300,6 +300,7 @@ impl App {
             subheading(ui, "In the game");
             self.stars_row(ui, &mut d);
             self.land_row(ui, &mut d);
+            self.practice_row(ui, &mut d);
             self.menu_row(ui, &mut d);
             self.companion_row(ui, &mut d);
 

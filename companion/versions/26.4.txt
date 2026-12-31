@@ -11,6 +11,8 @@ stop.visible = busy; => stop.setVisible(busy);
 GuiGraphicsExtractor;F)V => GuiGraphicsExtractor;)V
 GuiGraphicsExtractor g, float delta, CallbackInfo info => GuiGraphicsExtractor g, CallbackInfo info
 restart.visible = offered; => restart.setVisible(offered);
+GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V => GuiGraphicsExtractor;)V
+GuiGraphicsExtractor g, DeltaTracker time, CallbackInfo info => GuiGraphicsExtractor g, CallbackInfo info
 # Only in the test driver.
 w.visible => w.isVisible()
 new KeyEvent(InputConstants.KEY_TAB, 0, 0) => new KeyEvent(InputConstants.KEY_TAB, 0, 0, false)

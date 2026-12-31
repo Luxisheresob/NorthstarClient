@@ -41,6 +41,9 @@ pub struct Profile {
     #[serde(default)] pub stars: bool,
     /// With it, on servers: land that was visited stays in view.
     #[serde(default)] pub keep_land: bool,
+    /// Time the player's own moves in the game ("Practice times"). On from the start. Saved under a new name, because the
+    /// first test version wrote "off" for everyone.
+    #[serde(default = "yes", rename = "practice_times")] pub practice: bool,
 }
 fn yes() -> bool { true }
 fn default_window() -> (u32, u32) { (1280, 720) }
@@ -108,7 +111,7 @@ pub fn create(paths: &Paths, all: &[Profile], n: NewProfile) -> Result<Profile> 
     let p = Profile {
         schema: 1, id: Uuid::new_v4(), name, game_version: n.game_version, snapshot: n.snapshot, loader: n.loader, custom_dir: n.custom_dir, java: JavaChoice::Auto,
         memory_mb: crate::settings::clamp_memory(n.memory_mb, crate::sys::total_memory_mb()), jvm_args: n.jvm_args, window: n.window, fullscreen: n.fullscreen,
-        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false,
+        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false, practice: true,
     };
     for d in ["mods", "config", "resourcepacks", "screenshots", "logs"] { fs::create_dir_all(p.game_dir(paths).join(d)).map_err(|e| Error::io("Could not create the profile folder", e))?; }
     save(paths, &p)?;

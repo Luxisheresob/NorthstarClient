@@ -1,4 +1,4 @@
-//! Launcher-wide settings. Everything optional is off unless the launcher cannot do its job without it, except the Discord status.
+//! Launcher-wide settings. Everything optional is off unless the launcher cannot do its job without it, except the Discord status and the player badge.
 use crate::error::{Error, Result};
 use crate::sys;
 use serde::{Deserialize, Serialize};
@@ -27,13 +27,15 @@ pub struct Privacy {
     pub update_checks: bool,
     /// Allow requests to the access service, if the build has one. Only used when the player presses a button there.
     pub access: bool,
-    /// Show others on a server that this player uses NorthstarClient, and look up who else does.
+    /// Show others on a server that this player uses NorthstarClient, and look up who else does. On from the start, and the
+    /// player is told. Saved under a new name, because earlier versions wrote "off" for everyone before there was a choice.
+    #[serde(rename = "player_badge")]
     pub badges: bool,
     /// Show "Playing NorthstarClient" in the player's Discord profile, through the Discord app on this computer. On from the start.
     pub discord: bool,
 }
 impl Default for Privacy {
-    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true, badges: false, discord: true } }
+    fn default() -> Self { Privacy { modrinth: true, images: true, auto_mod_updates: false, curated: true, update_checks: false, access: true, badges: true, discord: true } }
 }
 impl Privacy {
     pub fn all_off() -> Self { Privacy { modrinth: false, images: false, auto_mod_updates: false, curated: false, update_checks: false, access: false, badges: false, discord: false } }
@@ -64,7 +66,7 @@ pub struct Settings {
     pub msa_client_id: String,
     pub deferred_update: Option<String>,
     pub selected_profile: Option<uuid::Uuid>,
-    /// The player has answered whether they want the badge.
+    /// The player has seen that the badge is on, or has used its switch.
     pub badge_asked: bool,
     /// The player has answered whether to look for new versions of the launcher.
     pub update_asked: bool,
@@ -91,6 +93,8 @@ impl Settings {
         self.window = (self.window.0.clamp(640, 7680), self.window.1.clamp(480, 4320));
         self.parallel_downloads = self.parallel_downloads.clamp(1, 16);
         self.text_scale = if self.text_scale.is_finite() { self.text_scale.clamp(0.85, 1.6) } else { 1.0 };
+        // Whoever had switched off everything optional before the badge came did not want this either.
+        if !self.badge_asked && (Privacy { badges: false, ..self.privacy.clone() }) == Privacy::all_off() { self.privacy.badges = false; }
         if validate_jvm_args(&self.jvm_args).is_err() { self.jvm_args.clear(); }
     }
 }
@@ -154,9 +158,17 @@ mod tests {
         }
     }
     #[test]
+    fn the_badge_is_on_unless_everything_was_off() {
+        let read = |v: serde_json::Value| { let mut s: Settings = serde_json::from_value(v).unwrap(); s.sanitize(); s.privacy.badges };
+        let off = serde_json::json!({"modrinth": false, "images": false, "auto_mod_updates": false, "curated": false, "update_checks": false, "access": false, "badges": false, "discord": false});
+        assert!(read(serde_json::json!({})) && read(serde_json::json!({"privacy": {"badges": false, "discord": false}})), "nobody could choose before");
+        assert!(!read(serde_json::json!({"privacy": off})), "all of it was switched off");
+        assert!(!read(serde_json::json!({"badge_asked": true, "privacy": {"player_badge": false}})), "a choice is kept");
+    }
+    #[test]
     fn telemetry_is_off_by_default() {
         let p = Privacy::default();
-        assert!(!p.update_checks && !p.auto_mod_updates && !p.badges);
+        assert!(!p.update_checks && !p.auto_mod_updates);
         for s in [crate::net::Service::ModrinthImages, crate::net::Service::CuratedList, crate::net::Service::LauncherUpdates, crate::net::Service::Badges] { assert!(!s.enabled(&Privacy::all_off())); }
     }
 }

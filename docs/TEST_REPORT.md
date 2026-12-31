@@ -1,4 +1,17 @@
-# Test report: NorthstarClient 0.5.4
+# Test report: NorthstarClient 0.5.5
+
+31 December 2026, Windows 11. All 149 automatic tests passed. The games below are real Minecraft with Fabric, in demo mode on a hidden desktop (`NORTHSTAR_PRACTISE` in `core/examples/live_companion.rs`).
+
+| Check | Result |
+|---|---|
+| Practice times: each of the 21 moves done with real items, and the right time, result and reason for a miss noted | Passed in 26.4, 26.3 and 1.21.11 |
+| The practice screen with graphs and table, and the times at the side, in windows of 854x480, 1280x720 and 1920x1080 | Passed. One size for each version, and 854x480 in all three |
+| The same 21 moves and the practice screen together with Fabric API, Sodium 0.8.15, Iris 1.10.8 and ImmediatelyFast 1.14.4 | Passed in 1.21.11 |
+| Times, best times and the chosen key are still there after the game has closed | Passed in 26.4, 26.3 and 1.21.11 |
+
+Not checked: a real server with another player, a crossbow cart that explodes, and spears and tridents, which are not timed.
+
+## NorthstarClient 0.5.4
 
 31 December 2026, Windows 11. All 148 automatic tests passed.
 

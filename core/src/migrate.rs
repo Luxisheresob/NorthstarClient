@@ -427,7 +427,7 @@ pub fn bring(http: &Http, paths: &Paths, all: &[Profile], f: &Found, o: Bring, m
     let p = Profile {
         schema: 1, id: Uuid::new_v4(), name: profile::unique_name(all, &profile::check_name(&f.name)?), snapshot: !f.game.chars().all(|c| c.is_ascii_digit() || c == '.'), game_version: f.game.clone(), loader, custom_dir: None, java: Default::default(),
         memory_mb: crate::settings::clamp_memory(f.memory_mb.unwrap_or(memory_mb), crate::sys::total_memory_mb()), jvm_args, window: f.window.map(|w| (w.0.clamp(640, 7680), w.1.clamp(480, 4320))).unwrap_or(d.window), fullscreen: f.fullscreen,
-        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false,
+        created: now_unix(), last_played: None, play_seconds: 0, pending_options: BTreeMap::new(), renderer_trial: None, companion: false, menu: true, menu_plain: false, stars: false, keep_land: false, practice: true,
     };
     write_json(&new.join("content.json"), &content::Manifest { schema: 1, items })?;
     write_json(&new.join("profile.json"), &p)?;

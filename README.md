@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.4-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.5-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
@@ -26,7 +26,7 @@ You then sign in on Microsoft's website with a short code. NorthstarClient never
 | Launching | Official Mojang files with checksums, the right Java for each version (found, chosen, or downloaded from Mojang into NorthstarClient's own folder), memory limit, checked JVM arguments, repair. |
 | Discover | Two separate sources: **Modrinth** and **OneClient Curated** (a public community list; mods are installed from Modrinth). Mods, resource packs, shaders and Modrinth modpacks, with licence, size, dependencies, change notes and a link to the official page. Several can be selected and installed together. Every change is listed before it happens. |
 | Mods, packs, shaders | Switches, compatibility and conflict notes, updates, removal to the recycle bin, pack order, local `.jar` and `.zip` files after a safety check. |
-| In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. (Both with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
+| In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. Practice times measures your own fighting moves. (All with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
 | While you play | An optional in-game mod screen (Fabric on the same three versions). Changes made while the game runs wait for a restart, and one button restarts the game and goes back to the same world or server. |
 | Performance | A Speed page that names missing speed mods (Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, Dynamic FPS) and settings that cost a lot, each with one button. Renderer choice per profile, including VulkanMod with checks and one-click undo, Minecraft's own OpenGL or Vulkan choice (26.2 and newer), graphics presets, memory, optional benchmark. |
 | Settings | Launcher defaults, plus Minecraft's own audio, mouse and key settings, accounts, privacy, cache and backups. Mod config editor for JSON, TOML and properties files. |
@@ -85,6 +85,22 @@ Minecraft shows a world up to 32 chunks away. With **See the stars** it is up to
 - **Keep visited land in view** is a second switch, also off at first. It works on servers, together with See the stars: land you have been to stays in view until you leave the server or go to another dimension, as far as your memory limit allows. It looks as you last saw it, without players or animals, and is updated when you come back. It is not saved to disk, and the server is asked for nothing. Some servers may not allow this, so read their rules first. With the mod Bobby installed, which does the same, it stays out of the way.
 - Minecraft's own render distance setting is not changed. It applies again as soon as you switch this off, and in Safe Mode.
 
+### Practice times
+
+A stopwatch for your own moves, on from the start with **Fabric on Minecraft 26.4, 26.3 and 1.21.11**, in your own worlds and on servers. The switch is in the profile's settings.
+
+| Style | Moves |
+|---|---|
+| Sword and axe | Crit, hit timing, combo, W-tap, shield break |
+| Mace | Stun slam, wind charge smash, elytra smash, swap to mace |
+| Crystal | Crystal, obsidian crystal, anchor, new totem after a pop |
+| Cart | Insta cart, crossbow cart |
+| UHC | Rod to hit, bucket pick-up, water clutch, bow draw |
+| Pot and SMP | Healing potion, pearl to hit |
+
+The last times show up at the side for a few seconds, and you can move or hide them. **Practice** in the pause menu, or the Y key (you can change it in Minecraft's controls), shows your best, average, median and spread, a graph of your last 50 tries, how often each time came up, and a table of every try. It says for each move what is timed. The times are taken from your key presses, on your side of the connection.
+
+It never plays for you, gives no sign of when to hit, sends nothing, and shows nothing about other players. The times stay in the profile's folder, in `northstar/practice.json`. Some servers have rules about mods, so read them first.
 ### Mods while you play
 
 Switch on **In-game mod screen** in a profile's settings. It works with **Fabric on Minecraft 26.4, 26.3 and 1.21.11 only** so far, and is off at first. NorthstarClient then starts the game with a small mod of its own, which adds a "Mods" button to the pause menu and the title screen. The mod is not copied into your mods folder.

@@ -187,6 +187,22 @@ fn main() -> northstar_core::Result<()> {
         assert_eq!(mods(&g), before);
         return Ok(());
     }
+    // Practice times: carts, crits and stun slams, done with real items. Some earlier times are there already.
+    if std::env::var("NORTHSTAR_PRACTISE").is_ok() {
+        p.practice = true;
+        profile::save(&l.paths, &p)?;
+        if let Ok(d) = std::env::var("NORTHSTAR_EXTRA") { for f in std::fs::read_dir(d).unwrap().flatten() { std::fs::copy(f.path(), g.join("mods").join(f.file_name())).unwrap(); } }
+        let f = g.join("northstar").join("practice.json");
+        let day = now_unix() as i64 * 1000 - 90_000_000;
+        let tries = |from: i64, note: &str| (0..26i64).map(|i| json!([day + i * 400_000, from + (i * 37 % 23) * 9 - i * 5, i % 5 != 2, note])).collect::<Vec<_>>();
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(&f, json!({"format": 1, "place": 0, "moves": {"bow": {"best": 262, "tries": tries(420, "Bow, rail +140, cart +120")}, "crossbow": {"best": 505, "tries": tries(640, "Rail, cart +160, fire +150, crossbow +190")}, "crit": {"best": 12, "tries": tries(140, "Weapon 100% ready")}, "slam": {"best": 40, "tries": tries(170, "Fell 6.4 blocks")}}}).to_string()).unwrap();
+        println!("practice: {:?}\n{}", l.play(&mut p, &inst, &j, "practice")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+        println!("saved: place {}, tries {:?}", v["place"], ["bow", "crossbow", "crit", "slam", "hit", "combo", "wtap", "break", "wind", "glide", "swap", "crystal", "obsidian", "anchor", "totem", "rod", "bucket", "clutch", "draw", "potion", "pearl"].map(|m| (v["moves"][m]["tries"].as_array().unwrap().len(), v["moves"][m]["best"].as_i64())));
+        println!("key kept: {}", std::fs::read_to_string(p.options_file(&l.paths)).unwrap_or_default().contains("key_Practice (NorthstarClient):key.keyboard.y"));
+        return Ok(());
+    }
     // Badges next to made-up players, with real, forged and borrowed proofs.
     if badge {
         println!("badge start: {:?}\n{}", l.play(&mut p, &inst, &j, "badge")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());

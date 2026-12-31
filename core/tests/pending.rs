@@ -296,7 +296,8 @@ fn the_badge_is_shared_looked_up_and_taken_back() {
     let share = json!({"op": "badge_share", "id": me, "e": 1_900_000_000_000i64, "k": "QUJD", "m": "REVG", "s": "R0g=", "token": "secret"});
     let http = b.m.badges();
     // Nothing leaves this computer before the player has switched it on.
-    let off = Desk::menu_only(b.paths.clone(), b.m.http().with_badges("https://badges.example.test"), b.p.id, l.clone());
+    let no = std::sync::Arc::new(std::sync::RwLock::new(northstar_core::settings::Privacy { badges: false, ..Default::default() }));
+    let off = Desk::menu_only(b.paths.clone(), northstar_core::net::Http::with_mock(no, b.m.base.clone()).with_badges("https://badges.example.test"), b.p.id, l.clone());
     assert!(off.answer(&share)["ok"] == false && off.answer(&json!({"op": "badge_look", "ids": [other]}))["ok"] == false);
     assert_eq!(b.m.hits("badges.example.test"), 0);
     // A build without a list offers nothing, whatever the setting says.

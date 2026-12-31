@@ -245,25 +245,25 @@ impl App {
         }
         true
     }
-    /// Asked once, after signing in. Until the player says yes, nothing about the badge is sent or looked up.
-    pub(crate) fn badge_question(&mut self, ui: &mut Ui) {
-        if self.settings.badge_asked || self.settings.privacy.badges || self.be.http.badges().is_none() || self.accounts.current().is_none() { return; }
+    /// Said once, after signing in: the badge is on, what it needs, and how to switch it off.
+    pub(crate) fn badge_notice(&mut self, ui: &mut Ui) {
+        if self.settings.badge_asked || !self.settings.privacy.badges || self.be.http.badges().is_none() || self.accounts.current().is_none() { return; }
         let pal = self.pal;
         let mut answer = None;
         card(&pal).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new("Show a star badge next to your name?").font(theme::strong(15.0)));
-            ui.add(egui::Label::new(muted(&pal, "On servers, NorthstarClient players can recognise each other by a small path of stars. For that, a list on the internet says that your player ID is playing, and the launcher looks up the players whose names you see. Anyone who knows your player ID could read it while you play. You can change this at any time in Settings › Privacy.")).wrap());
+            ui.label(RichText::new("Your star badge is on").font(theme::strong(15.0)));
+            ui.add(egui::Label::new(muted(&pal, "On servers, NorthstarClient players recognise each other by a small path of stars next to their names. For that, a list on the internet says that your player ID is playing, and the launcher looks up the players whose names you see. Anyone who knows your player ID could read it while you play. You can change this at any time in Settings › Privacy.")).wrap());
             ui.horizontal(|ui| {
-                if primary(ui, &pal, "Show my badge").clicked() { answer = Some(true); }
-                if ui.button("No thanks").clicked() { answer = Some(false); }
+                if primary(ui, &pal, "Got it").clicked() { answer = Some(true); }
+                if ui.button("Switch it off").clicked() { answer = Some(false); }
             });
         });
         ui.add_space(12.0);
         if let Some(yes) = answer {
             (self.settings.badge_asked, self.settings.privacy.badges) = (true, yes);
             self.save_settings();
-            if yes { self.toast(true, "Your badge shows from the next time you start Minecraft with Fabric."); }
+            if !yes { self.toast(true, "The star badge is off. Nothing about it is sent."); }
         }
     }
     /// The switch for the menu background, in the profile's settings.
@@ -299,6 +299,14 @@ impl App {
         let about = format!("{}On servers, land you have been to stays in view until you leave the server or go to another dimension, up to {} chunks away. It looks as you last saw it, without players or animals. Some servers may not allow this, so read their rules first.", if able { "" } else { "Needs See the stars. " }, companion::reach(d.memory_mb));
         let mut none = false;
         ui.add_enabled_ui(able, |ui| row(ui, &pal, "Keep visited land in view", &about, |ui| switch(ui, &pal, if able { &mut d.keep_land } else { &mut none }, "Keep visited land in view")));
+    }
+    /// The switch for the practice times, in the profile's settings.
+    pub(crate) fn practice_row(&mut self, ui: &mut Ui, d: &mut Profile) {
+        let pal = self.pal;
+        let why = companion::unsupported(d);
+        let about = why.clone().unwrap_or_else(|| "Times your own moves while you play, in your own worlds and on servers: crits, combos, W-taps, stun slams, wind charges, crystals, anchors, totems, carts, rods, buckets, potions, pearls and more. The last times show up for a moment, and Practice in the pause menu, or the Y key, has your best times and every try. It never plays for you and shows nothing about other players. Your times stay in this profile's folder. Some servers have rules about mods, so read them first.".into());
+        let mut none = false;
+        ui.add_enabled_ui(why.is_none(), |ui| row(ui, &pal, "Practice times", &about, |ui| switch(ui, &pal, if why.is_none() { &mut d.practice } else { &mut none }, "Practice times")));
     }
     /// The switch for the in-game screen, in the profile's settings.
     pub(crate) fn companion_row(&mut self, ui: &mut Ui, d: &mut Profile) {

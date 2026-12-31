@@ -419,18 +419,19 @@ fn an_installed_update_waits_for_other_work() {
     wait_for(&mut h, "does not know where its own program is");
 }
 #[test]
-fn the_badge_is_asked_about_once() {
+fn the_badge_is_on_and_says_so_once() {
     let _turn = turn();
     let saved = |t: &Temp| -> Settings { serde_json::from_slice(&std::fs::read(t.paths().settings()).unwrap()).unwrap() };
-    for (answer, on) in [("No thanks", false), ("Show my badge", true)] {
+    for (answer, on) in [("Switch it off", false), ("Got it", true)] {
         let (t, m) = (Temp::new(), mock());
         let id = furnish(&t);
         let mut h = start_with(&t, &m, [1180.0, 760.0], Settings::default(), |h| h.with_badges("https://badges.example.test"), Arc::new(MemorySecrets::default()));
         loaded(&mut h, id);
-        wait_for(&mut h, "Show a star badge next to your name?");
+        assert!(h.state().settings.privacy.badges, "on from the start");
+        wait_for(&mut h, "Your star badge is on");
         if on { shot(&mut h, "30-badge-question"); named(&h, "badge question"); in_bounds(&h, "badge question"); }
         click(&mut h, Role::Button, answer);
-        assert!(h.query_by_label("Show a star badge next to your name?").is_none(), "it is asked once");
+        assert!(h.query_by_label("Your star badge is on").is_none(), "it is said once");
         assert_eq!((saved(&t).badge_asked, saved(&t).privacy.badges), (true, on));
         if !on { continue; }
         // The same switch, with what it sends, is on the privacy page.
@@ -448,7 +449,7 @@ fn the_badge_is_asked_about_once() {
     let id = furnish(&t);
     let mut h = start(&t, &m, [1180.0, 760.0], Settings::default());
     loaded(&mut h, id);
-    assert!(h.query_by_label("Show a star badge next to your name?").is_none());
+    assert!(h.query_by_label("Your star badge is on").is_none());
 }
 #[test]
 fn keyboard_only_navigation_and_key_binds() {
@@ -1154,11 +1155,13 @@ fn the_far_view_brings_its_memory() {
     assert!(h.query_by_label_contains("Needs See the stars").is_none());
     click(&mut h, Role::CheckBox, "Keep visited land in view");
     h.run_steps(4);
+    click(&mut h, Role::CheckBox, "Practice times");
+    h.run_steps(4);
     shot(&mut h, "35-see-the-stars");
     named(&h, "see the stars");
-    assert!(!now().stars, "nothing is saved yet");
+    assert!(!now().stars && now().practice, "nothing is saved yet, and the practice times are on from the start");
     click(&mut h, Role::Button, "Save changes");
-    wait(&mut h, "the saved profile", |_| now().stars && now().keep_land);
+    wait(&mut h, "the saved profile", |_| now().stars && now().keep_land && !now().practice);
     assert_eq!(now().memory_mb, want.max(2048));
 }
 #[test]

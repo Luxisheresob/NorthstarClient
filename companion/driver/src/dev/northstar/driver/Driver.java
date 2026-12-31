@@ -198,6 +198,235 @@ public final class Driver implements ClientModInitializer {
         on(() -> { mc().options.keyPlayerList.setDown(false); return null; });
     }
 
+    // ---- practice times ----
+    /** Another player who can hold up a shield, only in this game. */
+    private static final class Partner extends RemotePlayer {
+        boolean shield;
+        Partner(net.minecraft.client.multiplayer.ClientLevel level) { super(level, new GameProfile(UUID.randomUUID(), "Partner")); }
+        @Override public boolean isBlocking() { return shield; }
+    }
+    private static InputConstants.Key key(net.minecraft.client.KeyMapping k) { return InputConstants.getKey(k.saveString()); }
+    /** Presses a real key: Minecraft acts on it in its next tick. */
+    private void tap(net.minecraft.client.KeyMapping k) throws Exception { hold(k, true); Thread.sleep(20); hold(k, false); Thread.sleep(80); }
+    private void hold(net.minecraft.client.KeyMapping k, boolean down) throws Exception { on(() -> { net.minecraft.client.KeyMapping.set(key(k), down); if (down) net.minecraft.client.KeyMapping.click(key(k)); return null; }); }
+    private void slot(int n) throws Exception { on(() -> { mc().player.getInventory().setSelectedSlot(n); return null; }); Thread.sleep(70); }
+    private void look(float pitch) throws Exception { on(() -> { mc().player.setXRot(pitch); return null; }); Thread.sleep(120); }
+    private static Object of(Object o, String field) { try { Field f = o.getClass().getDeclaredField(field); f.setAccessible(true); return f.get(o); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } }
+    /** The last try of a move, as the player reads it. */
+    private String last(int move) throws Exception { return on(() -> last0(move)); }
+    private void hit(net.minecraft.world.entity.Entity e) throws Exception { on(() -> { var k = key(mc().options.keyAttack); net.minecraft.client.KeyMapping.set(k, true); mc().gameMode.attack(mc().player, e); net.minecraft.client.KeyMapping.set(k, false); return null; }); }
+    private void until(String what, BooleanSupplier so) throws Exception { long end = System.currentTimeMillis() + 5000; while (!on(so::getAsBoolean)) { if (System.currentTimeMillis() > end) throw new IllegalStateException("never " + what); Thread.sleep(5); } }
+    private void server(java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> what) throws Exception { var s = on(() -> mc().getSingleplayerServer()); CompletableFuture<Void> done = new CompletableFuture<>(); s.execute(() -> { try { what.accept(s.getPlayerList().getPlayers().get(0)); done.complete(null); } catch (Throwable e) { done.completeExceptionally(e); } }); done.get(60, TimeUnit.SECONDS); Thread.sleep(250); }
+    private void kit(net.minecraft.world.item.ItemStack... items) throws Exception { server(q -> { for (int i = 0; i < 9; i++) q.getInventory().setItem(i, i < items.length ? items[i] : net.minecraft.world.item.ItemStack.EMPTY); q.setHealth(q.getMaxHealth()); }); }
+    private static net.minecraft.world.item.ItemStack some(net.minecraft.world.item.Item i, int n) { return new net.minecraft.world.item.ItemStack(i, n); }
+    private void rise(double by) throws Exception { on(() -> { var me = mc().player; me.setPos(me.getX(), me.getY() + by, me.getZ()); return null; }); }
+    private void ok(String name, int move, String like) throws Exception { String l = last(move); say(name + ": " + l); boolean so = l.matches(like); say((so ? "ok " : "WRONG ") + name); if (!so) { wrong.add(name); shot("wrong-" + move); } }
+    private final java.util.List<String> wrong = new java.util.ArrayList<>();
+    /** The moves of the other fighting styles, with real items in a real world. */
+    private void styles(Partner who) throws Exception {
+        var use = mc().options.keyUse;
+        var forward = mc().options.keyUp;
+        server(q -> q.setGameMode(net.minecraft.world.level.GameType.CREATIVE));
+        ground();
+        kit(some(net.minecraft.world.item.Items.NETHERITE_SWORD, 1), some(net.minecraft.world.item.Items.NETHERITE_AXE, 1), some(net.minecraft.world.item.Items.MACE, 1), some(net.minecraft.world.item.Items.WIND_CHARGE, 16), some(net.minecraft.world.item.Items.OBSIDIAN, 16), some(net.minecraft.world.item.Items.END_CRYSTAL, 16), some(net.minecraft.world.item.Items.RESPAWN_ANCHOR, 4), some(net.minecraft.world.item.Items.GLOWSTONE, 16), some(net.minecraft.world.item.Items.FISHING_ROD, 1));
+        // Four hits in time, and one too early. The combo ends by itself.
+        slot(0); Thread.sleep(900);
+        for (int i = 0; i < 4; i++) { hit(who); Thread.sleep(800); }
+        ok("hit timing", 4, "\\d+ \\| \\d+ \\| true \\| Weapon 100% ready");
+        hit(who); Thread.sleep(150); hit(who);
+        ok("too early", 4, ".*\\| -1 \\| false \\| Weapon \\d{1,2}% ready");
+        Thread.sleep(3300);
+        ok("combo", 5, "\\d+ \\| 5 \\| true \\| No hit for 3 s");
+        // A sprint hit, forward let go and pressed again, and the next hit.
+        hold(forward, true); Thread.sleep(60); on(() -> { mc().player.setSprinting(true); return null; }); hit(who);
+        hold(forward, false); Thread.sleep(80); hold(forward, true); Thread.sleep(60); on(() -> { mc().player.setSprinting(true); return null; }); hit(who); hold(forward, false);
+        ok("w-tap", 6, "\\d+ \\| \\d+ \\| true \\| Sprinting at your next hit");
+        on(() -> { mc().player.setSprinting(false); return null; });
+        slot(1); on(() -> { who.shield = true; return null; }); hit(who); on(() -> { who.shield = false; return null; }); slot(0); hit(who);
+        ok("shield break", 7, "\\d+ \\| \\d+ \\| true \\| Weapon .*");
+        // Wind charge, then the mace on the way down.
+        ground(); on(() -> { mc().player.setXRot(-80); return null; }); slot(3); tap(use); rise(6); until("falling", () -> mc().player.fallDistance > 2.5); slot(2); hit(who);
+        ok("wind charge smash", 8, "\\d+ \\| \\d+ \\| true \\| Fell .*");
+        ok("swap to mace", 10, "\\d+ \\| \\d+ \\| true \\| Fell .*");
+        // Gliding, then the elytra comes off.
+        ground();
+        server(q -> q.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, some(net.minecraft.world.item.Items.ELYTRA, 1)));
+        rise(25); until("falling", () -> mc().player.fallDistance > 0.5);
+        on(() -> { mc().player.tryToStartFallFlying(); mc().player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(mc().player, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING)); return null; });
+        until("gliding", () -> mc().player.isFallFlying()); Thread.sleep(300);
+        server(q -> q.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY));
+        until("not gliding", () -> !mc().player.isFallFlying()); until("falling again", () -> mc().player.fallDistance > 2); hit(who);
+        ok("elytra smash", 9, "\\d+ \\| \\d+ \\| true \\| Fell .*");
+        // Obsidian, crystal, hit. Then a second crystal on the same obsidian. Then an anchor.
+        server(q -> {
+            // What the cart tests left behind.
+            var at = net.minecraft.core.BlockPos.containing(who.getX(), 200, who.getZ() - 2.2);
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) q.level().setBlockAndUpdate(at.offset(x, 0, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            for (var e : q.level().getEntities(q, q.getBoundingBox().inflate(40))) e.discard();
+            q.connection.teleport(who.getX(), 200, who.getZ() - 2.2, 90f, 40f);
+        });
+        ground();
+        slot(4); tap(use); slot(5); tap(use);
+        if (on(Driver::near) == null) { shot("no-crystal"); say("at " + on(() -> mc().player.position() + " looking at " + mc().hitResult.getType() + " " + mc().hitResult.getLocation())); } until("a crystal", () -> near() != null); hit(on(Driver::near)); Thread.sleep(500);
+        ok("obsidian crystal", 12, "\\d+ \\| \\d+ \\| true \\| Crystal \\+\\d+, hit \\+\\d+");
+        until("no crystal", () -> near() == null); tap(use); until("a crystal", () -> near() != null); hit(on(Driver::near)); Thread.sleep(500);
+        ok("crystal", 11, "\\d+ \\| \\d+ \\| true \\| Place and hit");
+        shot("110-crystal");
+        on(() -> { mc().player.setYRot(180); return null; }); look(40);
+        slot(6); tap(use); slot(7); tap(use); slot(0); tap(use); Thread.sleep(500);
+        ok("anchor", 13, "\\d+ \\| \\d+ \\| true \\| Glowstone \\+\\d+, set off \\+\\d+");
+        slot(8); tap(use); slot(0); hit(who);
+        ok("rod to hit", 15, "\\d+ \\| \\d+ \\| true \\| Weapon .*");
+        // From here on with one bucket that empties, and real health.
+        server(q -> { q.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); q.connection.teleport(q.getX(), 200, q.getZ(), 90f, 60f); });
+        kit(some(net.minecraft.world.item.Items.WATER_BUCKET, 1), some(net.minecraft.world.item.Items.TOTEM_OF_UNDYING, 1), net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.SPLASH_POTION, net.minecraft.world.item.alchemy.Potions.STRONG_HEALING), some(net.minecraft.world.item.Items.ENDER_PEARL, 4), some(net.minecraft.world.item.Items.NETHERITE_SWORD, 1), some(net.minecraft.world.item.Items.BOW, 1), some(net.minecraft.world.item.Items.ARROW, 16));
+        ground(); slot(0);
+        // The water pushes the player, so the second click can miss it.
+        for (int i = 0; i < 4 && last(16).equals("none"); i++) {
+            server(q -> { q.getInventory().setItem(0, some(net.minecraft.world.item.Items.WATER_BUCKET, 1)); q.connection.teleport(who.getX(), 200, who.getZ() - 2.2, 90f, 60f); });
+            Thread.sleep(1200); tap(use); tap(use);
+        }
+        ok("bucket pick-up", 16, "\\d+ \\| \\d+ \\| true \\| Water");
+        // Whether the click falls into the few ticks above the ground is luck, so there are more tries.
+        for (int i = 0; i < 4 && !last(17).contains("| true |"); i++) {
+            server(q -> { q.setHealth(q.getMaxHealth()); q.getInventory().setItem(0, some(net.minecraft.world.item.Items.WATER_BUCKET, 1)); });
+            Thread.sleep(1000); look(90); rise(12);
+            until("close to the ground", () -> mc().player.fallDistance > 5 && mc().player.getY() < 203.8); double y = on(() -> mc().player.getY());
+            hold(use, true); Thread.sleep(20); hold(use, false); Thread.sleep(700);
+            say("clutch from " + y + ": " + last(17) + ", in the hand: " + on(() -> mc().player.getMainHandItem().toString()));
+        }
+        ok("water clutch", 17, "\\d+ \\| \\d+ \\| true \\| Fell .* blocks");
+        tap(use); Thread.sleep(1200);
+        // Hurt, then a potion at the feet.
+        server(q -> q.hurtServer(q.level(), q.damageSources().magic(), 14f));
+        slot(2); tap(use); Thread.sleep(700);
+        ok("healing potion", 19, "\\d+ \\| \\d+ \\| true \\| After switching to it, healed .* hearts");
+        // A deadly hit with a totem in the off hand, and the next one from the hotbar.
+        server(q -> { q.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, some(net.minecraft.world.item.Items.TOTEM_OF_UNDYING, 1)); });
+        slot(4);
+        Thread.sleep(1200); server(q -> { q.hurtServer(q.level(), q.damageSources().magic(), 500f); });
+        slot(1); tap(mc().options.keySwapOffhand); Thread.sleep(300);
+        ok("new totem", 14, "\\d+ \\| \\d+ \\| true \\| In your .* hand");
+        slot(5); hold(use, true); Thread.sleep(1300); hold(use, false); Thread.sleep(100);
+        ok("bow draw", 18, "\\d+ \\| \\d+ \\| true \\| Full power");
+        server(q -> q.connection.teleport(who.getX(), 200, who.getZ() - 2.2, 0f, 5f)); ground(); slot(3); tap(use); Thread.sleep(1500); slot(4); hit(who);
+        ok("pearl to hit", 20, "\\d+ \\| \\d+ \\| true \\| Weapon .*");
+        shot("111-smp");
+        server(q -> { q.setGameMode(net.minecraft.world.level.GameType.CREATIVE); q.setHealth(q.getMaxHealth()); q.connection.teleport(who.getX(), 200, who.getZ() - 2.2, 0f, 10f); });
+        ground();
+    }
+    private static net.minecraft.world.entity.Entity near() { var mc = Minecraft.getInstance(); for (var e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal && e.isAlive() && e.distanceTo(mc.player) < 8) return e; return null; }
+    private void ground() throws Exception { until("on the ground", () -> mc().player.onGround()); Thread.sleep(900); }
+    private void practice() throws Exception {
+        on(() -> { mc().options.pauseOnLostFocus = false; return null; });
+        press("Play Demo World");
+        wait("world", 240, () -> mc().level != null && mc().player != null && (screen() == null || widget("Continue Playing") != null));
+        Thread.sleep(1500);
+        on(() -> { mc().gui.setScreen(null); return null; });
+        var s = on(() -> mc().getSingleplayerServer());
+        CompletableFuture<Void> ready = new CompletableFuture<>();
+        s.execute(() -> { try {
+            var q = s.getPlayerList().getPlayers().get(0);
+            var at = new net.minecraft.core.BlockPos(q.getBlockX(), 200, q.getBlockZ());
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) s.overworld().setBlockAndUpdate(at.offset(x, -1, z), net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState());
+            q.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+            var bow = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW);
+            bow.enchant(s.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.FLAME), 1);
+            var items = java.util.List.of(net.minecraft.world.item.Items.RAIL, net.minecraft.world.item.Items.TNT_MINECART, net.minecraft.world.item.Items.BOW, net.minecraft.world.item.Items.CROSSBOW, net.minecraft.world.item.Items.NETHERITE_SWORD, net.minecraft.world.item.Items.NETHERITE_AXE, net.minecraft.world.item.Items.MACE, net.minecraft.world.item.Items.ARROW);
+            for (int i = 0; i < items.size(); i++) q.getInventory().setItem(i, i == 2 ? bow : new net.minecraft.world.item.ItemStack(items.get(i), 1));
+            q.connection.teleport(at.getX() + 0.5, 200, at.getZ() + 0.5, 0f, 40f);
+            ready.complete(null); } catch (Throwable e) { ready.completeExceptionally(e); } });
+        ready.get(60, TimeUnit.SECONDS);
+        Thread.sleep(3000);
+        on(() -> { mc().player.getAbilities().flying = false; mc().player.onUpdateAbilities(); return null; });
+        ground();
+        var use = mc().options.keyUse;
+        // Rail, cart, and a burning arrow from the bow. The cart explodes.
+        slot(0); tap(use);
+        slot(1); tap(use);
+        slot(2); hold(use, true); Thread.sleep(700); hold(use, false);
+        Thread.sleep(150);
+        shot("100-cart-waits");
+        wait("the cart explodes", 5, () -> last0(0).contains("| true |"));
+        say("insta cart: " + last(0));
+        must("a real bow cart", last(0).matches("\\d+ \\| \\d+ \\| true \\| Rail, cart \\+\\d+, bow \\+\\d+"));
+        shot("101-cart-worked");
+        // Shot into the sky first. Whether it comes down on the cart is luck.
+        Thread.sleep(500);
+        look(-88); hold(use, true); Thread.sleep(500); hold(use, false); Thread.sleep(60);
+        look(40); slot(0); tap(use); slot(1); tap(use);
+        must("bow first", last(0).matches("\\d+ \\| \\d+ \\| (true|false) \\| Bow, rail \\+\\d+, cart \\+\\d+"));
+        Thread.sleep(3200);
+        say("insta cart: " + last(0));
+        // The crossbow, loaded and then shot.
+        slot(3); hold(use, true); Thread.sleep(1500); hold(use, false); Thread.sleep(150);
+        must("loading is no shot", on(() -> net.minecraft.world.item.CrossbowItem.isCharged(mc().player.getMainHandItem())));
+        on(() -> { mc().player.setYRot(90); return null; });
+        slot(0); tap(use); slot(1); tap(use); slot(3); tap(use);
+        say("crossbow cart: " + last(1));
+        must("a crossbow cart", last(1).matches("\\d+ \\| \\d+ \\| false \\| Rail, cart \\+\\d+, crossbow \\+\\d+"));
+        Thread.sleep(3200);
+        must("without a fire it does not go off", last(1).contains("| false |") && last(1).endsWith("No explosion"));
+        // Crits, and each reason why there was none.
+        var who = on(() -> { var p = new Partner(mc().level); p.setId(-2000); p.setNoGravity(true); var me = mc().player; p.setPos(me.getX(), me.getY(), me.getZ() + 2.2); p.setYRot(180); p.setYHeadRot(180); mc().level.addEntity(p); me.setYRot(0); me.setXRot(10); return p; });
+        slot(4);
+        String none = last(2);
+        ground(); hit(who);
+        must("a hit from the ground is no try", last(2).equals(none));
+        ground(); on(() -> { mc().player.jumpFromGround(); return null; }); Thread.sleep(120); hit(who);
+        must("going up", last(2).endsWith("| false | Still going up"));
+        ground(); on(() -> { mc().player.jumpFromGround(); return null; }); until("falling", () -> mc().player.fallDistance > 0.1); hit(who);
+        say("crit: " + last(2));
+        must("a crit", last(2).matches("\\d+ \\| \\d+ \\| true \\| Weapon 100% ready"));
+        shot("102-crit");
+        ground(); on(() -> { mc().player.jumpFromGround(); return null; }); until("falling", () -> mc().player.fallDistance > 0.1); on(() -> { mc().player.setSprinting(true); return null; }); hit(who); on(() -> { mc().player.setSprinting(false); return null; });
+        must("sprinting", last(2).endsWith("| false | Still sprinting"));
+        ground(); on(() -> { mc().player.jumpFromGround(); return null; }); Thread.sleep(150); hit(who); until("falling", () -> mc().player.fallDistance > 0.1); hit(who);
+        say("too early: " + last(2));
+        must("weapon not ready", last(2).matches(".*\\| false \\| Weapon \\d{1,2}% ready"));
+        // A raised shield, the axe, and the mace on the way down. Then the same without the height.
+        ground(); slot(5);
+        on(() -> { who.shield = true; var me = mc().player; me.setPos(me.getX(), me.getY() + 5, me.getZ()); return null; });
+        until("falling far", () -> mc().player.fallDistance > 2);
+        hit(who); on(() -> { who.shield = false; mc().player.getInventory().setSelectedSlot(6); return null; }); Thread.sleep(60); hit(who);
+        say("stun slam: " + last(3));
+        must("a stun slam", last(3).matches("\\d+ \\| \\d+ \\| true \\| Fell \\d+\\.\\d blocks"));
+        shot("103-slam");
+        ground(); slot(5); on(() -> { who.shield = true; return null; }); hit(who); on(() -> { who.shield = false; return null; }); slot(6); hit(who);
+        must("no smash from the ground", last(3).matches(".*\\| false \\| Fell only 0\\.0 blocks"));
+        styles(who);
+        must("all styles" + wrong, wrong.isEmpty());
+        // The key, all pages, the place on the screen, and the button in the pause menu.
+        on(() -> { net.minecraft.client.KeyMapping.click(InputConstants.getKey("key.keyboard.y")); return null; });
+        wait("the screen", 5, () -> screen() != null && screen().getClass().getSimpleName().equals("PracticeScreen"));
+        shot("104-insta");
+        for (String t : new String[]{"Cart", "Crystal", "UHC", "Pot and SMP", "Mace", "Sword and axe"}) { press(t); shot("105-" + t.replace(' ', '-').toLowerCase()); }
+        if (on(() -> widget("Show all tries") != null)) { press("Show all tries"); shot("105-table"); press("Show graphs"); }
+        press("Combo"); shot("105-combo");
+        press("Mace");
+        press("While playing: Left");
+        must("moved", on(() -> widget("While playing: Right") != null));
+        press("Clear");
+        wait("question", 5, () -> widget("Cancel") != null);
+        shot("106-question");
+        press("Cancel");
+        must("nothing was deleted", !last(3).equals("none"));
+        press("Clear"); press("Delete");
+        must("deleted", last(3).equals("none") && !last(2).equals("none"));
+        press("Done");
+        ground(); slot(4); Thread.sleep(700); on(() -> { mc().player.jumpFromGround(); return null; }); until("falling", () -> mc().player.fallDistance > 0.1); hit(who);
+        shot("107-right");
+        on(() -> { mc().gui.setPauseScreen(false, false); return null; });
+        wait("pause button", 5, () -> widget("Practice") != null);
+        shot("108-pause");
+        press("Practice");
+        press("Done");
+        must("back in the pause menu", on(() -> widget("Practice") != null));
+        must("the key is in the controls", on(() -> { for (var k : mc().options.keyMappings) if (k.getName().startsWith("Practice")) return true; return false; }));
+        Thread.sleep(6000);
+    }
+    private static String last0(int move) { try { Field f = Class.forName("dev.northstar.companion.Practice").getDeclaredField("LOGS"); f.setAccessible(true); var l = (java.util.List<?>) of(((Object[]) f.get(null))[move], "tries"); if (l.isEmpty()) return "none"; Object t = l.get(l.size() - 1); return l.size() + " | " + of(t, "ms") + " | " + of(t, "ok") + " | " + of(t, "note"); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } }
+
     // ---- visited land, in two connected games ----
     private final Path pair = Path.of(System.getProperty("northstar.pair", "."));
     private int asked;
@@ -441,6 +670,7 @@ public final class Driver implements ClientModInitializer {
             return;
         }
         if ("badge".equals(System.getenv("NORTHSTAR_DRIVER"))) { badges(); return; }
+        if ("practice".equals(System.getenv("NORTHSTAR_DRIVER"))) { practice(); return; }
         if ("again".equals(System.getenv("NORTHSTAR_DRIVER"))) { again(); return; }
         if ("stars".equals(System.getenv("NORTHSTAR_DRIVER"))) { stars(); return; }
         if ("host".equals(System.getenv("NORTHSTAR_DRIVER"))) { host(); return; }
