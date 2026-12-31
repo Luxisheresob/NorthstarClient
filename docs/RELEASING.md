@@ -44,7 +44,7 @@ The zip must keep its shape: one folder with the name of the zip, and `Northstar
 
 **A new version:**
 
-1. Raise `version` in the root `Cargo.toml`, and write what is new into the list "New in" in `website\index.html`. The launcher shows the same list.
+1. Raise `version` in the root `Cargo.toml`, run `tools\companion.ps1` (the in-game mod carries the same number, and a test checks it), and write what is new into the list "New in" in `website\index.html`. The launcher shows the same list.
 2. Run the tests, then `tools\package.ps1`. It stops if the program contains the name of a folder on your computer.
 3. Publish the zip as a GitHub release.
 4. Run `tools\site.ps1 -DownloadUrl <address of the zip at GitHub>`. It compares the hosted file with yours and writes the signed `website\release.json`.
