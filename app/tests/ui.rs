@@ -50,7 +50,9 @@ fn mock() -> Mock {
         m.on(&format!("api.modrinth.com/v2/version/{}", v[0]["id"].as_str().unwrap()), Canned::ok(v[0].to_string()));
         m.on(&format!("cdn.modrinth.com/data/{id}/{}.jar", id.to_lowercase()), Canned::ok(bytes));
     }
-    let projects: Vec<_> = list.iter().take(2).map(|(id, t, d, _, n, l)| json!({"id": id, "slug": id.to_lowercase(), "title": t, "description": d, "project_type": "mod", "game_versions": [GAME], "loaders": ["fabric"], "license": {"id": l, "name": l, "url": null}, "downloads": n, "client_side": "required", "server_side": "unsupported", "team": "TEAM0001"})).collect();
+    let mut projects: Vec<_> = list.iter().take(2).map(|(id, t, d, _, n, l)| json!({"id": id, "slug": id.to_lowercase(), "title": t, "description": d, "project_type": "mod", "game_versions": [GAME], "loaders": ["fabric"], "license": {"id": l, "name": l, "url": null}, "downloads": n, "client_side": "required", "server_side": "unsupported", "team": "TEAM0001"})).collect();
+    projects.push(json!({"id": "EEEEEEEE", "slug": "motion-blur", "title": "Motion Blur", "description": "Blurs what moves.", "project_type": "mod", "game_versions": [GAME], "loaders": ["fabric"], "license": {"id": "MIT", "name": "MIT", "url": null}, "downloads": 7, "client_side": "required", "server_side": "unsupported", "team": "TEAM0001"}));
+    m.on("api.modrinth.com/v2/versions", Canned::ok(json!([{"id": "VERSE001", "project_id": "EEEEEEEE", "name": "", "version_number": "1", "date_published": "2026-12-01T00:00:00Z", "files": [], "dependencies": [{"project_id": "AibBIVmj", "version_id": null, "file_name": null, "dependency_type": "required"}]}]).to_string()));
     m.on("api.modrinth.com/v2/projects", Canned::ok(json!(projects).to_string()));
     m.on("api.modrinth.com/v2/teams", Canned::ok(json!([[{"team_id": "TEAM0001", "role": "Owner", "is_owner": true, "user": {"username": "mirelle"}}]]).to_string()));
     curated(&m);
@@ -60,11 +62,12 @@ fn mock() -> Mock {
     m
 }
 
-/// A small public list: two projects on Modrinth and one that is only on GitHub.
+/// A small public list: three projects on Modrinth, one of them with OneClient's settings menu, one that is only on
+/// GitHub, and PolyPlus, which must not be offered.
 fn curated(m: &Mock) {
     let base = "data/oneclient/bundles/.mrpacks";
     let commit = "1".repeat(40);
-    let files = [("Utility/mods/a.pw.toml", "name=\"Lanternlight\"\nside=\"client\"\n[update.modrinth]\nmod-id=\"AAAAAAAA\""), ("QoL/mods/b.pw.toml", "name=\"Quickstack\"\n[update.modrinth]\nmod-id=\"BBBBBBBB\""), ("HUD/mods/c.pw.toml", "name=\"Side Notes\"\n[update.github]\nslug=\"a/b\"\ntag=\"1\"")];
+    let files = [("Utility/mods/a.pw.toml", "name=\"Lanternlight\"\nside=\"client\"\n[update.modrinth]\nmod-id=\"AAAAAAAA\""), ("QoL/mods/b.pw.toml", "name=\"Quickstack\"\n[update.modrinth]\nmod-id=\"BBBBBBBB\""), ("QoL/mods/d.pw.toml", "name=\"Motion Blur\"\n[update.modrinth]\nmod-id=\"EEEEEEEE\"\nversion=\"VERSE001\""), ("HUD/mods/e.pw.toml", "name=\"PolyPlus\"\n[update.modrinth]\nmod-id=\"Iw9mZi4a\""), ("HUD/mods/c.pw.toml", "name=\"Side Notes\"\n[update.github]\nslug=\"a/b\"\ntag=\"1\"")];
     m.on("api.github.com/repos/Polyfrost/DataStorageV2/commits", Canned::ok(json!([{"sha": commit, "commit": {"committer": {"date": "2026-12-15T16:32:05Z"}}}]).to_string()));
     let sha = |t: &str| { let mut v = format!("blob {}\0", t.len()).into_bytes(); v.extend(t.bytes()); sha1(&v) };
     let tree: Vec<_> = files.iter().map(|(p, t)| json!({"path": format!("{base}/{GAME}-fabric/{p}"), "type": "blob", "sha": sha(t)})).collect();
@@ -506,6 +509,9 @@ fn curated_mods_install_from_modrinth() {
     click(&mut h, Role::Button, "OneClient Curated");
     wait_for(&mut h, "not affiliated with or endorsed by");
     wait_for(&mut h, "Lanternlight by mirelle");
+    assert!(h.query_all_by_label_contains("PolyPlus").next().is_none() && h.query_all_by_label_contains("modpack page").next().is_none(), "nothing here leads to OneClient itself");
+    assert!(h.query_all_by_label_contains("Motion Blur by mirelle").next().is_some() && h.query_all_by_label_contains("1 of these are marked").next().is_some());
+    shot(&mut h, "12-curated-list");
     assert!(h.query_by_label("Open official source of Side Notes").is_some(), "an entry without a Modrinth project only links to its source");
     h.query_all_by_label_contains("Lanternlight by").next().unwrap().click();
     wait_for(&mut h, "Review install");
@@ -923,7 +929,9 @@ fn selections_survive_searches_and_install_or_delete_together() {
     click(&mut h, Role::Button, "OneClient Curated");
     wait_for(&mut h, "Lanternlight by mirelle");
     click(&mut h, Role::Button, "Select all visible");
+    // Lanternlight was ticked before, Quickstack and Side Notes are new, and Motion Blur would bring OneClient's menu.
     wait_for(&mut h, "4 selected: 2 from Modrinth, 2 from OneClient Curated");
+    assert!(!h.state().discover.picked.iter().any(|x| x.choice.title == "Motion Blur"));
     shot(&mut h, "16-selection");
     named(&h, "selection");
     click(&mut h, Role::Button, "Download selected");

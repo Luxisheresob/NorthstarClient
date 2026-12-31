@@ -238,6 +238,38 @@ fn curated_list_is_read_cached_and_optional() {
     assert_eq!(m.hits(""), n);
 }
 
+#[test]
+fn curated_list_leaves_out_oneclient_itself_and_marks_its_menu() {
+    let files = [
+        ("26.1.2-fabric/HUD/mods/plus.pw.toml", "name=\"PolyPlus\"\n[update.modrinth]\nmod-id=\"Iw9mZi4a\"\nversion=\"PPPPPPPP\""),
+        ("26.1.2-fabric/HUD/mods/client.pw.toml", "name=\"OneClient\"\n[update.modrinth]\nmod-id=\"tk06RdIN\"\nversion=\"CCCCCCCC\""),
+        ("26.1.2-fabric/HUD/mods/config.pw.toml", "name=\"OneConfig\"\nhidden=true\n[update.modrinth]\nmod-id=\"AibBIVmj\"\nversion=\"OOOOOOOO\""),
+        ("26.1.2-fabric/QoL/mods/blur.pw.toml", "name=\"Blur\"\n[update.modrinth]\nmod-id=\"BBBBBBBB\"\nversion=\"VVVVVVVB\""),
+        ("26.1.2-fabric/QoL/mods/zoom.pw.toml", "name=\"Zoomer\"\n[update.modrinth]\nmod-id=\"ZZZZZZZZ\"\nversion=\"VVVVVVVZ\""),
+    ];
+    let m = curated_mock(&files, &"1".repeat(40));
+    let v = |id: &str, p: &str, deps: serde_json::Value| json!({"id": id, "project_id": p, "name": "", "version_number": "1", "date_published": "2026-12-01T00:00:00Z", "files": [], "dependencies": deps});
+    let dep = |kind: &str| json!([{"project_id": "AibBIVmj", "version_id": null, "file_name": null, "dependency_type": kind}]);
+    m.on("api.modrinth.com/v2/projects", Canned::ok("[]"));
+    m.on("api.modrinth.com/v2/versions", Canned::ok(json!([v("VVVVVVVB", "BBBBBBBB", dep("required")), v("VVVVVVVZ", "ZZZZZZZZ", dep("optional"))]).to_string()));
+    let t = Temp::new();
+    let (paths, ctx, http) = (t.paths(), JobCtx::default(), m.http());
+    // A copy from an older NorthstarClient lacks the versions, so its entries are read again.
+    curated::load(&http, &paths, GAME, false, &ctx).unwrap();
+    let file = curated::cache_file(&paths);
+    let mut old: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    old.as_object_mut().unwrap().remove("format");
+    for e in old["entries"].as_object_mut().unwrap().values_mut() { e.as_object_mut().unwrap().remove("version"); }
+    std::fs::write(&file, old.to_string()).unwrap();
+    let (l, _, note) = curated::load_with_projects(&http, &paths, GAME, false, &ctx).unwrap();
+    assert_eq!(l.entries.iter().map(|e| (e.name.as_str(), e.hidden, e.menu)).collect::<Vec<_>>(), [("Blur", false, true), ("OneConfig", true, false), ("Zoomer", false, false)]);
+    assert!(note.is_none());
+    // Without an answer nothing is marked, and the player is told.
+    m.on("api.modrinth.com/v2/versions", Canned::status(500, ""));
+    let (l, _, note) = curated::load_with_projects(&http, &paths, GAME, false, &ctx).unwrap();
+    assert!(l.entries.iter().all(|e| !e.menu) && note.is_some());
+}
+
 // ---------- VulkanMod ----------
 
 fn vulkan_mock(broken: bool) -> (Mock, Vec<u8>) {
@@ -543,6 +575,52 @@ fn nothing_is_left_of_a_cancelled_import_or_of_one_from_a_running_game() {
     m.on("api.modrinth.com/v2/version_files", Canned::status(500, "{}"));
     let (p, notes) = migrate::bring(&m.http(), &paths, &[], &f, Bring::default(), 2048, &JobCtx::default()).unwrap();
     assert!(notes.iter().any(|n| n.contains("can't update")) && p.game_dir(&paths).join("mods/lantern.jar").is_file());
+}
+
+#[test]
+fn lunar_profiles_come_over_with_the_mods_of_their_version() {
+    use northstar_core::migrate::{self, Bring};
+    let (m, t) = (shop(), Temp::new());
+    let (paths, home) = (t.paths(), t.0.join("AppData/Roaming"));
+    let w = |f: &str| { let f = t.0.join(f); fs::create_dir_all(f.parent().unwrap()).unwrap(); fs::write(&f, f.file_name().unwrap().to_str().unwrap()).unwrap(); };
+    for f in ["1.21/mods/fabric-1.21.11/a.jar", "1.21/mods/fabric-1.21.4/old.jar", "pack/mods/b.jar", "pack/mods/c.jar.disabled", "pack/mods/dependencies/lib.jar", "pack/options.txt", "pack/optionsLC.txt", "pack/.ichor/genesis.log", "pack/default/cookie.jar.db", "pack/saves/Home/level.dat", "forged/mods/d.jar", "plain/options.txt", "elsewhere/options.txt", "temp/options.txt"] { w(&format!(".lunarclient/profiles/{f}")); }
+    for f in ["options.txt", "servers.dat", "config/a.toml", "mods/not-lunars.jar", "versions/x/x.json", "libraries/x.jar", "saves/Base/level.dat"] { w(&format!("AppData/Roaming/.minecraft/{f}")); }
+    w("my mods/e.jar");
+    fs::create_dir_all(t.0.join(".lunarclient/db")).unwrap();
+    let db = t.0.join(".lunarclient/db/profiles.db");
+    let mc = home.join(".minecraft").display().to_string();
+    let row = |path: &str, name: &str, kind: &str, loaders: &str, rest: &str| format!("insert into profiles values ('{path}', '{name}', '{kind}', '1.21.11', '{loaders}', {rest})");
+    northstar_core::sqlite::write_for_tests(&db, &[
+        "create table profiles (path text, name text, type text, game_version text, loaders text, loader_version text, allocated_memory integer, game_resolution text, game_directory text, mods_directory text, jvm_arguments text, temporary_of text, last_played_at integer, created_at integer)",
+        &row("1.21", "Minecraft 1.21", "lunar", r#"["ichor","fabric"]"#, &format!("null, null, null, '{mc}', '{}', null, null, null, 1", t.0.join(".lunarclient/profiles/1.21/mods").display())),
+        &row("pack", "My pack", "user-modpack", r#"["fabric"]"#, r#"'0.20.1', 5237, '{"width":1600,"height":900}', null, null, '-XX:+UseZGC', null, 9, 2"#),
+        &row("forged", "Forged", "user-modpack", r#"["forge"]"#, "null, null, null, null, null, null, null, null, 3"),
+        &row("plain", "Plain", "vanilla", r#"["ichor"]"#, "null, null, null, null, null, '-Xmx3G', null, 8, 4"),
+        &row("elsewhere", "Mods elsewhere", "user-modpack", r#"["fabric"]"#, &format!("'0.20.1', null, null, null, '{}', null, null, 7, 5", t.0.join("my mods").display())),
+        &row("temp", "Temporary", "user-modpack", "[]", "null, null, null, null, null, null, 'pack', null, 6"),
+        &row("../../secret", "Outside", "user-modpack", "[]", "null, null, null, null, null, null, null, null, 7"),
+    ]);
+    let v = migrate::find(&home);
+    let got: Vec<_> = v.iter().map(|f| (f.name.as_str(), f.game.as_str(), f.loader.label(), f.memory_mb, f.window, f.mods, f.problem.is_some())).collect();
+    assert_eq!(got, [("My pack", "1.21.11", "Fabric 0.20.1".into(), Some(5237), Some((1600, 900)), 1, false), ("Plain", "1.21.11", "Vanilla".into(), Some(3072), None, 0, false), ("Mods elsewhere", "1.21.11", "Fabric 0.20.1".into(), None, None, 1, false), ("Minecraft 1.21", "1.21.11", v[3].loader.label(), None, None, 1, false), ("Forged", "1.21.11", v[4].loader.label(), None, None, 1, true)]);
+    assert!(v.iter().all(|f| f.from == "Lunar Client") && v[3].loader.kind == LoaderKind::Fabric);
+
+    let (p, notes) = migrate::bring(&m.http(), &paths, &[], &v[0], Bring::default(), 2048, &JobCtx::default()).unwrap();
+    let g = p.game_dir(&paths);
+    assert_eq!((mods(&paths, &p), p.jvm_args.as_str()), (vec!["b.jar".to_owned(), "c.jar.disabled".into()], "-XX:+UseZGC"));
+    assert!(g.join("saves/Home/level.dat").is_file() && g.join("options.txt").is_file() && notes[0].contains("part of Lunar Client"));
+    for f in ["mods/dependencies", "optionsLC.txt", ".ichor", "default/cookie.jar.db"] { assert!(!g.join(f).exists(), "{f}"); }
+    // Lunar's own profile: its mods, and the rest from Minecraft's folder without the game itself.
+    let mut own = v[3].clone();
+    own.loader.version = "0.20.1".into();
+    let (p, _) = migrate::bring(&m.http(), &paths, &[], &own, Bring::default(), 2048, &JobCtx::default()).unwrap();
+    let g = p.game_dir(&paths);
+    assert_eq!(mods(&paths, &p), ["a.jar"]);
+    for f in ["options.txt", "servers.dat", "config/a.toml", "saves/Base/level.dat"] { assert!(g.join(f).is_file(), "{f}"); }
+    assert!(!g.join("versions").exists() && !g.join("libraries").exists());
+    // The same profiles, when the player picks a folder.
+    let look = |d: &str| migrate::look(&paths, &t.0.join(d)).unwrap().iter().map(|f| f.name.clone()).collect::<Vec<_>>();
+    assert_eq!((look(".lunarclient/profiles/pack"), look(".lunarclient").len()), (vec!["My pack".to_owned()], 5));
 }
 
 #[test]

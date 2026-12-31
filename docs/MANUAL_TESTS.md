@@ -15,7 +15,7 @@ Run this before each release, with an unpacked release zip. Set `NORTHSTAR_DATA_
 11. **Accessibility.** Use the app with only the keyboard, then with Narrator, a Windows contrast theme, animations off, and 160% text.
 12. **Files.** Export a profile, import it again, delete it, and restore it from the recycle bin.
 13. **Several mods at once.** In Discover, tick mods, search for something else, switch the source and tick more. The count and sources are right. Download them. In the profile, tick two and delete them: the question names both, the others and all configs stay.
-14. **OneClient Curated.** The tab shows the disclaimer and the refresh date. Open a mod, follow "Open on Modrinth", and follow "Open official source" of an entry without a Modrinth project.
+14. **OneClient Curated.** The tab shows the disclaimer and the refresh date, and no PolyPlus. Mods that need OneConfig carry a mark, and "Select all visible" leaves them unticked. Open a mod, follow "Open on Modrinth", and follow "Open official source" of an entry without a Modrinth project.
 15. **Incompatible mod.** Add a local mod made for another Minecraft version. The list marks it as incompatible and says why.
 16. **VulkanMod.** On a Fabric profile for a supported version (for example 26.1.2), review and switch. On a newer version without a release, the button stays disabled. Other profiles are unchanged.
 17. **Vulkan failure.** Make the first start crash. The crash page names the renderer and "Go back to the previous renderer" restores the earlier mod list.

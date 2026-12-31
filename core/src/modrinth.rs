@@ -109,6 +109,14 @@ impl Modrinth<'_> {
         u.query_pairs_mut().append_pair("ids", &serde_json::to_string(ids).unwrap());
         self.http.get_json(Service::Modrinth, u.as_str(), self.cancel)
     }
+    /// Many versions at once, without their change notes.
+    pub fn releases(&self, ids: &[String]) -> Result<Vec<Version>> {
+        if ids.is_empty() { return Ok(vec![]); }
+        for i in ids { valid_id(i)?; }
+        let mut u = url::Url::parse(&format!("{API}/versions")).unwrap();
+        u.query_pairs_mut().append_pair("ids", &serde_json::to_string(ids).unwrap()).append_pair("include_changelog", "false");
+        self.http.get_json(Service::Modrinth, u.as_str(), self.cancel)
+    }
     /// Owners of many projects at once, by team ID.
     pub fn owners(&self, teams: &[String]) -> Result<HashMap<String, String>> {
         #[derive(Deserialize)]

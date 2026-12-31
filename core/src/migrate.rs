@@ -28,6 +28,8 @@ pub struct Found {
     pub dir: PathBuf,
     /// A folder it shares with other instances. Files in `dir` win.
     pub shared: Option<PathBuf>,
+    /// Where its mods are, when that is not the `mods` folder in `dir`.
+    pub mods_dir: Option<PathBuf>,
     pub game: String,
     /// The version may be empty when the other launcher picks one at every start.
     pub loader: Loader,
@@ -66,10 +68,12 @@ fn part(rel: &str, launcher_folder: bool) -> Option<Part> {
     let (top, inside) = l.split_once('/').map_or((l.as_str(), false), |(t, _)| (t, true));
     let last = l.rsplit('/').next().unwrap_or("");
     if last == "session.lock" || last.contains("accounts") && last.ends_with(".json") || last.starts_with("launcher_") { return None; }
+    // Mods with a browser or an account of their own keep the sign-in here.
+    if last.starts_with("cookie") && last.contains(".db") || l.split('/').rev().skip(1).any(|d| d == "accounts") { return None; }
     if inside {
         match top { "saves" | "backups" => return Some(Part::Worlds), "screenshots" => return Some(Part::Screenshots), ".voxy" | "distant_horizons_server_data" => return Some(Part::Land), _ => {} }
-        if matches!(top, "logs" | "crash-reports" | ".fabric" | ".quilt" | ".cache" | ".mixin.out" | "debug" | "downloads" | "server-resource-packs" | ".oneclient") { return None; }
-    } else if last.ends_with(".log") || last.ends_with(".class") || last.starts_with("hs_err") || matches!(last, ".instance.json" | ".oneclient-mods.json" | ".oneclient-global.json" | "minecraftinstance.json" | "instance.json" | "instance.cfg" | "allowed_symlinks.txt") { return None; }
+        if matches!(top, "logs" | "crash-reports" | ".fabric" | ".quilt" | ".cache" | ".mixin.out" | "debug" | "downloads" | "server-resource-packs" | ".oneclient" | ".ichor" | "game-versions" | "jfr") { return None; }
+    } else if last.ends_with(".log") || last.ends_with(".class") || last.starts_with("hs_err") || matches!(last, ".instance.json" | ".oneclient-mods.json" | ".oneclient-global.json" | "minecraftinstance.json" | "instance.json" | "instance.cfg" | "allowed_symlinks.txt" | "base-modpack.mrpack" | "optionslc.txt") { return None; }
     // The official launcher keeps the game itself in the same folder, so there only known things are taken.
     let known = if inside { matches!(top, "mods" | "config" | "defaultconfigs" | "resourcepacks" | "shaderpacks" | "datapacks" | "data" | "schematics" | "journeymap" | "essential" | "replay_recordings") || top.starts_with("xaero") } else { matches!(last, "options.txt" | "servers.dat" | "hotbar.nbt" | "command_history.txt" | "optionsof.txt" | "optionsshaders.txt") };
     (!launcher_folder || known).then_some(Part::Main)
@@ -88,8 +92,10 @@ fn files(f: &Found) -> Vec<Item> {
         }
     }
     let mut out = BTreeMap::new();
-    if let Some(s) = &f.shared { walk(s, "", false, &mut out); out.retain(|k, _| !k.starts_with("mods/")); }
+    if let Some(s) = &f.shared { walk(s, "", f.from == LUNAR && is_launcher_folder(s), &mut out); out.retain(|k, _| !k.starts_with("mods/")); }
     walk(&f.dir, "", is_launcher_folder(&f.dir), &mut out);
+    if let Some(m) = &f.mods_dir { out.retain(|k, _| !k.starts_with("mods/")); walk(m, "mods", false, &mut out); }
+    if f.from == LUNAR { out = lunar_mods(out, f); }
     // OneClient's own name for the worlds folder.
     let mut v: Vec<Item> = out.into_values().collect();
     if f.from == ONE && !f.dir.join("saves").is_dir() { for i in &mut v { if let Some(r) = i.rel.strip_prefix("worlds/") { i.rel = format!("saves/{r}"); i.part = Part::Worlds; } } }
@@ -104,12 +110,15 @@ fn measure(mut f: Found) -> Found {
 }
 
 const ONE: &str = "OneClient";
+const LUNAR: &str = "Lunar Client";
 /// Every instance of the launchers that NorthstarClient knows, below the roaming app data folder.
 pub fn find(appdata: &Path) -> Vec<Found> {
     let mut v = modrinth(&appdata.join("ModrinthApp"));
     for n in ["PrismLauncher", "PolyMC", "MultiMC"] { v.extend(prism(&appdata.join(n), if n == "PrismLauncher" { "Prism Launcher" } else { n })); }
     v.extend(oneclient(&appdata.join("Polyfrost").join("OneClient")));
     v.extend(atlauncher(&appdata.join("ATLauncher")));
+    // Lunar Client keeps its files in the user's own folder, two levels above.
+    if let Some(home) = appdata.ancestors().nth(2) { v.extend(lunar(&home.join(".lunarclient"))); }
     v.extend(official(&appdata.join(".minecraft")));
     finish(v)
 }
@@ -123,7 +132,7 @@ fn finish(v: Vec<Found>) -> Vec<Found> {
         if f.problem.is_none() && (f.game.is_empty() || check_file_name(&f.game).is_err()) { f.problem = Some("Its Minecraft version could not be read".into()); }
     }
     // OneClient lists a cluster for every version, used or not.
-    v.retain(|f| f.mods > 0 || f.shared.is_none() && f.sizes.main + f.sizes.worlds > 0);
+    v.retain(|f| f.mods > 0 || (f.shared.is_none() || f.from == LUNAR) && f.sizes.main + f.sizes.worlds > 0);
     v.sort_by_key(|f| f.problem.is_some());
     v
 }
@@ -132,7 +141,9 @@ fn finish(v: Vec<Found>) -> Vec<Found> {
 pub fn look(paths: &Paths, dir: &Path) -> Result<Vec<Found>> {
     if dir.parent().is_none() { return Err(Error::invalid("Choose the folder of one instance, not a whole drive")); }
     if dir.starts_with(&paths.root) { return Err(Error::invalid("That is NorthstarClient's own folder")); }
-    let mut v = one(dir).into_iter().collect::<Vec<_>>();
+    // Lunar Client's logs don't name the version, but its list does.
+    let mut v: Vec<Found> = dir.ancestors().find(|d| d.join(LUNAR_LIST).is_file()).map(lunar).unwrap_or_default().into_iter().filter(|f| f.dir.starts_with(dir) || dir.starts_with(&f.dir)).collect();
+    if v.is_empty() { v.extend(one(dir)); }
     if v.is_empty() { for sub in ["", "instances", "Instances", "profiles"] { v = folders(&dir.join(sub)).iter().filter_map(|d| one(d)).collect(); if !v.is_empty() { break; } } }
     let v = finish(v);
     if v.is_empty() { return Err(Error::invalid("No Minecraft instance was found there. Choose the folder that contains “mods” and “options.txt”")); }
@@ -262,6 +273,49 @@ fn atlauncher(root: &Path) -> Vec<Found> {
     }).collect()
 }
 
+const LUNAR_LIST: &str = "db/profiles.db";
+/// Lunar Client's profiles. Its own features (HUD, cosmetics and so on) are part of the client and no files.
+fn lunar(root: &Path) -> Vec<Found> {
+    let get = |end: &str| sqlite::rows(&root.join(LUNAR_LIST), &format!("select path, name, game_version, loaders, loader_version, allocated_memory, game_resolution, game_directory, mods_directory, jvm_arguments, type from profiles {end}"));
+    // Lists of older versions don't have these two columns.
+    let list = get("where temporary_of is null order by last_played_at desc, created_at desc").or_else(|_| get("order by created_at desc")).unwrap_or_default();
+    let common = read(&root.join("settings").join("launcher.json")).and_then(|v| v["settings"]["gameDirectory"].as_str().map(PathBuf::from));
+    let folder = |p: Option<PathBuf>, not: &Path| p.filter(|p| p.is_absolute() && p.is_dir() && !p.to_string_lossy().trim_end_matches('\\').eq_ignore_ascii_case(&not.to_string_lossy()));
+    list.iter().filter_map(|r| {
+        let c = |n: usize| r.get(n).cloned().flatten().filter(|x| !x.is_empty());
+        let json = |n: usize| c(n).and_then(|x| serde_json::from_str::<Value>(&x).ok()).unwrap_or_default();
+        let path = c(0)?;
+        check_file_name(&path).ok()?;
+        let dir = root.join("profiles").join(path);
+        if !dir.is_dir() { return None; }
+        // Lunar's own profiles play in Minecraft's folder and keep only the mods for themselves.
+        let own = c(10).as_deref() == Some("lunar");
+        let shared = folder(c(7).map(PathBuf::from).or_else(|| common.clone().filter(|_| own)), &dir);
+        let mods_dir = folder(c(8).map(PathBuf::from), &dir.join("mods"));
+        let size = json(6);
+        // “ichor” is Lunar's own loader, which is always there.
+        let loaders = json(3);
+        let kind = ["fabric", "quilt", "neoforge", "forge"].into_iter().find(|k| loaders.as_array().into_iter().flatten().any(|l| l == k)).unwrap_or("");
+        let f = Found { from: LUNAR.into(), name: c(1).unwrap_or_default(), game: c(2).unwrap_or_default(), window: number(&size["width"]).zip(number(&size["height"])), shared, mods_dir, dir, ..Default::default() }.java(&c(9).unwrap_or_default());
+        Some(Found { memory_mb: c(5).and_then(|m| m.parse().ok()).filter(|m| *m > 0).or(f.memory_mb), ..f }.with(kind, &c(4).unwrap_or_default()))
+    }).collect()
+}
+/// Lunar sorts mods into folders such as `mods/fabric-1.21.11`; the game only looks into `mods`. `mods/dependencies`
+/// has libraries that Lunar unpacked from the mods, which Fabric does by itself.
+fn lunar_mods(all: BTreeMap<String, Item>, f: &Found) -> BTreeMap<String, Item> {
+    let mine = format!("{}-{}", f.loader.kind.name(), f.game).to_lowercase();
+    let mut out = BTreeMap::new();
+    let (inside, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|(k, _)| k.strip_prefix("mods/").is_some_and(|k| k.contains('/')));
+    out.extend(rest);
+    for (k, mut i) in inside {
+        let mut p = k.splitn(3, '/').skip(1);
+        let (sub, _) = (p.next().unwrap_or(""), p.next());
+        if sub == mine { i.rel = format!("mods/{}", i.rel.splitn(3, '/').nth(2).unwrap_or("")); out.entry(i.rel.to_lowercase()).or_insert(i); }
+        else if sub != "dependencies" && !["fabric-", "quilt-", "forge-", "neoforge-"].iter().any(|l| sub.starts_with(l)) { out.insert(k, i); }
+    }
+    out
+}
+
 /// Mojang's launcher: one entry for each game folder, with the version that was played last there.
 fn official(root: &Path) -> Vec<Found> {
     let Some(v) = read(&root.join("launcher_profiles.json")) else { return vec![] };
@@ -305,7 +359,7 @@ fn java_line(line: &str) -> (Option<u32>, String) {
 
 fn busy(e: &std::io::Error) -> bool { matches!(e.raw_os_error(), Some(32 | 33)) }
 /// The game locks the world it has open.
-fn playing(f: &Found) -> bool { folders(&f.dir.join("saves")).iter().any(|w| fs::read(w.join("session.lock")).is_err_and(|e| busy(&e))) }
+fn playing(f: &Found) -> bool { std::iter::once(&f.dir).chain(&f.shared).flat_map(|d| folders(&d.join("saves"))).collect::<Vec<_>>().iter().any(|w| fs::read(w.join("session.lock")).is_err_and(|e| busy(&e))) }
 
 /// Copy an instance into a new profile. Returns the profile and what the player should know about it.
 pub fn bring(http: &Http, paths: &Paths, all: &[Profile], f: &Found, o: Bring, memory_mb: u32, ctx: &JobCtx) -> Result<(Profile, Vec<String>)> {
@@ -313,6 +367,7 @@ pub fn bring(http: &Http, paths: &Paths, all: &[Profile], f: &Found, o: Bring, m
     check_file_name(&f.game)?;
     if playing(f) { return Err(Error::Invalid(format!("Close Minecraft first. {} is open in {}", f.name, f.from))); }
     let mut notes = vec![];
+    if f.from == LUNAR { notes.push("Lunar's own features, such as its HUD mods, cosmetics and built-in performance mods, are part of Lunar Client and can't be copied. Your own mods, settings and packs are here".into()); }
     let mut loader = f.loader.clone();
     if loader.kind != LoaderKind::Vanilla && !loader.version.starts_with(|c: char| c.is_ascii_digit()) {
         ctx.stage("Finding the loader version", 0, 0);
@@ -435,7 +490,7 @@ mod tests {
     use super::*;
     #[test]
     fn logs_caches_and_accounts_stay_behind() {
-        for f in ["logs/latest.log", ".fabric/remappedJars/a.jar", "crash-reports/a.txt", "hs_err_pid1.log", "saves/a/session.lock", "essential/microsoft_accounts.json", "launcher_accounts.json", "downloads/x"] { assert_eq!(part(f, false), None, "{f}"); }
+        for f in ["logs/latest.log", ".fabric/remappedJars/a.jar", "crash-reports/a.txt", "hs_err_pid1.log", "saves/a/session.lock", "essential/microsoft_accounts.json", "launcher_accounts.json", "downloads/x", "default/cookie.jar.db-wal", "phone/accounts/1.dat", ".ichor/genesis.log"] { assert_eq!(part(f, false), None, "{f}"); }
         assert_eq!([part("saves/a/level.dat", true), part("screenshots/a.png", true), part(".voxy/a/b", false), part("mods/a.jar", true), part("options.txt", true), part("wwaypoints/a.json", false)], [Some(Part::Worlds), Some(Part::Screenshots), Some(Part::Land), Some(Part::Main), Some(Part::Main), Some(Part::Main)]);
         for f in ["assets/objects/a", "libraries/a.jar", "launcher_log.txt", "clientId_v2.txt", "webcache2/a"] { assert_eq!(part(f, true), None, "{f}"); }
     }

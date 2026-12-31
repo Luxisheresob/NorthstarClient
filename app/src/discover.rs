@@ -20,7 +20,12 @@ fn categories(k: ContentKind) -> &'static [(&'static str, &'static str)] { match
 pub enum Place { From(Provider), Curated }
 
 struct Open { hit: Hit, from: Provider, target: Target, data: Load<(Project, Vec<Version>)>, version: Option<String>, /// Categories when it was opened from the curated list.
-    listed: Option<String> }
+    listed: Option<Listed> }
+/// What the curated list says about a project: its categories, and whether OneClient's settings menu comes with it.
+#[derive(Clone)]
+struct Listed { categories: String, menu: bool }
+const MENU: &str = "Adds OneClient's settings menu";
+const MENU_WHY: &str = "This mod can't run without OneConfig, the settings menu of OneClient, so both are installed together.";
 
 /// A ticked result. It stays ticked while the search, the page or the source changes.
 #[derive(Clone)]
@@ -246,14 +251,14 @@ impl App {
         else { (format!("Not for {}", t.label()), pal.warn, "The project does not list this Minecraft version and loader") }
     }
 
-    fn hit(&mut self, ui: &mut Ui, h: &Hit, from: Provider, t: &Target, listed: Option<&str>) {
+    fn hit(&mut self, ui: &mut Ui, h: &Hit, from: Provider, t: &Target, listed: Option<&Listed>) {
         let pal = self.pal;
         let ticked = self.discover.ticked(t.kind, &h.project_id);
         let on = ticked || self.discover.open.as_ref().is_some_and(|o| o.hit.project_id == h.project_id);
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::click());
         if !ui.is_rect_visible(r) { return; }
         let (state, color, why) = self.state_of(h, from, t);
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::accesskit::Role::ListItem, true, on, format!("{} by {}. {state}. On {}. {}{}", h.title, h.author, from.name(), h.description, if ticked { " Selected." } else { "" })));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::accesskit::Role::ListItem, true, on, format!("{} by {}. {state}. On {}. {}{}{}", h.title, h.author, from.name(), h.description, if listed.is_some_and(|l| l.menu) { format!(" {MENU}.") } else { String::new() }, if ticked { " Selected." } else { "" })));
         let st = if resp.has_focus() { egui::Stroke::new(2.0, pal.star) } else { egui::Stroke::new(1.0, if on { pal.star.gamma_multiply(0.7) } else { pal.line.gamma_multiply(if pal.high_contrast { 1.0 } else { 0.5 }) }) };
         ui.painter().rect(r, 8, if resp.hovered() { pal.raised.gamma_multiply(0.7) } else if ticked { pal.raised.gamma_multiply(0.45) } else { pal.panel }, st, egui::StrokeKind::Inside);
         let ir = egui::Rect::from_min_size(r.min + vec2(14.0, 16.0), vec2(64.0, 64.0));
@@ -271,8 +276,9 @@ impl App {
             ui.add(egui::Label::new(muted(&pal, &h.description)).truncate().selectable(false).sense(Sense::hover()));
             ui.horizontal(|ui| {
                 badge(ui, &state, color).on_hover_text(why);
+                if listed.is_some_and(|l| l.menu) { badge(ui, MENU, pal.warn).on_hover_text(MENU_WHY); }
                 let mut more = vec![from.name().to_owned()];
-                if let Some(l) = listed { more.push(l.into()); }
+                if let Some(l) = listed { more.push(l.categories.clone()); }
                 if t.kind == ContentKind::Mod && from == Provider::Modrinth { more.push(side_label(&h.client_side, &h.server_side).into()); }
                 more.push(format!("{} downloads", count(h.downloads)));
                 if !h.license.is_empty() { more.push(h.license.trim_start_matches("LicenseRef-").into()); }
@@ -281,9 +287,9 @@ impl App {
         });
         ui.advance_cursor_after_rect(r);
         self.tick_box(ui, r, Ticked::hit(h, t.kind, listed.is_some()));
-        if resp.clicked() { self.open_project(h.clone(), from, t.clone(), listed.map(str::to_owned)); }
+        if resp.clicked() { self.open_project(h.clone(), from, t.clone(), listed.cloned()); }
     }
-    fn open_project(&mut self, hit: Hit, from: Provider, target: Target, listed: Option<String>) {
+    fn open_project(&mut self, hit: Hit, from: Provider, target: Target, listed: Option<Listed>) {
         self.be.load_project(hit.project_id.clone(), target.clone());
         self.discover.open = Some(Open { hit, from, target, data: Load::Busy, version: None, listed });
     }
@@ -309,12 +315,7 @@ impl App {
         v.dedup();
         v
     }
-    fn official_links(ui: &mut Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.hyperlink_to("Official OneClient modpack page", curated::OFFICIAL_PACK);
-            ui.hyperlink_to("The public list on GitHub", curated::REPO_URL);
-        });
-    }
+    fn list_link(ui: &mut Ui) { ui.hyperlink_to("The public list on GitHub", curated::REPO_URL); }
     fn curated_list(&mut self, ui: &mut Ui, p: &Profile, t: &Target) {
         let pal = self.pal;
         if self.discover.curated.as_ref().is_none_or(|c| c.0 != t.game) { self.discover.curated = Some((t.game.clone(), Load::Busy)); self.be.load_curated(t.game.clone(), false); }
@@ -322,25 +323,25 @@ impl App {
         let (rows, plain, libs, note) = match &self.discover.curated.as_ref().unwrap().1 {
             Load::Failed(e) => {
                 let s = format!("{e}. {}", e.hint());
-                page(ui, "curated-failed", |ui| { ui.label(muted(&pal, about)); if empty(ui, &pal, "The curated list can't be read right now", &s, Some("Try again")) { self.discover.curated = None; } Self::official_links(ui); });
+                page(ui, "curated-failed", |ui| { ui.label(muted(&pal, about)); if empty(ui, &pal, "The curated list can't be read right now", &s, Some("Try again")) { self.discover.curated = None; } Self::list_link(ui); });
                 return;
             }
             Load::Ready(c) if c.list.entries.is_empty() => {
                 let s = format!("The public list has nothing for Minecraft {}. It covers {} with Fabric.", t.game, c.list.games.join(", "));
-                page(ui, "curated-none", |ui| { ui.label(muted(&pal, about)); empty(ui, &pal, "Not part of the list", &s, None); Self::official_links(ui); });
+                page(ui, "curated-none", |ui| { ui.label(muted(&pal, about)); empty(ui, &pal, "Not part of the list", &s, None); Self::list_link(ui); });
                 return;
             }
             Load::Ready(c) => {
                 let q = self.discover.text.trim().to_lowercase();
                 let cat = self.discover.category.clone();
                 let mine = c.list.entries.iter().filter(|e| !e.hidden && e.kind == t.kind && cat.as_ref().is_none_or(|x| e.categories.contains(x)));
-                let mut rows: Vec<(Hit, String)> = vec![];
+                let mut rows: Vec<(Hit, Listed)> = vec![];
                 let mut plain: Vec<Entry> = vec![];
                 for e in mine {
                     let pr = e.modrinth.as_ref().and_then(|id| c.projects.get(id));
                     let text = format!("{} {} {} {}", e.name, e.description.as_deref().unwrap_or(""), e.authors.as_deref().unwrap_or(""), pr.map(|p| format!("{} {} {}", p.title, p.description, p.author)).unwrap_or_default()).to_lowercase();
                     if !q.split_whitespace().all(|w| text.contains(w)) { continue; }
-                    match pr { Some(p) => rows.push((as_hit(p), e.categories.join(", "))), None => plain.push(e.clone()) }
+                    match pr { Some(p) => rows.push((as_hit(p), Listed { categories: e.categories.join(", "), menu: e.menu })), None => plain.push(e.clone()) }
                 }
                 let when = format!("List refreshed {}, last changed by its maintainers on {}", ago(c.list.refreshed), c.list.changed);
                 let mut warn: Vec<String> = c.list.stale.iter().map(|s| format!("This is an older copy, because the list could not be refreshed. {s}")).collect();
@@ -355,11 +356,13 @@ impl App {
                 ui.label(muted(&pal, note.0));
                 if ui.button("Refresh").clicked() { self.discover.curated = Some((t.game.clone(), Load::Busy)); self.be.load_curated(t.game.clone(), true); }
             });
-            Self::official_links(ui);
+            Self::list_link(ui);
+            let menus = rows.iter().filter(|r| r.1.menu).count();
+            if menus > 0 { ui.add(egui::Label::new(muted(&pal, format!("{menus} of these are marked “{MENU}”. “Select all visible” leaves them out, so tick the ones you want."))).wrap()); }
             for w in &note.1 { notice(ui, &pal, Icon::Warning, pal.warn, w); }
             if p.loader.kind != LoaderKind::Fabric && t.kind == ContentKind::Mod { notice(ui, &pal, Icon::Warning, pal.warn, "The list is made for Fabric. NorthstarClient offers only files that fit this profile's loader."); }
             if rows.is_empty() && plain.is_empty() { empty(ui, &pal, "No matches", "Nothing in the list fits your search.", None); }
-            if self.discover.take_all { for (h, _) in &rows { self.discover.tick(Ticked::hit(h, t.kind, true), true); } for e in &plain { self.discover.tick(Ticked::entry(e, t.kind), true); } }
+            if self.discover.take_all { for (h, _) in rows.iter().filter(|r| !r.1.menu) { self.discover.tick(Ticked::hit(h, t.kind, true), true); } for e in &plain { self.discover.tick(Ticked::entry(e, t.kind), true); } }
             for (h, c) in &rows { self.hit(ui, h, Provider::Modrinth, t, Some(c)); }
             for e in &plain {
                 let x = Ticked::entry(e, t.kind);
@@ -392,7 +395,8 @@ impl App {
                 self.project_icon(ui, r, h.icon_url.as_deref(), &h.title);
                 ui.vertical(|ui| { heading(ui, &h.title); ui.label(muted(&pal, format!("by {} · {} downloads", h.organization.as_ref().map(|o| if *o == h.author { o.clone() } else { format!("{o} ({})", h.author) }).unwrap_or(h.author.clone()), count(h.downloads)))); });
             });
-            ui.horizontal_wrapped(|ui| { badge(ui, from.name(), pal.text); if let Some(l) = &listed { badge(ui, &format!("OneClient Curated: {l}"), pal.muted); } });
+            ui.horizontal_wrapped(|ui| { badge(ui, from.name(), pal.text); if let Some(l) = &listed { badge(ui, &format!("OneClient Curated: {}", l.categories), pal.muted); } });
+            if listed.as_ref().is_some_and(|l| l.menu) { notice(ui, &pal, Icon::Warning, pal.warn, &format!("{MENU}. {MENU_WHY}")); }
             ui.add_space(4.0);
             ui.add(egui::Label::new(&h.description).wrap());
             ui.add_space(6.0);

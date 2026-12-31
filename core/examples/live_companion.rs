@@ -88,7 +88,7 @@ fn curated(paths: &Paths, game: &str) {
         tree.push(json!([format!("data/oneclient/bundles/.mrpacks/{game}-fabric/{}/mods/{n}.pw.toml", if n % 2 == 0 { "Utility" } else { "World" }), sha]));
         entries.insert(sha, json!({"name": name, "categories": [], "kind": "mod", "side": "client", "hidden": false, "modrinth": if n == 8 { Value::Null } else { json!(format!("MOD{n:05}")) }, "github": if n == 8 { json!(["someone/brickwork", "1.0"]) } else { Value::Null }, "description": text, "authors": "Example author", "file_name": format!("{name}.jar")}));
     }
-    write_json(&northstar_core::curated::cache_file(paths), &json!({"refreshed": now_unix(), "commit": "0".repeat(40), "changed": "2026-12-01T00:00:00Z", "tree": tree, "entries": entries})).unwrap();
+    write_json(&northstar_core::curated::cache_file(paths), &json!({"format": 2, "refreshed": now_unix(), "commit": "0".repeat(40), "changed": "2026-12-01T00:00:00Z", "tree": tree, "entries": entries})).unwrap();
 }
 
 struct Live { paths: Paths, game: Http, shop: Http, driver: PathBuf, last: Last, enter: std::cell::RefCell<Option<Place>> }

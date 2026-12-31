@@ -6,10 +6,12 @@ fn main() -> northstar_core::Result<()> {
     let paths = Paths::at(std::env::args().nth(1).expect("data folder").into())?;
     let http = Http::new(Arc::new(RwLock::new(Default::default())));
     let (ctx, c) = (JobCtx::default(), Cancel::default());
-    for game in ["26.4", "26.1.2", "1.20.1"] {
+    for game in ["26.4.1", "26.4", "26.1.2", "1.21.11", "1.20.1"] {
         let t = std::time::Instant::now();
         let l = curated::load(&http, &paths, game, false, &ctx)?;
         println!("{game}: {} entries ({} hidden, {} without Modrinth), changed {}, stale {:?}, {:.1}s; covers {:?}", l.entries.len(), l.entries.iter().filter(|e| e.hidden).count(), l.entries.iter().filter(|e| e.modrinth.is_none()).count(), l.changed, l.stale, t.elapsed().as_secs_f32(), l.games);
+        let (l, _, note) = curated::load_with_projects(&http, &paths, game, false, &ctx)?;
+        println!("  {} bring OneClient's settings menu, note {note:?}; PolyPlus listed: {}; e.g. {:?}", l.entries.iter().filter(|e| e.menu).count(), l.entries.iter().any(|e| e.name.contains("PolyPlus")), l.entries.iter().filter(|e| e.menu).take(5).map(|e| &e.name).collect::<Vec<_>>());
         let m = Modrinth { http: &http, cancel: &c };
         let ids: Vec<String> = l.entries.iter().filter_map(|e| e.modrinth.clone()).collect();
         let p = m.projects(&ids)?;

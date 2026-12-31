@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.3-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.4-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
@@ -53,7 +53,7 @@ Each profile has a **Rescue** tab. The same choices appear on the crash page.
 
 **Export** writes a `.mrpack` file that other launchers can read too. It holds the Minecraft version, the loader, the memory, window and Java settings, and the lists of mods, resource packs and shaders. Files from Modrinth are stored as links. Worlds and game options are left out unless you tick them. Accounts, sign-in tokens, the server list, screenshots and logs are never included.
 
-**Import from another launcher** copies whole instances: mods, configs, game options, key binds, server list, packs, worlds, screenshots, memory and Java settings. The Modrinth App, Prism Launcher, PolyMC, MultiMC, ATLauncher, OneClient and the Minecraft Launcher are found by themselves; any other instance can be picked by its folder. The other launcher's files are only read, and its accounts, logs and caches stay behind. Known cheat clients are left out, and mods that look like one arrive switched off. Forge and NeoForge instances are listed but can't be imported. Only checksums of the files go to Modrinth, so that they can be updated later.
+**Import from another launcher** copies whole instances: mods, configs, game options, key binds, server list, packs, worlds, screenshots, memory and Java settings. The Modrinth App, Prism Launcher, PolyMC, MultiMC, ATLauncher, OneClient, Lunar Client and the Minecraft Launcher are found by themselves; any other instance can be picked by its folder. The other launcher's files are only read, and its accounts, logs and caches stay behind. Known cheat clients are left out, and mods that look like one arrive switched off. Forge and NeoForge instances are listed but can't be imported. Lunar Client's own HUD mods and cosmetics are part of that client, so only your own mods, settings, packs and worlds come over from it. Only checksums of the files go to Modrinth, so that they can be updated later.
 
 **Import of a `.mrpack` file** asks Modrinth about every file before anything is created, and lists what will be added, what is no longer available, what is made for another version, and what is blocked. Items that don't fit are left out unless you decide otherwise. An import always creates a new profile.
 
@@ -103,7 +103,7 @@ The screen talks to the launcher through a Windows named pipe, not a network por
 Optional, and not active in this build. A project that runs its own server can let people ask for access by email, see [docs/ACCESS.md](docs/ACCESS.md). It never replaces the Microsoft sign-in.
 ### OneClient Curated
 
-This tab reads the public bundle list in [Polyfrost's GitHub repository](https://github.com/Polyfrost/DataStorageV2). NorthstarClient is not affiliated with or endorsed by Polyfrost or OneClient, and contains none of their files or artwork. Entries without a Modrinth project only link to their official source.
+This tab reads the public bundle list in [Polyfrost's GitHub repository](https://github.com/Polyfrost/DataStorageV2). NorthstarClient is not affiliated with or endorsed by Polyfrost or OneClient, and contains none of their files or artwork. PolyPlus, which adds OneClient's own friends menu, cosmetics and badge, is left out. Mods that bring OneConfig, OneClient's settings menu, are marked, and "Select all visible" skips them. Entries without a Modrinth project only link to their official source.
 
 ### VulkanMod
 

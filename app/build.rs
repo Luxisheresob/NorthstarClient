@@ -57,7 +57,7 @@ fn main() {
     std::fs::write(out.join("northstar.manifest"), MANIFEST.replace("@VERSION@", &v)).unwrap();
     let n = v.split('.').chain(["0"]).collect::<Vec<_>>().join(",");
     let rc = format!(
-        "1 ICON \"northstar.ico\"\n1 24 \"northstar.manifest\"\n1 VERSIONINFO\nFILEVERSION {n}\nPRODUCTVERSION {n}\nFILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\nVALUE \"CompanyName\", \"NorthstarClient project\"\nVALUE \"ProductName\", \"NorthstarClient\"\nVALUE \"InternalName\", \"NorthstarClient\"\nVALUE \"FileDescription\", \"NorthstarClient, an unofficial Minecraft launcher\"\nVALUE \"LegalCopyright\", \"NorthstarClient contributors, MIT License\"\nVALUE \"OriginalFilename\", \"NorthstarClient.exe\"\nVALUE \"FileVersion\", \"{v}\"\nVALUE \"ProductVersion\", \"{v}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"
+        "1 ICON \"northstar.ico\"\n1 24 \"northstar.manifest\"\n1 VERSIONINFO\nFILEVERSION {n}\nPRODUCTVERSION {n}\nFILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\nBLOCK \"040904b0\"\nBEGIN\nVALUE \"CompanyName\", \"NorthstarClient project\"\nVALUE \"ProductName\", \"NorthstarClient\"\nVALUE \"InternalName\", \"NorthstarClient\"\nVALUE \"FileDescription\", \"NorthstarClient\"\nVALUE \"LegalCopyright\", \"NorthstarClient contributors, MIT License\"\nVALUE \"OriginalFilename\", \"NorthstarClient.exe\"\nVALUE \"FileVersion\", \"{v}\"\nVALUE \"ProductVersion\", \"{v}\"\nEND\nEND\nBLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"
     );
     std::fs::write(out.join("northstar.rc"), rc).unwrap();
     // Relative names only: windres can't handle spaces in paths.

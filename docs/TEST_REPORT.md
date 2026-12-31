@@ -1,4 +1,17 @@
-# Test report: NorthstarClient 0.5.3
+# Test report: NorthstarClient 0.5.4
+
+31 December 2026, Windows 11. All 148 automatic tests passed.
+
+| Check | Result |
+|---|---|
+| The real OneClient list for Minecraft 26.4.1, 26.1.2 and 1.21.11 | Passed. PolyPlus is not offered, and 36 or 37 mods are marked because they need OneConfig |
+| Four real Lunar Client profiles found, with their Minecraft version, loader, memory and number of mods | Passed |
+| Two of them imported into a temporary folder: one with 50 mods of its own, one that uses Minecraft's folder | Passed. A known cheat client was left out, and a mod that looks like one was switched off |
+| The first one started in demo mode on a hidden desktop | Passed. The interface was there after 26 s, no crash |
+
+Not checked: joining a world or a server with an imported Lunar profile, Lunar profiles for other Minecraft versions than 1.21.11, and a computer with an older Lunar Client.
+
+## NorthstarClient 0.5.3
 
 22 December 2026, Windows 11. All automatic tests passed: the core, the launcher's own screens, and the code checker without warnings. The games below are real Minecraft with Fabric, in demo mode on a hidden desktop.
 
