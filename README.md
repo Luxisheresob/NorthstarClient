@@ -6,7 +6,7 @@ NorthstarClient is an independent project with its own code and artwork. **It is
 
 ## Start it
 
-1. Unpack `dist/NorthstarClient-0.5.5-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
+1. Unpack `dist/NorthstarClient-0.5.6-windows-x64.zip` anywhere and run `NorthstarClient.exe`. No installer or administrator rights are needed.
 2. The program is not code-signed, so Windows SmartScreen may warn about an unknown publisher.
 3. Create a profile. You can set up profiles, mods, packs and settings and download the game files straight away.
 4. **Playing needs a Microsoft sign-in, which you have to set up once** (next section).
@@ -26,7 +26,7 @@ You then sign in on Microsoft's website with a short code. NorthstarClient never
 | Launching | Official Mojang files with checksums, the right Java for each version (found, chosen, or downloaded from Mojang into NorthstarClient's own folder), memory limit, checked JVM arguments, repair. |
 | Discover | Two separate sources: **Modrinth** and **OneClient Curated** (a public community list; mods are installed from Modrinth). Mods, resource packs, shaders and Modrinth modpacks, with licence, size, dependencies, change notes and a link to the official page. Several can be selected and installed together. Every change is listed before it happens. |
 | Mods, packs, shaders | Switches, compatibility and conflict notes, updates, removal to the recycle bin, pack order, local `.jar` and `.zip` files after a safety check. |
-| In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. Practice times measures your own fighting moves. (All with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
+| In the game | A night sky behind Minecraft's menus, with a button that swaps to the normal look. "See the stars" shows your worlds up to 64 chunks away. Practice times measures your own fighting moves. A star badge marks your own name in the player list and in third person; only you see it. (All with Fabric on Minecraft 26.4, 26.3 and 1.21.11.) |
 | While you play | An optional in-game mod screen (Fabric on the same three versions). Changes made while the game runs wait for a restart, and one button restarts the game and goes back to the same world or server. |
 | Performance | A Speed page that names missing speed mods (Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, Dynamic FPS) and settings that cost a lot, each with one button. Renderer choice per profile, including VulkanMod with checks and one-click undo, Minecraft's own OpenGL or Vulkan choice (26.2 and newer), graphics presets, memory, optional benchmark. |
 | Settings | Launcher defaults, plus Minecraft's own audio, mouse and key settings, accounts, privacy, cache and backups. Mod config editor for JSON, TOML and properties files. |

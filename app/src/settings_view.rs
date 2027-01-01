@@ -246,6 +246,10 @@ impl App {
             let mut v = s.badges;
             let about = format!("A small path of stars next to your name that other NorthstarClient players see on servers, and you see theirs. Works with Fabric on Minecraft 26.4, 26.3 and 1.21.11, from the next start of the game.\nContacts: {h}, a list on Google's Firebase.\nSends: your player ID and a proof from Minecraft that it is yours, every few minutes while you are on a server, and the player IDs of people whose names you see. Not which server, and no account token. Anyone who knows your player ID could find out that you are playing. Your entry is removed when you leave, and can't be read any more after 20 minutes at the latest.");
             row(ui, &pal, "Player badge", &about, |ui| if switch(ui, &pal, &mut v, "Player badge").clicked() { (s.badges, self.settings.badge_asked) = (v, true); });
+        } else {
+            // Once there is a list, whoever left this on is told about it first.
+            let mut v = s.badges;
+            row(ui, &pal, "Player badge", "A small path of stars next to your own name, in the player list and above your head in third person. Only you see it so far. Works with Fabric on Minecraft 26.4, 26.3 and 1.21.11, from the next start of the game.\nContacts: nothing in this build.\nSends: nothing.", |ui| if switch(ui, &pal, &mut v, "Player badge").clicked() { (s.badges, self.settings.badge_asked) = (v, !v); });
         }
         if discord {
             let mut v = s.discord;

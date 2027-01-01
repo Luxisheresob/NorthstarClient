@@ -542,7 +542,7 @@ impl Backend {
             }
             ctx.stage("Starting Minecraft", 0, 0);
             let (mut extra, mut line) = (launch::Extra { keep_out: play.keep_out, enter: place.clone(), ..Default::default() }, None);
-            let badge = northstar_core::badges::on(&b.http);
+            let badge = northstar_core::badges::shown(&b.http);
             if companion::wanted(&p, badge) {
                 extra.jvm = companion::install(&b.paths, &p.game_version)?;
                 // Without the line the screen still opens and says that nothing can be changed.

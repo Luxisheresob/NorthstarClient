@@ -15,6 +15,11 @@ pub fn address() -> Option<Url> { ADDRESS.and_then(crate::access::parse) }
 /// How many players one question may name.
 pub const AT_ONCE: usize = 10;
 
+/// Whose names get the badge in the game.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shown { Nobody, /// Only the player's own, for which nothing is sent or looked up: this build has no list.
+    Own, Everybody }
+pub fn shown(http: &Http) -> Shown { if !http.privacy().badges { Shown::Nobody } else if http.badges().is_some() { Shown::Everybody } else { Shown::Own } }
 /// Switched on by the player, in a build that has a list.
 pub fn on(http: &Http) -> bool { http.badges().is_some() && http.privacy().badges }
 

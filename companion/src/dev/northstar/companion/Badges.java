@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
@@ -28,6 +29,7 @@ import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.util.SignatureValidator;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.ProfileKeyPair;
 import net.minecraft.world.entity.player.ProfilePublicKey;
 
@@ -39,7 +41,8 @@ import net.minecraft.world.entity.player.ProfilePublicKey;
  * it, and a signature made with the private key, which never leaves this game. So nobody can give the badge to others.
  */
 public final class Badges {
-    private static final boolean ON = "on".equals(System.getenv("NORTHSTAR_BADGE"));
+    /** "on": with the list, for everybody. "own": this version has no list, so only the player's own name gets the badge. */
+    private static final boolean ON = "on".equals(System.getenv("NORTHSTAR_BADGE")), OWN = ON || "own".equals(System.getenv("NORTHSTAR_BADGE"));
     private static final int BATCH = 10;
     private static final long MINUTE = 60_000;
     private static final Identifier FONT = Identifier.fromNamespaceAndPath("northstar_companion", "badge");
@@ -62,13 +65,21 @@ public final class Badges {
 
     /** The name with the badge, or unchanged. */
     public static Component mark(UUID id, Component name) {
-        if (!ON || name == null || !playing()) return name;
+        if (!OWN || name == null) return name;
+        // This game knows who plays it, so the player's own badge needs no list.
+        boolean me = mine(id);
+        if (!me && (!ON || !playing())) return name;
         if (!readable && !(readable = Minecraft.getInstance().getResourceManager().getResource(FONT.withPath("font/badge.json")).isPresent())) return name;
+        if (me) return Component.empty().append(STARS).append(name);
         Seen s = SEEN.get(id);
         // Accounts from Mojang have IDs of version 4. Everything else is made up by a server.
         if ((s == null || System.currentTimeMillis() > s.until) && id.version() == 4 && WANTED.size() < 200) WANTED.add(id);
         return s != null && s.star ? Component.empty().append(STARS).append(name) : name;
     }
+
+    private static boolean mine(UUID id) { Minecraft mc = Minecraft.getInstance(); return id.equals(mc.getUser().getProfileId()) || mc.player != null && id.equals(mc.player.getUUID()); }
+    /** Minecraft leaves out the name of whoever the camera follows. Seen from outside, the player's own name shows, but not on the figure in the inventory. */
+    public static boolean named(Entity e) { Minecraft mc = Minecraft.getInstance(); return OWN && e == mc.player && !mc.options.getCameraType().isFirstPerson() && !(mc.gui.screen() instanceof AbstractContainerScreen<?>); }
 
     public static void tick() {
         if (!ON || !Link.started()) return;
@@ -154,7 +165,7 @@ public final class Badges {
 
     /** Fabric alone does not show a mod's own files to Minecraft, and fonts can't be added in any other way. */
     public static List<PackResources> withFont(List<PackResources> packs) {
-        if (!ON) return packs;
+        if (!OWN) return packs;
         return FabricLoader.getInstance().getModContainer("northstar_companion").map(m -> {
             List<PackResources> all = new ArrayList<>(packs);
             all.add(new PathPackResources(new PackLocationInfo("northstar_companion", Component.literal("NorthstarClient"), PackSource.BUILT_IN, Optional.empty()), m.getRootPaths().get(0)));

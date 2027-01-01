@@ -450,6 +450,14 @@ fn the_badge_is_on_and_says_so_once() {
     let mut h = start(&t, &m, [1180.0, 760.0], Settings::default());
     loaded(&mut h, id);
     assert!(h.query_by_label("Your star badge is on").is_none());
+    // Only the player sees their own badge then, and the switch says so.
+    click(&mut h, Role::Tab, "Settings");
+    click(&mut h, Role::Tab, "Privacy");
+    h.get_by_label_contains("Only you see it so far");
+    click(&mut h, Role::CheckBox, "Player badge");
+    assert_eq!((saved(&t).badge_asked, saved(&t).privacy.badges), (true, false));
+    click(&mut h, Role::CheckBox, "Player badge");
+    assert_eq!((saved(&t).badge_asked, saved(&t).privacy.badges), (false, true), "a list that comes later is announced");
 }
 #[test]
 fn keyboard_only_navigation_and_key_binds() {

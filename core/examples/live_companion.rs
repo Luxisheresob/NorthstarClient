@@ -106,7 +106,7 @@ impl Live {
         if turn == "guest" { who.name = "Guest".into(); }
         let mut spec = launch::build_spec_with(&self.paths, p, inst, &j.exe(), &who, "", &extra)?;
         spec.env = a.env();
-        spec.env.extend(companion::env(p, northstar_core::badges::on(&self.shop)));
+        spec.env.extend(companion::env(p, northstar_core::badges::shown(&self.shop)));
         assert!(!spec.display().contains(&a.key), "the key must not be in the command line");
         spec.env.push(("NORTHSTAR_DRIVER".into(), turn.into()));
         launch::prepare(&self.paths, inst, &spec)?;
@@ -204,6 +204,10 @@ fn main() -> northstar_core::Result<()> {
         return Ok(());
     }
     // Badges next to made-up players, with real, forged and borrowed proofs.
+    if std::env::var("NORTHSTAR_OWN_BADGE").is_ok() {
+        println!("own badge: {:?}\n{}", l.play(&mut p, &inst, &j, "badge")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        return Ok(());
+    }
     if badge {
         println!("badge start: {:?}\n{}", l.play(&mut p, &inst, &j, "badge")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
         for _ in 0..100 { if m.routes.lock().unwrap().stored.len() < 5 { break; } std::thread::sleep(Duration::from_millis(50)); }

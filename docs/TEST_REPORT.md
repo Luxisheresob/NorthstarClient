@@ -1,4 +1,16 @@
-# Test report: NorthstarClient 0.5.5
+# Test report: NorthstarClient 0.5.6
+
+1 January 2027, Windows 11. All 149 automatic tests passed. The games below are real Minecraft with Fabric, in demo mode on a hidden desktop (`NORTHSTAR_OWN_BADGE` in `core/examples/live_companion.rs`).
+
+| Check | Result |
+|---|---|
+| The player's own star in the player list, and above the head in third person but not in first person | Passed in 26.4, 26.3 and 1.21.11 |
+| Without a badge list, nobody else gets the star and nobody is looked up | Passed in 26.4, 26.3 and 1.21.11 |
+| With a badge list on this computer: only the two made-up players with a valid proof get the star | Passed in 26.4, 26.3 and 1.21.11 |
+
+Not checked: a real server, and servers that replace the names in the player list with their own.
+
+## NorthstarClient 0.5.5
 
 31 December 2026, Windows 11. All 149 automatic tests passed. The games below are real Minecraft with Fabric, in demo mode on a hidden desktop (`NORTHSTAR_PRACTISE` in `core/examples/live_companion.rs`).
 

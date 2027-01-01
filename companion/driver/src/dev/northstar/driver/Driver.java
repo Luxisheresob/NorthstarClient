@@ -189,6 +189,21 @@ public final class Driver implements ClientModInitializer {
         // In a world of their own, nobody is looked up.
         shot("60-own-world");
         if (!seen().isEmpty()) throw new IllegalStateException("players were looked up in a single-player world");
+        // The player's own badge needs no list. The name above the head shows in third person only.
+        Method mark = Class.forName("dev.northstar.companion.Badges").getDeclaredMethod("mark", UUID.class, net.minecraft.network.chat.Component.class), named = Class.forName("dev.northstar.companion.Badges").getDeclaredMethod("named", net.minecraft.world.entity.Entity.class);
+        java.util.function.Function<UUID, Boolean> starred = id -> { try { return ((net.minecraft.network.chat.Component) mark.invoke(null, id, net.minecraft.network.chat.Component.literal("X"))).getString().indexOf(0xE000) >= 0; } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } };
+        Supplier<Boolean> self = () -> { try { return (Boolean) named.invoke(null, mc().player); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); } };
+        must("the own name has the badge", on(() -> starred.apply(mc().player.getUUID())));
+        must("nobody else has it here", on(() -> !starred.apply(ids[0]) && !starred.apply(ids[4])));
+        must("no name in first person", on(() -> !self.get()));
+        on(() -> { mc().options.keyPlayerList.setDown(true); return null; });
+        shot("63-own-list");
+        on(() -> { mc().options.keyPlayerList.setDown(false); mc().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); return null; });
+        Thread.sleep(700);
+        must("a name in third person", on(self::get));
+        shot("64-own-name");
+        on(() -> { mc().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); return null; });
+        if ("own".equals(System.getenv("NORTHSTAR_BADGE"))) { Thread.sleep(2000); must("nobody was looked up", seen().isEmpty()); return; }
         field("everywhere").setBoolean(null, true);
         wait("players looked up", 30, () -> { for (UUID id : ids) if (star(id) == null) return false; return true; });
         for (int i = 0; i < ids.length; i++) { say("badge " + names[i] + " " + star(ids[i])); if (star(ids[i]) != (i == 0 || i == 5)) throw new IllegalStateException(names[i] + " has the wrong badge"); }

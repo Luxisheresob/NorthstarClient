@@ -56,7 +56,7 @@ The launcher offers it only when `APP_ID` in `core\src\discord.rs` holds the App
 
 ## Website
 
-The player badge needs a list: a Firebase Realtime Database whose rules are in `badges.rules.json`. Its address is `ADDRESS` in `core\src\badges.rs`. While that is `None`, the launcher does not offer the badge. The rules let nobody page through the list, but they can't check who writes: someone could remove another player's entry until it is written again (at most 5 minutes). Nobody can give a badge to others, because every game checks the proof.
+The player badge needs a list: a Firebase Realtime Database whose rules are in `badges.rules.json`. Its address is `ADDRESS` in `core\src\badges.rs`. While that is `None`, the game shows only the player's own badge, to themselves, and nothing is sent or looked up. The rules let nobody page through the list, but they can't check who writes: someone could remove another player's entry until it is written again (at most 5 minutes). Nobody can give a badge to others, because every game checks the proof.
 
 `website\` is a finished folder of static files. It needs no build step, loads nothing from other servers and has no analytics. It is online at https://northstarclient.web.app, on Firebase Hosting (project ID `northstar-launcher`, free plan), with the settings in `firebase.json`. The first address, https://northstar-launcher.web.app, sends visitors there (`website-moved\`). Any other static web host works too, but then change the host named in `website\privacy.html`.
 
