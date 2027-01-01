@@ -149,6 +149,7 @@ public final class Driver implements ClientModInitializer {
         all.put(ids[2], account(mojang, ids[0], aurora, aurora.getPrivate()));
         all.put(ids[3], account(mojang, ids[3], keys(), forger.getPrivate()));
         all.put(ids[5], account(mojang, ids[5], orion, orion.getPrivate()));
+        for (UUID id : ids) say("entry " + id.toString().replace("-", ""));
         field("root").set(null, SignatureValidator.from(mojang.getPublic(), "SHA256withRSA"));
         for (Map.Entry<UUID, ProfileKeyPair> e : all.entrySet()) on(() -> { try { share.invoke(null, e.getKey(), e.getValue()); } catch (ReflectiveOperationException x) { throw new RuntimeException(x); } return null; });
         Thread.sleep(1500);

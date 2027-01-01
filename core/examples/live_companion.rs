@@ -137,8 +137,9 @@ fn main() -> northstar_core::Result<()> {
     let (ctx, game) = (JobCtx::default(), Http::new(Arc::new(RwLock::new(Default::default()))));
     let m = shop(&a[2]);
     curated(&paths, &a[2]);
-    let badge = std::env::var("NORTHSTAR_BADGES").is_ok();
-    let l = Live { shop: if badge { m.badges() } else { m.http() }, game, driver: PathBuf::from(&a[3]).canonicalize().map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap(), paths, last: Default::default(), enter: Default::default() };
+    // "online": through the real list of this release, with made-up players only.
+    let (badge, online) = (std::env::var("NORTHSTAR_BADGES").is_ok(), std::env::var("NORTHSTAR_BADGES").is_ok_and(|v| v == "online"));
+    let l = Live { shop: if online { Http::new(Arc::new(RwLock::new(northstar_core::settings::Privacy { badges: true, ..Default::default() }))) } else if badge { m.badges() } else { m.http() }, game, driver: PathBuf::from(&a[3]).canonicalize().map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap(), paths, last: Default::default(), enter: Default::default() };
     let v = loaders::versions(&l.game, LoaderKind::Fabric, &a[2], &ctx.cancel)?;
     let loader = Loader { kind: LoaderKind::Fabric, version: loaders::recommended(&v).unwrap().version.clone() };
     let mut p = profile::create(&l.paths, &profile::load_all(&l.paths).0, profile::NewProfile { name: "Evening world".into(), game_version: a[2].clone(), snapshot: false, loader, custom_dir: None, memory_mb: std::env::var("NORTHSTAR_MEMORY").ok().and_then(|m| m.parse().ok()).unwrap_or(3072), jvm_args: String::new(), window: std::env::var("NORTHSTAR_SIZE").ok().and_then(|s| { let (a, b) = s.split_once('x')?; Some((a.parse().ok()?, b.parse().ok()?)) }).unwrap_or((1280, 720)), fullscreen: false })?;
@@ -210,6 +211,13 @@ fn main() -> northstar_core::Result<()> {
     }
     if badge {
         println!("badge start: {:?}\n{}", l.play(&mut p, &inst, &j, "badge")?, std::fs::read_to_string(g.join("driver.log")).unwrap_or_default());
+        if online {
+            let log = std::fs::read_to_string(g.join("driver.log")).unwrap_or_default();
+            let made: Vec<&str> = log.lines().filter_map(|x| x.strip_prefix("entry ")).collect();
+            for id in &made { northstar_core::badges::withdraw(&l.shop, id)?; }
+            println!("made-up entries: {}, left in the list: {}", made.len(), northstar_core::badges::look(&l.shop, made.iter().copied())?.len());
+            return Ok(());
+        }
         for _ in 0..100 { if m.routes.lock().unwrap().stored.len() < 5 { break; } std::thread::sleep(Duration::from_millis(50)); }
         println!("entries left after the game has closed: {}", m.routes.lock().unwrap().stored.len());
         return Ok(());

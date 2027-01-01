@@ -7,8 +7,10 @@
 | The player's own star in the player list, and above the head in third person but not in first person | Passed in 26.4, 26.3 and 1.21.11 |
 | Without a badge list, nobody else gets the star and nobody is looked up | Passed in 26.4, 26.3 and 1.21.11 |
 | With a badge list on this computer: only the two made-up players with a valid proof get the star | Passed in 26.4, 26.3 and 1.21.11 |
+| The same through the real list on the internet, with made-up players, and their entries removed afterwards | Passed in 26.4, 26.3 and 1.21.11 |
+| The rules of the real list, tried from outside without signing in: reading or listing everything, wiping it, writing elsewhere, and entries with a wrong ID, time, size or field | All refused |
 
-Not checked: a real server, and servers that replace the names in the player list with their own.
+Not checked: two people with real accounts on a real server (the proofs of the made-up players are signed with a test key instead of Mojang's), and servers that replace the names in the player list with their own.
 
 ## NorthstarClient 0.5.5
 

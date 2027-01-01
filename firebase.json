@@ -1,4 +1,5 @@
 {
+  "database": { "rules": "badges.rules.json" },
   "hosting": [
     {
       "site": "northstarclient",

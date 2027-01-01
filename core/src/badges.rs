@@ -9,8 +9,8 @@ use crate::net::{Http, Service};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-/// The list of this release. Without one, the launcher does not offer the badge at all.
-const ADDRESS: Option<&str> = None;
+/// The list of this release. Without one, players only see their own badge.
+const ADDRESS: Option<&str> = Some("https://northstar-launcher-default-rtdb.europe-west1.firebasedatabase.app");
 pub fn address() -> Option<Url> { ADDRESS.and_then(crate::access::parse) }
 /// How many players one question may name.
 pub const AT_ONCE: usize = 10;
